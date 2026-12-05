@@ -1,25 +1,13 @@
-20:34:05  Installing (usb), no network
-20:36:14  PASS Install screen up from the installer's first moments
-20:36:14  PASS Haint Blue's install screen came up (the erase question on paper)
-20:38:18  PASS Paper the whole way from the boot menu into the install (no installer screen)
-20:40:19  PASS Installer finished and restarted (no network at all)
-21:16:15  FAIL Not the install screen in every frame: RESULT: 89 frames weren't the install screen: 1.19s (paper 0.0), 9.31s (paper 0.735), 12.92s (paper 0.586), 12.98s (paper 0.423), 13.31s (paper 0.735), 20.85s (paper 0.538), 21.17s (paper 0.735), 23.5 (install-film/)
-21:16:15  Install screen drawn over: 29 times seen:
-21:16:15    carrel-screen: overdrawn (1): of 256 spots: VGA blue 0, VGA grey 0, the console's own blue 0, paper 0, black 256, other 0; tty5 in front, tty5 graphics, tty1 text; vtcon0=1,vtcon1=0; frame buffer EFI VGA at 0x80000000 (the same); bterm running; new: busybox kthreadd poo [1.7s]
-21:16:15    carrel-screen: overdrawn (2): of 256 spots: VGA blue 239, VGA grey 17, the console's own blue 0, paper 0, black 0, other 0; tty5 in front, tty5 graphics, tty1 text; vtcon0=1,vtcon1=0; frame buffer EFI VGA at 0x80000000 (the same); bterm running; new: udpkg cdrom-detect. [2.3s]
-21:16:15    carrel-screen: overdrawn (3): of 256 spots: VGA blue 32, VGA grey 0, the console's own blue 0, paper 219, black 0, other 5; tty5 in front, tty5 graphics, tty1 text; vtcon0=1,vtcon1=0; frame buffer EFI VGA at 0x80000000 (the same); bterm running; new: update-dev udevadm [2.5s]
-21:16:15    carrel-screen: overdrawn (4): of 256 spots: VGA blue 238, VGA grey 17, the console's own blue 0, paper 0, black 0, other 1; tty5 in front, tty5 graphics, tty1 text; vtcon0=1,vtcon1=0; frame buffer EFI VGA at 0x80000000 (the same); bterm running; new: (udev-worker) log-o [12.1s]
-21:16:15    carrel-screen: overdrawn (5): of 256 spots: VGA blue 32, VGA grey 0, the console's own blue 0, paper 219, black 0, other 5; tty5 in front, tty5 graphics, tty1 text; vtcon0=1,vtcon1=0; frame buffer EFI VGA at 0x80000000 (the same); bterm running; new: console-setup-u [12.4s]
-21:16:15    carrel-screen: overdrawn (6): of 256 spots: VGA blue 239, VGA grey 17, the console's own blue 0, paper 0, black 0, other 0; tty5 in front, tty5 graphics, tty1 text; vtcon0=1,vtcon1=0; frame buffer EFI VGA at 0x80000000 (the same); bterm running; new: sh sleep zcat zcat  [102.8s]
-21:16:15    carrel-screen: overdrawn (7): of 256 spots: VGA blue 32, VGA grey 0, the console's own blue 0, paper 219, black 0, other 5; tty5 in front, tty5 graphics, tty1 text; vtcon0=1,vtcon1=0; frame buffer EFI VGA at 0x80000000 (the same); bterm running; new: sleep [110.9s]
-21:16:15    carrel-screen: overdrawn (8): of 256 spots: VGA blue 64, VGA grey 0, the console's own blue 0, paper 187, black 0, other 5; tty5 in front, tty5 graphics, tty1 text; vtcon0=1,vtcon1=0; frame buffer EFI VGA at 0x80000000 (the same); bterm running; new: udpkg ethdetect hw- [114.5s]
-21:16:15    carrel-screen: overdrawn (9): of 256 spots: VGA blue 111, VGA grey 17, the console's own blue 0, paper 123, black 0, other 5; tty5 in front, tty5 graphics, tty1 text; vtcon0=1,vtcon1=0; frame buffer EFI VGA at 0x80000000 (the same); bterm running; new: update-dev udevad [114.6s]
-21:16:15    carrel-screen: overdrawn (10): of 256 spots: VGA blue 32, VGA grey 0, the console's own blue 0, paper 219, black 0, other 5; tty5 in front, tty5 graphics, tty1 text; vtcon0=1,vtcon1=0; frame buffer EFI VGA at 0x80000000 (the same); bterm running; new: (udev-worker) (ude [114.9s]
-21:16:15    carrel-screen: overdrawn (11): of 256 spots: VGA blue 115, VGA grey 0, the console's own blue 0, paper 140, black 0, other 1; tty5 in front, tty5 graphics, tty1 text; vtcon0=1,vtcon1=0; frame buffer EFI VGA at 0x80000000 (the same); bterm running; new: udpkg disk-detect [122.5s]
-21:16:15    carrel-screen: overdrawn (12): of 256 spots: VGA blue 32, VGA grey 0, the console's own blue 0, paper 219, black 0, other 5; tty5 in front, tty5 graphics, tty1 text; vtcon0=1,vtcon1=0; frame buffer EFI VGA at 0x80000000 (the same); bterm running; new: (udev-worker) (ude [122.8s]
-21:16:15  PASS The install screen stayed up to the end
-carrel: cmdline: BOOT_IMAGE=/install.amd/vmlinuz auto=true priority=critical preseed/file=/cdrom/preseed.cfg carrel/mode=usb nomodeset locale=en_US.UTF-8 keyboard-configuration/xkb-keymap=us netcfg/enable=false hostname=haintblue domain= quiet loglevel=1 vt.default_red=29,58,47,138,233,90,90,246,201,120,47,138,90,90,90,255 vt.default_grn=28,56,93,133,229,86,86,244,196,60,93,133,86,86,86,255 vt.default_blu=26,51,80,123,220,78,78,239,184,50,80,123,78,78,78,255 ---
-carrel: install screen on (from the start): 1280x800, 32 bits per pixel, scale 1, EFI VGA [1.4s]
+21:37:11  Installing (usb), no network
+21:39:20  PASS Install screen up from the installer's first moments
+21:39:20  PASS Haint Blue's install screen came up (the erase question on paper)
+21:41:24  PASS Paper the whole way from the boot menu into the install (no installer screen)
+21:42:44  PASS Installer finished and restarted (no network at all)
+21:42:44  PASS The install screen in every frame of the install (10871 frames in 188.94 s (57.5 a second))
+21:42:44  PASS Nothing drew over the install screen (as it saw it; bterm never ran)
+21:42:44  PASS The install screen stayed up to the end
+carrel: cmdline: BOOT_IMAGE=/install.amd/vmlinuz auto=true priority=critical preseed/file=/cdrom/preseed.cfg carrel/mode=usb fb=false nomodeset locale=en_US.UTF-8 keyboard-configuration/xkb-keymap=us netcfg/enable=false hostname=haintblue domain= quiet loglevel=1 vt.default_red=29,58,47,138,233,90,90,246,201,120,47,138,90,90,90,255 vt.default_grn=28,56,93,133,229,86,86,244,196,60,93,133,86,86,86,255 vt.default_blu=26,51,80,123,220,78,78,239,184,50,80,123,78,78,78,255 ---
+carrel: install screen on (from the start): 1280x800, 32 bits per pixel, scale 1, EFI VGA [1.2s]
 carrel: Erase confirmed
 carrel: mode=usb cdrom=/dev/sdb1 (sdb) hd-media= ()
 carrel: mounts: rootfs /;tmpfs /run;proc /proc;sysfs /sys;devtmpfs /dev;devpts /dev/pts;/dev/sdb1 /cdrom;
@@ -28,36 +16,36 @@ carrel: installing on /dev/sda (of 1 candidates)
 carrel: installing Haint Blue into the new system
 carrel: Haint Blue installed
 label: gpt
-label-id: 55D47263-F80B-4B2C-82FB-E13390C23224
+label-id: 57A8C1C6-8CA7-4DA6-B961-AE6167A09ADC
 device: /home/runner/work/haint-blue/haint-blue/iso-work/usb/disk.raw
 unit: sectors
 first-lba: 34
 last-lba: 41943006
 sector-size: 512
 
-/home/runner/work/haint-blue/haint-blue/iso-work/usb/disk.raw1 : start=        2048, size=     1048576, type=C12A7328-F81F-11D2-BA4B-00A0C93EC93B, uuid=2F05EA2D-EDE0-4FD9-9CFF-5C142413B638
-/home/runner/work/haint-blue/haint-blue/iso-work/usb/disk.raw2 : start=     1050624, size=    40890368, type=0FC63DAF-8483-4772-8E79-3D69D8477DE4, uuid=568B593E-2008-45AE-ACA1-CF25EB877F8F
-21:16:15  PASS macOS partitions gone
-21:16:15  PASS New layout: one EFI partition and Haint Blue's system partition
-21:16:26  PASS Haint Blue 1.65 installed
-21:16:26  PASS Haint Blue's sway installed (1.10.1-2+carrel1.65)
-21:16:26  PASS Haint Blue's libwlroots-0.18 installed (0.18.2-3+carrel1.65)
-21:16:26  PASS No Broadcom driver without a Broadcom Wi-Fi chip
-21:16:26  PASS Kernel updates held
-21:16:26  PASS Debian's online sources set up for later updates
-21:16:26  PASS Package folders cleaned up
-21:16:26  PASS Keyholder account 'keeper' set up
-21:16:26  PASS Open-source notices on the machine
-21:16:26  First start
-21:16:55  PASS Haint Blue's startup screen (paper with the logo) (11 of 60 early looks)
-21:22:16  PASS Haint Blue's screen came up on first start
-21:22:16  PASS No Haint Blue service failed on first start
-21:22:16  Boot menu (Esc at power-on)
-21:22:17  Esc window set to five seconds for this test
-21:22:36  PASS Esc at power-on shows Haint Blue's boot menu
-21:24:07  PASS Start Haint Blue from the boot menu works
-21:24:09  A normal start, filmed
-21:24:09  Default app set: docs
-21:24:09  Film: the startup picture forced on (carrel.splash=force)
-21:24:09  Film: sway draws with its CPU renderer (this VM's software graphics show half-drawn frames)
-21:24:42  PASS Startup stays on the logo screen until the app (842 frames filmed)
+/home/runner/work/haint-blue/haint-blue/iso-work/usb/disk.raw1 : start=        2048, size=     1048576, type=C12A7328-F81F-11D2-BA4B-00A0C93EC93B, uuid=C6CE4087-9FB8-4FC4-870B-5A7F581231ED
+/home/runner/work/haint-blue/haint-blue/iso-work/usb/disk.raw2 : start=     1050624, size=    40890368, type=0FC63DAF-8483-4772-8E79-3D69D8477DE4, uuid=382C6437-DC8C-4DCA-84C9-E56CE1AF2FC4
+21:42:44  PASS macOS partitions gone
+21:42:44  PASS New layout: one EFI partition and Haint Blue's system partition
+21:43:04  PASS Haint Blue 1.66 installed
+21:43:05  PASS Haint Blue's sway installed (1.10.1-2+carrel1.66)
+21:43:05  PASS Haint Blue's libwlroots-0.18 installed (0.18.2-3+carrel1.66)
+21:43:05  PASS No Broadcom driver without a Broadcom Wi-Fi chip
+21:43:05  PASS Kernel updates held
+21:43:05  PASS Debian's online sources set up for later updates
+21:43:05  PASS Package folders cleaned up
+21:43:05  PASS Keyholder account 'keeper' set up
+21:43:05  PASS Open-source notices on the machine
+21:43:05  First start
+21:43:33  PASS Haint Blue's startup screen (paper with the logo) (11 of 60 early looks)
+21:48:59  PASS Haint Blue's screen came up on first start
+21:48:59  PASS No Haint Blue service failed on first start
+21:48:59  Boot menu (Esc at power-on)
+21:48:59  Esc window set to five seconds for this test
+21:49:18  PASS Esc at power-on shows Haint Blue's boot menu
+21:50:49  PASS Start Haint Blue from the boot menu works
+21:50:51  A normal start, filmed
+21:50:52  Default app set: docs
+21:50:52  Film: the startup picture forced on (carrel.splash=force)
+21:50:52  Film: sway draws with its CPU renderer (this VM's software graphics show half-drawn frames)
+21:51:22  PASS Startup stays on the logo screen until the app (1256 frames filmed)
