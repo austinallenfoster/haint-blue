@@ -20,8 +20,8 @@ Exit code 0 when every frame from the first paper frame to the first app frame w
 
     tests/boot-film.py --install <QEMU monitor socket> <output folder> [seconds]
 
-Films Haint Blue's install screen instead (from the erase answer until the machine turns off,
-when its monitor closes) and says whether every frame was that screen: paper at least as much
+Films Haint Blue's install screen instead (from a second after the erase answer until the
+machine turns off, when its monitor closes) and says whether every frame was that screen: paper at least as much
 as its own first frames, less 3 points (the logo, the message, the bar and the ghost are the
 rest; the installer's own blue screen, or a box of it, takes far more). Black frames at the
 very end (going down) are allowed. Writes frames.csv, summary.txt, a small picture of every
@@ -128,6 +128,10 @@ def film_install(sock, out, seconds):
             time.sleep(0.1)
             continue
         t = f"{time.monotonic() - t0:.2f}"
+        # The erase question can still be up for a moment after the answer (its own picture,
+        # less paper than the progress screen's): the first second isn't judged.
+        if time.monotonic() - t0 < 1.0:
+            continue
         _, paper, mean, _, _ = classify(im)
         if i % 10 == 0:
             im.resize((320, im.size[1] * 320 // im.size[0])).save(os.path.join(out, "frames", f"{i:05d}-{t}.png"))

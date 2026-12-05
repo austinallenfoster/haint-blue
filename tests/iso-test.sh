@@ -157,7 +157,8 @@ fi
 # across the whole screen, checked every 33 ms; 1.66). The film can miss a flash of a frame
 # or two; this can't. None at all, or it fails.
 n=$(grep -ac 'carrel-screen: overdrawn' "$OUT/serial-install.log" || true)
-if [[ ${n:-0} == 0 ]]; then pass "Nothing drew over the install screen (as it saw it: $(grep -ao 'bterm [a-z ]*ran' "$OUT/serial-install.log" | tail -n 1))"
+if grep -aq 'carrel-screen: bterm' "$OUT/serial-install.log"; then bt="bterm ran"; else bt="bterm never ran"; fi
+if [[ ${n:-0} == 0 ]]; then pass "Nothing drew over the install screen (as it saw it; $bt)"
 else flunk "Something drew over the install screen ${n} times (as it saw it; the first ones below)"; fi
 grep -a 'carrel-screen: overdrawn\|carrel-screen: another program\|carrel-screen: drawn over\|carrel-screen: left up' "$OUT/serial-install.log" | tr -d '\r' | head -n 12 | while IFS= read -r l; do log "  $l"; done
 grep -a 'carrel:' "$OUT/serial-install.log" | tr -d '\r' > "$OUT/installer-carrel-serial.txt" || true
