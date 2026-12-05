@@ -1,4 +1,4 @@
-## VM test: migrate (2026-12-05 21:33Z, package carrel_1.66_all.deb)
+## VM test: migrate (2026-12-05 22:05Z, package carrel_1.66_all.deb)
 
 - ✅ Debian 13 machine up
 - ✅ Haint Blue 1.4 installed
@@ -64,7 +64,7 @@
 - ✅ Startup progress on the logo: the bar, the ghost and the step's line
 - ✅ A sound card and its volume ({"card": "Intel", "level": 7, "muted": false, "changed": 0})
 - ✅ Volume up key: two steps (6 to 8 of 16)
-- ✅ The top bar shows the volume for a moment (295 then 178 bright pixels)
+- ✅ The top bar shows the volume for a moment (297 then 180 bright pixels)
 - ✅ Mute key: sound off, and the speaker with a slash stays in the bar
 - ✅ The start sound plays
 - ✅ The sounds reach the speakers (573440 to 1605632 bytes recorded)
