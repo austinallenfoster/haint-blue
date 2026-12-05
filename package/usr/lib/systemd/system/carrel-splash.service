@@ -17,6 +17,10 @@ RequiresMountsFor=/boot/grub/carrel
 
 [Service]
 Type=oneshot
+# Once a start: done stays done. (Without it, a later transaction that takes in sysinit.target,
+# such as the session's, started it again: seen twice in one start on the test machine in
+# 1.63, the second time with the session about to take the screen.)
+RemainAfterExit=yes
 ExecStart=/usr/lib/carrel/bin/carrel-splash
 # It logs to the kernel's log itself (it may start before the journal does).
 StandardOutput=null

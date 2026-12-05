@@ -575,6 +575,8 @@ check_splash_start() {
   j=$(vm "sudo journalctl -b -o short-monotonic --no-pager -t carrel-splash; echo result=\$(systemctl show -p Result --value carrel-splash.service)
           sudo grub-editenv /boot/grub/grubenv unset carrel_splash" 2>/dev/null)
   echo "$j" > "$OUT/splash-start.txt"
+  local runs; runs=$(grep -c 'carrel-splash:' <<<"$j")
+  if (( runs > 1 )); then flunk "carrel-splash ran $runs times in one start (splash-start.txt)"; fi
   if grep -q 'startup picture on screen' <<<"$j" && grep -qx 'result=success' <<<"$j"; then
     pass "carrel-splash.service puts the startup picture up in a real start ($(grep -o "the driver's card after [0-9]* ms, its screen after [0-9]*" <<<"$j" | head -n 1) ms)"
   elif grep -q "couldn't show the startup picture" <<<"$j" && grep -qx 'result=success' <<<"$j"; then
