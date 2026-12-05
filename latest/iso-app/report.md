@@ -1,8 +1,8 @@
-## Installer image test: app (2026-12-05 19:56Z, carrel-os-1.64.iso)
+## Installer image test: app (2026-12-05 20:20Z, carrel-os-1.64.iso)
 
 - ✅ Install screen up from the installer's first moments
 - ✅ Haint Blue's install screen came up (the erase question on paper)
-- ⚠️ The installer's own screen showed through: 3-installing
+- ✅ Paper the whole way from the boot menu into the install (no installer screen)
 - ✅ Installer finished and restarted (no network at all)
 - ✅ The install screen stayed up to the end
 - ✅ macOS partitions gone
