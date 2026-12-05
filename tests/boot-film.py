@@ -154,9 +154,10 @@ def film_install(sock, out, seconds):
     if not rows:
         print("RESULT: no frames")
         return 1
-    # Black frames at the very end: the machine going down.
+    # Dark frames at the very end: the machine going down (pure black, or the console's own
+    # "black", 29,28,26 in the installer's palette, as it restarts).
     end = len(rows)
-    while end > 0 and rows[end - 1][2] < 25:
+    while end > 0 and rows[end - 1][2] < 40:
         end -= 1
     bad = [r for r in rows[:end] if not r[3]]
     with open(os.path.join(out, "frames.csv"), "w", newline="") as fh:
@@ -164,7 +165,7 @@ def film_install(sock, out, seconds):
         w.writerow(["seconds", "paper", "mean", "install_screen"])
         w.writerows([[r[0], r[1], r[2], "yes" if r[3] else "no"] for r in rows])
     lines = [f"{len(rows)} frames in {rows[-1][0]} s ({len(rows) / max(float(rows[-1][0]), 1):.1f} a second); "
-             f"the install screen's own paper: {ref}; {len(rows) - end} black frames at the end"]
+             f"the install screen's own paper: {ref}; {len(rows) - end} dark frames at the end (going down)"]
     if bad:
         lines.append(f"RESULT: {len(bad)} frames weren't the install screen: "
                      + ", ".join(f"{r[0]}s (paper {r[1]})" for r in bad[:12]))
