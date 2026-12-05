@@ -122,7 +122,7 @@ def film_install(sock, out, seconds):
         try:
             mon.cmd(f"screendump {tmp}")
             im = Image.open(tmp).convert("RGB")
-        except EOFError:
+        except (EOFError, BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
             break                                   # the machine turned off: the install's end
         except OSError:
             time.sleep(0.1)

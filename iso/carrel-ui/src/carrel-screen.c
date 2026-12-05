@@ -374,6 +374,29 @@ static void new_programs(char *out, size_t n, int *bterm) {
   last_pid_seen = top;
 }
 
+/* Whether the installer's frame buffer terminal (bterm) has run at all: it draws its screens
+ * straight onto the frame buffer, past the console (fb=false on the installer's command line
+ * keeps it off, 1.66). */
+static int bterm_seen;
+static void bterm_check(void) {
+  if (bterm_seen) return;
+  DIR *d = opendir("/proc");
+  if (!d) return;
+  struct dirent *e;
+  while ((e = readdir(d))) {
+    char *end; unsigned long pid = strtoul(e->d_name, &end, 10);
+    if (*end || !pid) continue;
+    char path[64], comm[32] = "";
+    snprintf(path, sizeof path, "/proc/%lu/comm", pid);
+    FILE *f = fopen(path, "r");
+    if (!f) continue;
+    if (fgets(comm, sizeof comm, f) && !strncmp(comm, "bterm", 5)) bterm_seen = 1;
+    fclose(f);
+    if (bterm_seen) { say("bterm (the installer's frame buffer terminal) is running"); break; }
+  }
+  closedir(d);
+}
+
 static void describe_overdraw(void) {
   char col[160], progs[200], binds[64] = "", line[64];
   int bterm;
@@ -408,30 +431,41 @@ static void describe_overdraw(void) {
  * its parts, or when a graphics driver takes over): take it right back and draw again, so
  * its blue screen never shows. Only while this runs; when Haint Blue steps aside for one of
  * the installer's own questions, this has already quit. */
-/* Something else drew over the screen (the console's text, redrawn when the display is
- * reset under it): look at a few spots along the edges, which are always plain paper here,
- * and if they aren't, draw everything again. */
+/* Something else drew over the screen: look at a grid of spots across the whole of it (64 by
+ * 40), each against what this drew there, and if any differs, draw everything again. (1.64
+ * looked only at 8 spots on the edges: the installer's progress bar, its percentage and its
+ * step's name, drawn on their own in the middle, stayed on the screen; seen on a 2017 Air.)
+ * A spot that still differs right after drawing again is left out from then on (logged): it
+ * isn't something drawn over the screen. */
+#define GX 64
+#define GY 40
 static int overdrawn_logged;
+static uint8_t spot_off[GY][GX];
+static int spots_differing(int mark) {
+  int bpp = vi.bits_per_pixel / 8, off = 0;
+  for (int gy = 0; gy < GY; gy++)
+    for (int gx = 0; gx < GX; gx++) {
+      if (spot_off[gy][gx]) continue;
+      int x = W * (2 * gx + 1) / (2 * GX), y = H * (2 * gy + 1) / (2 * GY);
+      uint32_t c = buf[y * W + x];
+      uint32_t want = chan(c >> 16 & 255, &vi.red) | chan(c >> 8 & 255, &vi.green) | chan(c & 255, &vi.blue);
+      uint8_t *row = fbmem + (size_t)(y + vi.yoffset) * fi.line_length + (size_t)vi.xoffset * bpp;
+      uint32_t have = bpp == 4 ? ((uint32_t *)row)[x] : ((uint16_t *)row)[x];
+      if (bpp == 4) { have &= 0xFFFFFF; want &= 0xFFFFFF; }
+      if (have != want) { off++; if (mark) spot_off[gy][gx] = 1; }
+    }
+  return off;
+}
 static void keep_picture(void) {
   if (!fbmem) return;
   int bpp = vi.bits_per_pixel / 8;
   if (bpp != 4 && bpp != 2) return;
-  int pts[8][2] = { {4, 4}, {W - 5, 4}, {4, H - 5}, {W - 5, H - 5}, {W / 2, 4}, {W / 2, H - 5}, {4, H / 2}, {W - 5, H / 2} };
-  int off = 0;
-  for (int i = 0; i < 8; i++) {
-    int x = pts[i][0], y = pts[i][1];
-    uint32_t c = buf[y * W + x];
-    uint32_t want = chan(c >> 16 & 255, &vi.red) | chan(c >> 8 & 255, &vi.green) | chan(c & 255, &vi.blue);
-    uint8_t *row = fbmem + (size_t)(y + vi.yoffset) * fi.line_length + (size_t)vi.xoffset * bpp;
-    uint32_t have = bpp == 4 ? ((uint32_t *)row)[x] : ((uint16_t *)row)[x];
-    if (bpp == 4) { have &= 0xFFFFFF; want &= 0xFFFFFF; }
-    if (have != want) off++;
-  }
-  if (off >= 2) {
-    overdraws++;
-    if (overdrawn_logged < 40) { overdrawn_logged++; describe_overdraw(); }
-    draw_all();
-  }
+  if (spots_differing(0) == 0) return;
+  overdraws++;
+  if (overdrawn_logged < 40) { overdrawn_logged++; describe_overdraw(); }
+  draw_all();
+  int stuck = spots_differing(1);
+  if (stuck) say("%d spots still differ after drawing again: left out from now on", stuck);
 }
 
 static void keep_vt(void) {
@@ -533,6 +567,7 @@ static int run(const char *cmdfile, const char *keyfile) {
     /* Every tick (33 ms): anything drawn over the screen is gone again within a frame or two
      * (1.64 looked 3-5 times a second, and the installer's screen showed for up to 200 ms). */
     ++ticks;
+    if (ticks % 30 == 1) bterm_check();
     fb_check();
     keep_vt();
     keep_picture();
@@ -555,8 +590,8 @@ static int run(const char *cmdfile, const char *keyfile) {
   /* Once the install is done, the installer ends everything with a signal before the
    * restart: leave the screen as it is (still in graphics mode, so nothing the system prints
    * on its way down shows), and the Mac restarts from Haint Blue's finished screen. */
-  if (final_screen && stop == 2) { say("left up for the restart (drawn over %u times)", overdraws); return 0; }
-  say("drawn over %u times", overdraws);
+  if (final_screen && stop == 2) { say("left up for the restart (drawn over %u times; bterm %s)", overdraws, bterm_seen ? "ran" : "never ran"); return 0; }
+  say("drawn over %u times; bterm %s", overdraws, bterm_seen ? "ran" : "never ran");
   restore();
   if (stop == 2) say("stopped by signal %d", (int)got_signal); else say("done");
   return 0;

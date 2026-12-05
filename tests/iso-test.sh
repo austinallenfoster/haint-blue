@@ -137,7 +137,7 @@ for n in 1b-starting 3a-after-e-03s 3a-after-e-08s 3a-after-e-14s 3-installing 3
   (( m > 200 )) || blue+=" $n"
 done
 if [[ -z $blue ]]; then pass "Paper the whole way from the boot menu into the install (no installer screen)"
-else warn "The installer's own screen showed through:$blue"; grep -a "carrel-screen:" "$OUT/serial-install.log" | tr -d "\r" | head -n 20 | while read -r l; do log "  $l"; done; fi
+else flunk "The installer's own screen showed through:$blue"; grep -a "carrel-screen:" "$OUT/serial-install.log" | tr -d "\r" | head -n 20 | while read -r l; do log "  $l"; done; fi
 if wait_off 2100 "4-install"; then pass "Installer finished and restarted (no network at all)"; else
   shot "4-install-stuck"
   if grep -aq 'carrel: Haint Blue install failed' "$OUT/serial-install.log"; then
@@ -146,13 +146,19 @@ if wait_off 2100 "4-install"; then pass "Installer finished and restarted (no ne
   else flunk "Installer didn't finish in 35 minutes"; fi
   mon quit; sleep 2; fi
 if [[ -n ${film_pid:-} ]]; then
+  # The machine is off: the film ends by itself; a stuck one is stopped after 30 seconds.
+  for _ in $(seq 30); do kill -0 "$film_pid" 2>/dev/null || break; sleep 1; done
+  kill "$film_pid" 2>/dev/null || true
   rc=0; wait "$film_pid" || rc=$?
   if (( rc == 0 )); then pass "The install screen in every frame of the install ($(head -n 1 "$OUT/install-film.txt" | cut -d';' -f1))"
   else flunk "Not the install screen in every frame: $(tail -n 1 "$OUT/install-film.txt" | cut -c1-200) (install-film/)"; fi
 fi
-# What drew over the install screen, as the install screen saw it (carrel-screen, 1.65).
+# What drew over the install screen, as the install screen saw it (carrel-screen: a grid
+# across the whole screen, checked every 33 ms; 1.66). The film can miss a flash of a frame
+# or two; this can't. None at all, or it fails.
 n=$(grep -ac 'carrel-screen: overdrawn' "$OUT/serial-install.log" || true)
-log "Install screen drawn over: ${n:-0} times seen$( [[ ${n:-0} != 0 ]] && echo ':')"
+if [[ ${n:-0} == 0 ]]; then pass "Nothing drew over the install screen (as it saw it: $(grep -ao 'bterm [a-z ]*ran' "$OUT/serial-install.log" | tail -n 1))"
+else flunk "Something drew over the install screen ${n} times (as it saw it; the first ones below)"; fi
 grep -a 'carrel-screen: overdrawn\|carrel-screen: another program\|carrel-screen: drawn over\|carrel-screen: left up' "$OUT/serial-install.log" | tr -d '\r' | head -n 12 | while IFS= read -r l; do log "  $l"; done
 grep -a 'carrel:' "$OUT/serial-install.log" | tr -d '\r' > "$OUT/installer-carrel-serial.txt" || true
 if grep -aq 'carrel: install screen off' "$OUT/serial-install.log"; then
