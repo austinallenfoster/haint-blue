@@ -73,7 +73,7 @@ cp "$OVMF_VARS" "$WORK/vars.fd"
 
 boot() {   # phase, extra qemu args...
   local phase=$1; shift
-  rm -f "$WORK/qemu.pid" "$WORK/mon.sock"
+  rm -f "$WORK/qemu.pid" "$WORK/mon.sock" "$WORK/film.sock"
   qemu-system-x86_64 -enable-kvm -cpu host -smp 2 -m 2048 -machine q35 \
     -drive "if=pflash,format=raw,readonly=on,file=$OVMF_CODE" -drive "if=pflash,format=raw,file=$WORK/vars.fd" \
     -device ahci,id=ahci -drive "id=disk,file=$DISK,format=raw,if=none" -device ide-hd,drive=disk,bus=ahci.0,bootindex=1 \
@@ -98,11 +98,12 @@ wait_off() {   # seconds, shot prefix; screenshots every minute while it runs
 
 # --- install -------------------------------------------------------------------------------
 log "Installing ($SCENARIO), no network"
+# A second monitor for filming the install screen (the first one is for keys and shots).
 if [[ $SCENARIO == usb ]]; then
   boot install -device qemu-xhci -drive "if=none,id=stick,format=raw,readonly=on,file=$ISO" \
-    -device usb-storage,drive=stick,removable=on,bootindex=0
+    -device usb-storage,drive=stick,removable=on,bootindex=0 -monitor "unix:$WORK/film.sock,server,nowait"
 else
-  boot install
+  boot install -monitor "unix:$WORK/film.sock,server,nowait"
 fi
 sleep 25; shot "1-boot-menu"
 key ret                                     # "Erase this Mac and install Haint Blue"
@@ -116,6 +117,11 @@ fi
 if grep -aq 'carrel: install screen on' "$OUT/serial-install.log"; then
   pass "Haint Blue's install screen came up (the erase question on paper)"
   key e                                     # "Press E to erase this Mac and install Haint Blue"
+  # The install screen filmed from here until the machine turns off (about 10 frames a
+  # second): every frame has to be it (1.64 and before: 6 shots, and a warning when one of
+  # them caught the installer's blue screen drawn over it).
+  python3 -I tests/boot-film.py --install "$WORK/film.sock" "$OUT/install-film" 2400 > "$OUT/install-film.txt" 2>&1 &
+  film_pid=$!
 else
   flunk "Haint Blue's install screen didn't come up: $(grep -a 'carrel: install screen' "$OUT/serial-install.log" | tr -d '\r' | tail -n 1)"
   key down; key ret                         # the installer's own question: pick "Erase…"
@@ -139,6 +145,15 @@ if wait_off 2100 "4-install"; then pass "Installer finished and restarted (no ne
     grep -a 'carrel:   ' "$OUT/serial-install.log" | tr -d '\r' | while IFS= read -r l; do log "  ${l#carrel:   }"; done
   else flunk "Installer didn't finish in 35 minutes"; fi
   mon quit; sleep 2; fi
+if [[ -n ${film_pid:-} ]]; then
+  rc=0; wait "$film_pid" || rc=$?
+  if (( rc == 0 )); then pass "The install screen in every frame of the install ($(head -n 1 "$OUT/install-film.txt" | cut -d';' -f1))"
+  else flunk "Not the install screen in every frame: $(tail -n 1 "$OUT/install-film.txt" | cut -c1-200) (install-film/)"; fi
+fi
+# What drew over the install screen, as the install screen saw it (carrel-screen, 1.65).
+n=$(grep -ac 'carrel-screen: overdrawn' "$OUT/serial-install.log" || true)
+log "Install screen drawn over: ${n:-0} times seen$( [[ ${n:-0} != 0 ]] && echo ':')"
+grep -a 'carrel-screen: overdrawn\|carrel-screen: another program\|carrel-screen: drawn over\|carrel-screen: left up' "$OUT/serial-install.log" | tr -d '\r' | head -n 12 | while IFS= read -r l; do log "  $l"; done
 grep -a 'carrel:' "$OUT/serial-install.log" | tr -d '\r' > "$OUT/installer-carrel-serial.txt" || true
 if grep -aq 'carrel: install screen off' "$OUT/serial-install.log"; then
   flunk "The install screen came off during the install: $(grep -a 'carrel: install screen off' "$OUT/serial-install.log" | tr -d '\r' | tail -n 1)"

@@ -17,6 +17,16 @@ Writes frames.csv (time, kind and measurements of every frame), small pictures o
 full-size pictures of the first frame of each run and of every "other" frame, and summary.txt.
 Exit code 0 when every frame from the first paper frame to the first app frame was "paper" (or
 "bar"), 1 otherwise, 2 when the app never showed up.
+
+    tests/boot-film.py --install <QEMU monitor socket> <output folder> [seconds]
+
+Films Haint Blue's install screen instead (from the erase answer until the machine turns off,
+when its monitor closes) and says whether every frame was that screen: paper at least as much
+as its own first frames, less 3 points (the logo, the message, the bar and the ghost are the
+rest; the installer's own blue screen, or a box of it, takes far more). Black frames at the
+very end (going down) are allowed. Writes frames.csv, summary.txt, a small picture of every
+tenth frame, and full-size pictures of the frames that weren't the install screen.
+Exit code 0 when all were, 1 otherwise.
 """
 import csv
 import os
@@ -84,7 +94,88 @@ def classify(im):
     return kind, round(paper, 3), round(mean, 1), round(bar, 3), round(below_paper, 3)
 
 
+def film_install(sock, out, seconds):
+    os.makedirs(os.path.join(out, "frames"), exist_ok=True)
+    tmp = "/dev/shm/install-film.ppm" if os.path.isdir("/dev/shm") else "/tmp/install-film.ppm"
+    t0 = time.monotonic()
+    mon = None
+    while mon is None and time.monotonic() - t0 < 30:
+        try:
+            mon = Monitor(sock)
+        except OSError:
+            time.sleep(0.2)
+    if mon is None:
+        print("no monitor")
+        return 3
+    rows, first, ref, saved = [], [], None, 0
+
+    def judge(t, paper, mean, im):
+        nonlocal saved
+        ok = paper >= ref - 0.03
+        rows.append([t, paper, mean, ok])
+        if not ok and saved < 20:
+            im.save(os.path.join(out, f"not-install-screen-{t}s.png"))
+            saved += 1
+
+    i = 0
+    while time.monotonic() - t0 < seconds:
+        try:
+            mon.cmd(f"screendump {tmp}")
+            im = Image.open(tmp).convert("RGB")
+        except EOFError:
+            break                                   # the machine turned off: the install's end
+        except OSError:
+            time.sleep(0.1)
+            continue
+        t = f"{time.monotonic() - t0:.2f}"
+        _, paper, mean, _, _ = classify(im)
+        if i % 10 == 0:
+            im.resize((320, im.size[1] * 320 // im.size[0])).save(os.path.join(out, "frames", f"{i:05d}-{t}.png"))
+        i += 1
+        if ref is None:
+            # The install screen's own paper: the best of its first ten frames (one of them
+            # could already be drawn over).
+            first.append((t, paper, mean, im))
+            if len(first) == 10:
+                ref = max(f[1] for f in first)
+                for f in first:
+                    judge(*f)
+                first = []
+            continue
+        judge(t, paper, mean, im)
+    if ref is None and first:
+        ref = max(f[1] for f in first)
+        for f in first:
+            judge(*f)
+    if not rows:
+        print("RESULT: no frames")
+        return 1
+    # Black frames at the very end: the machine going down.
+    end = len(rows)
+    while end > 0 and rows[end - 1][2] < 25:
+        end -= 1
+    bad = [r for r in rows[:end] if not r[3]]
+    with open(os.path.join(out, "frames.csv"), "w", newline="") as fh:
+        w = csv.writer(fh)
+        w.writerow(["seconds", "paper", "mean", "install_screen"])
+        w.writerows([[r[0], r[1], r[2], "yes" if r[3] else "no"] for r in rows])
+    lines = [f"{len(rows)} frames in {rows[-1][0]} s ({len(rows) / max(float(rows[-1][0]), 1):.1f} a second); "
+             f"the install screen's own paper: {ref}; {len(rows) - end} black frames at the end"]
+    if bad:
+        lines.append(f"RESULT: {len(bad)} frames weren't the install screen: "
+                     + ", ".join(f"{r[0]}s (paper {r[1]})" for r in bad[:12]))
+        code = 1
+    else:
+        lines.append("RESULT: the install screen in every frame")
+        code = 0
+    open(os.path.join(out, "summary.txt"), "w").write("\n".join(lines) + "\n")
+    print("\n".join(lines))
+    return code
+
+
 def main():
+    if sys.argv[1] == "--install":
+        return film_install(sys.argv[2], sys.argv[3], float(sys.argv[4]) if len(sys.argv) > 4 else 2400)
     sock, out = sys.argv[1], sys.argv[2]
     seconds = float(sys.argv[3]) if len(sys.argv) > 3 else 240
     os.makedirs(os.path.join(out, "frames"), exist_ok=True)

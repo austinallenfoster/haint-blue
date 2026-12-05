@@ -18,6 +18,7 @@
  * the ghost's hem fluttering, a frame about every 130 ms (ghost.png alone: a still ghost). Built statically (with libpng
  * and zlib) by tools/build-iso.sh. MIT licensed, like the rest of Haint Blue.
  */
+#include <dirent.h>
 #include <errno.h>
 #include <png.h>
 #include <fcntl.h>
@@ -68,6 +69,10 @@ static void say(const char *fmt, ...) {
   printf("carrel-screen: %s %s\n", line, up); fflush(stdout);
   int f = open("/dev/ttyS0", O_WRONLY | O_NOCTTY | O_NONBLOCK);
   if (f >= 0) { dprintf(f, "carrel-screen: %s %s\r\n", line, up); close(f); }
+  /* and the kernel's log, where it falls in among the installer's own lines (its syslog) */
+  if ((f = open("/dev/kmsg", O_WRONLY | O_NOCTTY | O_NONBLOCK)) >= 0) {
+    dprintf(f, "<6>carrel-screen: %s\n", line); close(f);
+  }
 }
 
 static void die(const char *fmt, ...) {
@@ -105,6 +110,8 @@ static void restore(void) {
   text_console(1);
   int t = tty >= 0 ? tty : open("/dev/tty" "5", O_RDWR | O_NOCTTY);
   if (t >= 0) {
+    struct vt_mode vm = { .mode = VT_AUTO };
+    ioctl(t, VT_SETMODE, &vm);
     ioctl(t, KDSETMODE, KD_TEXT);
     if (have_tio) tcsetattr(t, TCSANOW, &saved_tio);
   }
@@ -115,6 +122,8 @@ static void restore(void) {
 
 static volatile sig_atomic_t got_signal;
 static void on_signal(int s) { got_signal = s; stop = 2; }   /* 2: told to stop by a signal */
+static volatile sig_atomic_t vt_release, vt_acquire;
+static void on_vt(int s) { if (s == SIGUSR1) vt_release = 1; else vt_acquire = 1; }
 
 static img_t load(const char *name) {
   img_t im = {0, 0, NULL};
@@ -308,6 +317,93 @@ static void fb_check(void) {
   }
 }
 
+/* --- what drew over the screen (1.65: the installer's blue screen showed through for a
+ * moment now and then, and none of the cases above was the cause) -------------------------- */
+static unsigned overdraws, last_pid_seen;
+
+/* The colours of what's on the frame buffer now, on a coarse grid. The installer's console
+ * uses its own palette (vt.default_*: its "blue" is paper-like, 233,229,220): VGA's own blue
+ * and grey mean something drew without the console's colours (straight onto the frame buffer). */
+static void colours(char *out, size_t n) {
+  int bpp = vi.bits_per_pixel / 8, vga_blue = 0, vga_grey = 0, con_blue = 0, paper = 0, black = 0, other = 0;
+  if (!fbmem || (bpp != 4 && bpp != 2)) { snprintf(out, n, "(unreadable)"); return; }
+  for (int gy = 0; gy < 16; gy++)
+    for (int gx = 0; gx < 16; gx++) {
+      int x = W * (2 * gx + 1) / 32, y = H * (2 * gy + 1) / 32;
+      uint8_t *row = fbmem + (size_t)(y + vi.yoffset) * fi.line_length + (size_t)vi.xoffset * bpp;
+      uint32_t v = bpp == 4 ? ((uint32_t *)row)[x] : ((uint16_t *)row)[x];
+      unsigned r = vi.red.length ? (v >> vi.red.offset & ((1u << vi.red.length) - 1)) << (8 - vi.red.length) : 0;
+      unsigned g = vi.green.length ? (v >> vi.green.offset & ((1u << vi.green.length) - 1)) << (8 - vi.green.length) : 0;
+      unsigned b = vi.blue.length ? (v >> vi.blue.offset & ((1u << vi.blue.length) - 1)) << (8 - vi.blue.length) : 0;
+      #define NEAR(R, G, B) (abs((int)r - (R)) < 12 && abs((int)g - (G)) < 12 && abs((int)b - (B)) < 12)
+      if (NEAR(0, 0, 170)) vga_blue++;
+      else if (NEAR(170, 170, 170)) vga_grey++;
+      else if (NEAR(233, 229, 220)) con_blue++;
+      else if (NEAR(246, 244, 239)) paper++;
+      else if (NEAR(0, 0, 0)) black++;
+      else other++;
+      #undef NEAR
+    }
+  snprintf(out, n, "of 256 spots: VGA blue %d, VGA grey %d, the console's own blue %d, paper %d, black %d, other %d",
+           vga_blue, vga_grey, con_blue, paper, black, other);
+}
+
+/* Programs started since the last look (their names), and whether bterm (the installer's
+ * frame buffer terminal) is running at all. */
+static void new_programs(char *out, size_t n, int *bterm) {
+  DIR *d = opendir("/proc");
+  unsigned top = last_pid_seen;
+  size_t l = 0;
+  out[0] = 0; *bterm = 0;
+  if (!d) return;
+  struct dirent *e;
+  while ((e = readdir(d))) {
+    char *end; unsigned long pid = strtoul(e->d_name, &end, 10);
+    if (*end || !pid) continue;
+    char path[64], comm[32] = "";
+    snprintf(path, sizeof path, "/proc/%lu/comm", pid);
+    FILE *f = fopen(path, "r");
+    if (!f) continue;
+    if (fgets(comm, sizeof comm, f)) comm[strcspn(comm, "\n")] = 0;
+    fclose(f);
+    if (!strcmp(comm, "bterm")) *bterm = 1;
+    if (pid > last_pid_seen && l + strlen(comm) + 3 < n) l += (size_t)snprintf(out + l, n - l, "%s%s", l ? " " : "", comm);
+    if (pid > top) top = (unsigned)pid;
+  }
+  closedir(d);
+  last_pid_seen = top;
+}
+
+static void describe_overdraw(void) {
+  char col[160], progs[200], binds[64] = "", line[64];
+  int bterm;
+  colours(col, sizeof col);
+  new_programs(progs, sizeof progs, &bterm);
+  struct vt_stat vs = {0};
+  ioctl(tty, VT_GETSTATE, &vs);
+  int m5 = -1, m1 = -1, t1 = open("/dev/tty1", O_RDONLY | O_NOCTTY);
+  ioctl(tty, KDGETMODE, &m5);
+  if (t1 >= 0) { ioctl(t1, KDGETMODE, &m1); close(t1); }
+  for (int i = 0; i < 4; i++) {
+    char path[64], b[4] = "";
+    snprintf(path, sizeof path, "/sys/class/vtconsole/vtcon%d/bind", i);
+    FILE *f = fopen(path, "r");
+    if (!f) continue;
+    if (fgets(b, sizeof b, f)) b[strcspn(b, "\n")] = 0;
+    fclose(f);
+    size_t l = strlen(binds); snprintf(binds + l, sizeof binds - l, "%svtcon%d=%s", l ? "," : "", i, b);
+  }
+  struct fb_fix_screeninfo x = {0};
+  int f = open("/dev/fb0", O_RDONLY);
+  if (f >= 0) { ioctl(f, FBIOGET_FSCREENINFO, &x); close(f); }
+  snprintf(line, sizeof line, "%.16s at %#lx", x.id, (unsigned long)x.smem_start);
+  say("overdrawn (%u): %s; tty%u in front, tty5 %s, tty1 %s; %s; frame buffer %s (%s); bterm %s; new: %s",
+      overdraws, col, vs.v_active, m5 == KD_GRAPHICS ? "graphics" : m5 == KD_TEXT ? "text" : "?",
+      m1 == KD_GRAPHICS ? "graphics" : m1 == KD_TEXT ? "text" : "?", binds, line,
+      x.smem_start == fi.smem_start && !strncmp(x.id, fi.id, sizeof x.id) ? "the same" : "CHANGED",
+      bterm ? "running" : "not running", progs[0] ? progs : "none");
+}
+
 /* The installer switches the screen back to its own console now and then (while it loads
  * its parts, or when a graphics driver takes over): take it right back and draw again, so
  * its blue screen never shows. Only while this runs; when Haint Blue steps aside for one of
@@ -332,8 +428,9 @@ static void keep_picture(void) {
     if (have != want) off++;
   }
   if (off >= 2) {
+    overdraws++;
+    if (overdrawn_logged < 40) { overdrawn_logged++; describe_overdraw(); }
     draw_all();
-    if (overdrawn_logged < 5) { overdrawn_logged++; say("drew again: something else had drawn over the screen"); }
   }
 }
 
@@ -382,6 +479,14 @@ static int run(const char *cmdfile, const char *keyfile) {
   }
   if (ioctl(tty, VT_ACTIVATE, OWN_VT) || ioctl(tty, VT_WAITACTIVE, OWN_VT)) { restore(); die("can't switch to tty5: %s", strerror(errno)); }
   ioctl(tty, KDSETMODE, KD_GRAPHICS);
+  /* Switches away from tty5 come to this program first (VT_PROCESS: a signal; the kernel
+   * puts the console back to automatic switching if this program dies), so every one is
+   * logged. They're allowed (a step waiting for its switch must not hang), and keep_vt takes
+   * the screen back. */
+  struct sigaction sv; memset(&sv, 0, sizeof sv); sv.sa_handler = on_vt;
+  sigaction(SIGUSR1, &sv, NULL); sigaction(SIGUSR2, &sv, NULL);
+  struct vt_mode vm = { .mode = VT_PROCESS, .relsig = SIGUSR1, .acqsig = SIGUSR2 };
+  if (ioctl(tty, VT_SETMODE, &vm) != 0) say("switches not followed (VT_SETMODE: %s)", strerror(errno));
   tcflush(tty, TCIFLUSH);
   text_console(0);
   draw_all();
@@ -425,8 +530,18 @@ static int run(const char *cmdfile, const char *keyfile) {
         close(cf);
       }
     }
-    if (++ticks % 10 == 0) fb_check();   /* three times a second */
-    if (ticks % 6 == 0) { keep_vt(); keep_picture(); }   /* five times a second */
+    /* Every tick (33 ms): anything drawn over the screen is gone again within a frame or two
+     * (1.64 looked 3-5 times a second, and the installer's screen showed for up to 200 ms). */
+    ++ticks;
+    fb_check();
+    keep_vt();
+    keep_picture();
+    if (vt_release) {   /* asked to leave tty5 (VT_PROCESS): noted; allowed, and taken back */
+      vt_release = 0;
+      say("another program switched the console away from tty5");
+      ioctl(tty, VT_RELDISP, 1);
+    }
+    if (vt_acquire) { vt_acquire = 0; ioctl(tty, VT_RELDISP, VT_ACKACQ); }
     int redraw = 0;
     if (mode == 'p' && shown < target) {
       shown += (target - shown) * 0.06 + 0.0005;
@@ -440,7 +555,8 @@ static int run(const char *cmdfile, const char *keyfile) {
   /* Once the install is done, the installer ends everything with a signal before the
    * restart: leave the screen as it is (still in graphics mode, so nothing the system prints
    * on its way down shows), and the Mac restarts from Haint Blue's finished screen. */
-  if (final_screen && stop == 2) { say("left up for the restart"); return 0; }
+  if (final_screen && stop == 2) { say("left up for the restart (drawn over %u times)", overdraws); return 0; }
+  say("drawn over %u times", overdraws);
   restore();
   if (stop == 2) say("stopped by signal %d", (int)got_signal); else say("done");
   return 0;
