@@ -1,14 +1,46 @@
-21:10:52  Building the installer partition (CARRELINST) from the payload and the image
-21:10:56  Installing (app), no network
-21:13:05  PASS Install screen up from the installer's first moments
-21:13:05  PASS Haint Blue's install screen came up (the erase question on paper)
-21:15:08  PASS Paper the whole way from the boot menu into the install (no installer screen)
-21:15:48  PASS Installer finished and restarted (no network at all)
-21:15:48  PASS The install screen in every frame of the install (8770 frames in 154.84 s (56.6 a second))
-21:15:48  PASS Nothing drew over the install screen (as it saw it: )
-21:15:48  PASS The install screen stayed up to the end
-carrel: cmdline: BOOT_IMAGE=(hd0,gpt3)/install/vmlinuz auto=true priority=critical preseed/file=/cdrom/preseed.cfg carrel/mode=app fb=false iso-scan/filename=/carrel-os.iso locale=en_US.UTF-8 keyboard-configuration/xkb-keymap=us netcfg/enable=false hostname=haintblue domain= quiet loglevel=1 vt.default_red=29,58,47,138,233,90,90,246,201,120,47,138,90,90,90,255 vt.default_grn=28,56,93,133,229,86,86,244,196,60,93,133,86,86,86,255 vt.default_blu=26,51,80,123,220,78,78,239,184,50,80,123,78,78,78,255 ---
-carrel: install screen on (from the start): 1280x800, 32 bits per pixel, scale 1, virtio_gpudrmfb [1.2s]
+20:32:47  Building the installer partition (CARRELINST) from the payload and the image
+20:32:52  Installing (app), no network
+20:35:02  PASS Install screen up from the installer's first moments
+20:35:02  PASS Haint Blue's install screen came up (the erase question on paper)
+20:37:06  WARN The installer's own screen showed through: 3-installing
+20:37:06    carrel-screen: ready 1280x800, 32 bits per pixel, scale 1, virtio_gpudrmfb [1.4s]
+20:37:06    carrel-screen: overdrawn (1): of 256 spots: VGA blue 0, VGA grey 80, the console's own blue 0, paper 0, black 176, other 0; tty5 in front, tty5 graphics, tty1 text; vtcon0=1,vtcon1=0; frame buffer virtio_gpudrmfb at 0 (the same); bterm running; new: busybox kthreadd poo [1.7s]
+20:37:06    carrel-screen: overdrawn (2): of 256 spots: VGA blue 239, VGA grey 17, the console's own blue 0, paper 0, black 0, other 0; tty5 in front, tty5 graphics, tty1 text; vtcon0=1,vtcon1=0; frame buffer virtio_gpudrmfb at 0 (the same); bterm running; new: udpkg iso-scan.posti [2.4s]
+20:37:06    carrel-screen: overdrawn (3): of 256 spots: VGA blue 32, VGA grey 0, the console's own blue 0, paper 219, black 0, other 5; tty5 in front, tty5 graphics, tty1 text; vtcon0=1,vtcon1=0; frame buffer virtio_gpudrmfb at 0 (the same); bterm running; new: check-missing-f slee [2.7s]
+20:37:06    carrel-screen: overdrawn (4): of 256 spots: VGA blue 239, VGA grey 17, the console's own blue 0, paper 0, black 0, other 0; tty5 in front, tty5 graphics, tty1 text; vtcon0=1,vtcon1=0; frame buffer virtio_gpudrmfb at 0 (the same); bterm running; new: (udev-worker) (udev- [4.3s]
+20:37:06    carrel-screen: overdrawn (5): of 256 spots: VGA blue 32, VGA grey 0, the console's own blue 0, paper 219, black 0, other 5; tty5 in front, tty5 graphics, tty1 text; vtcon0=1,vtcon1=0; frame buffer virtio_gpudrmfb at 0 (the same); bterm running; new: (udev-worker) [10.6s]
+20:37:06    carrel-screen: overdrawn (6): of 256 spots: VGA blue 239, VGA grey 17, the console's own blue 0, paper 0, black 0, other 0; tty5 in front, tty5 graphics, tty1 text; vtcon0=1,vtcon1=0; frame buffer virtio_gpudrmfb at 0 (the same); bterm running; new: sh sleep zcat zcat ( [102.0s]
+20:37:06    carrel-screen: overdrawn (7): of 256 spots: VGA blue 32, VGA grey 0, the console's own blue 0, paper 219, black 0, other 5; tty5 in front, tty5 graphics, tty1 text; vtcon0=1,vtcon1=0; frame buffer virtio_gpudrmfb at 0 (the same); bterm running; new: sleep [110.3s]
+20:37:06    carrel-screen: overdrawn (8): of 256 spots: VGA blue 186, VGA grey 17, the console's own blue 0, paper 53, black 0, other 0; tty5 in front, tty5 graphics, tty1 text; vtcon0=1,vtcon1=0; frame buffer virtio_gpudrmfb at 0 (the same); bterm running; new: udpkg ethdetect hw- [114.0s]
+20:37:06    carrel-screen: overdrawn (9): of 256 spots: VGA blue 32, VGA grey 0, the console's own blue 0, paper 219, black 0, other 5; tty5 in front, tty5 graphics, tty1 text; vtcon0=1,vtcon1=0; frame buffer virtio_gpudrmfb at 0 (the same); bterm running; new: (udev-worker) (udev- [114.6s]
+20:37:06    carrel-screen: overdrawn (10): of 256 spots: VGA blue 239, VGA grey 17, the console's own blue 0, paper 0, black 0, other 0; tty5 in front, tty5 graphics, tty1 text; vtcon0=1,vtcon1=0; frame buffer virtio_gpudrmfb at 0 (the same); bterm running; new: udpkg disk-detect h [122.4s]
+20:37:06    carrel-screen: overdrawn (11): of 256 spots: VGA blue 32, VGA grey 0, the console's own blue 0, paper 219, black 0, other 5; tty5 in front, tty5 graphics, tty1 text; vtcon0=1,vtcon1=0; frame buffer virtio_gpudrmfb at 0 (the same); bterm running; new: (udev-worker) (udev [122.9s]
+20:37:06    carrel-screen: overdrawn (12): of 256 spots: VGA blue 239, VGA grey 17, the console's own blue 0, paper 0, black 0, other 0; tty5 in front, tty5 graphics, tty1 text; vtcon0=1,vtcon1=0; frame buffer virtio_gpudrmfb at 0 (the same); bterm running; new: sleep udpkg partman [125.2s]
+20:37:06    carrel-screen: overdrawn (13): of 256 spots: VGA blue 32, VGA grey 0, the console's own blue 0, paper 219, black 0, other 5; tty5 in front, tty5 graphics, tty1 text; vtcon0=1,vtcon1=0; frame buffer virtio_gpudrmfb at 0 (the same); bterm running; new: sleep anna cdrom-re [125.7s]
+20:37:06    carrel-screen: overdrawn (14): of 256 spots: VGA blue 223, VGA grey 17, the console's own blue 0, paper 16, black 0, other 0; tty5 in front, tty5 graphics, tty1 text; vtcon0=1,vtcon1=0; frame buffer virtio_gpudrmfb at 0 (the same); bterm running; new: udpkg debconf-load [125.8s]
+20:37:06    carrel-screen: overdrawn (15): of 256 spots: VGA blue 32, VGA grey 0, the console's own blue 0, paper 219, black 0, other 5; tty5 in front, tty5 graphics, tty1 text; vtcon0=1,vtcon1=0; frame buffer virtio_gpudrmfb at 0 (the same); bterm running; new: depmod [126.3s]
+20:37:06    carrel-screen: overdrawn (16): of 256 spots: VGA blue 239, VGA grey 17, the console's own blue 0, paper 0, black 0, other 0; tty5 in front, tty5 graphics, tty1 text; vtcon0=1,vtcon1=0; frame buffer virtio_gpudrmfb at 0 (the same); bterm running; new: sleep 01early_comma [128.1s]
+20:37:06    carrel-screen: overdrawn (17): of 256 spots: VGA blue 32, VGA grey 0, the console's own blue 0, paper 219, black 0, other 5; tty5 in front, tty5 graphics, tty1 text; vtcon0=1,vtcon1=0; frame buffer virtio_gpudrmfb at 0 (the same); bterm running; new: jfsIO jfsCommit jfs [133.7s]
+20:37:06    carrel-screen: overdrawn (18): of 256 spots: VGA blue 239, VGA grey 17, the console's own blue 0, paper 0, black 0, other 0; tty5 in front, tty5 graphics, tty1 text; vtcon0=1,vtcon1=0; frame buffer virtio_gpudrmfb at 0 (the same); bterm running; new: 10initial_auto do_o [134.2s]
+20:37:06    carrel-screen: overdrawn (19): of 256 spots: VGA blue 29, VGA grey 0, the console's own blue 0, paper 222, black 0, other 5; tty5 in front, tty5 graphics, tty1 text; vtcon0=1,vtcon1=0; frame buffer virtio_gpudrmfb at 0 (the same); bterm running; new: 55initial_auto_ [134.9s]
+20:39:07  PASS Installer finished and restarted (no network at all)
+21:15:03  FAIL Not the install screen in every frame: RESULT: 2146 frames weren't the install screen: 0.72s (paper 0.0), 7.40s (paper 0.93), 7.45s (paper 0.929), 7.50s (paper 0.927), 7.56s (paper 0.927), 7.61s (paper 0.927), 7.66s (paper 0.927), 7.72s (p (install-film/)
+21:15:03  Install screen drawn over: 32 times seen:
+21:15:03    carrel-screen: overdrawn (1): of 256 spots: VGA blue 0, VGA grey 80, the console's own blue 0, paper 0, black 176, other 0; tty5 in front, tty5 graphics, tty1 text; vtcon0=1,vtcon1=0; frame buffer virtio_gpudrmfb at 0 (the same); bterm running; new: busybox kthreadd poo [1.7s]
+21:15:03    carrel-screen: overdrawn (2): of 256 spots: VGA blue 239, VGA grey 17, the console's own blue 0, paper 0, black 0, other 0; tty5 in front, tty5 graphics, tty1 text; vtcon0=1,vtcon1=0; frame buffer virtio_gpudrmfb at 0 (the same); bterm running; new: udpkg iso-scan.posti [2.4s]
+21:15:03    carrel-screen: overdrawn (3): of 256 spots: VGA blue 32, VGA grey 0, the console's own blue 0, paper 219, black 0, other 5; tty5 in front, tty5 graphics, tty1 text; vtcon0=1,vtcon1=0; frame buffer virtio_gpudrmfb at 0 (the same); bterm running; new: check-missing-f slee [2.7s]
+21:15:03    carrel-screen: overdrawn (4): of 256 spots: VGA blue 239, VGA grey 17, the console's own blue 0, paper 0, black 0, other 0; tty5 in front, tty5 graphics, tty1 text; vtcon0=1,vtcon1=0; frame buffer virtio_gpudrmfb at 0 (the same); bterm running; new: (udev-worker) (udev- [4.3s]
+21:15:03    carrel-screen: overdrawn (5): of 256 spots: VGA blue 32, VGA grey 0, the console's own blue 0, paper 219, black 0, other 5; tty5 in front, tty5 graphics, tty1 text; vtcon0=1,vtcon1=0; frame buffer virtio_gpudrmfb at 0 (the same); bterm running; new: (udev-worker) [10.6s]
+21:15:03    carrel-screen: overdrawn (6): of 256 spots: VGA blue 239, VGA grey 17, the console's own blue 0, paper 0, black 0, other 0; tty5 in front, tty5 graphics, tty1 text; vtcon0=1,vtcon1=0; frame buffer virtio_gpudrmfb at 0 (the same); bterm running; new: sh sleep zcat zcat ( [102.0s]
+21:15:03    carrel-screen: overdrawn (7): of 256 spots: VGA blue 32, VGA grey 0, the console's own blue 0, paper 219, black 0, other 5; tty5 in front, tty5 graphics, tty1 text; vtcon0=1,vtcon1=0; frame buffer virtio_gpudrmfb at 0 (the same); bterm running; new: sleep [110.3s]
+21:15:03    carrel-screen: overdrawn (8): of 256 spots: VGA blue 186, VGA grey 17, the console's own blue 0, paper 53, black 0, other 0; tty5 in front, tty5 graphics, tty1 text; vtcon0=1,vtcon1=0; frame buffer virtio_gpudrmfb at 0 (the same); bterm running; new: udpkg ethdetect hw- [114.0s]
+21:15:03    carrel-screen: overdrawn (9): of 256 spots: VGA blue 32, VGA grey 0, the console's own blue 0, paper 219, black 0, other 5; tty5 in front, tty5 graphics, tty1 text; vtcon0=1,vtcon1=0; frame buffer virtio_gpudrmfb at 0 (the same); bterm running; new: (udev-worker) (udev- [114.6s]
+21:15:03    carrel-screen: overdrawn (10): of 256 spots: VGA blue 239, VGA grey 17, the console's own blue 0, paper 0, black 0, other 0; tty5 in front, tty5 graphics, tty1 text; vtcon0=1,vtcon1=0; frame buffer virtio_gpudrmfb at 0 (the same); bterm running; new: udpkg disk-detect h [122.4s]
+21:15:03    carrel-screen: overdrawn (11): of 256 spots: VGA blue 32, VGA grey 0, the console's own blue 0, paper 219, black 0, other 5; tty5 in front, tty5 graphics, tty1 text; vtcon0=1,vtcon1=0; frame buffer virtio_gpudrmfb at 0 (the same); bterm running; new: (udev-worker) (udev [122.9s]
+21:15:03    carrel-screen: overdrawn (12): of 256 spots: VGA blue 239, VGA grey 17, the console's own blue 0, paper 0, black 0, other 0; tty5 in front, tty5 graphics, tty1 text; vtcon0=1,vtcon1=0; frame buffer virtio_gpudrmfb at 0 (the same); bterm running; new: sleep udpkg partman [125.2s]
+21:15:03  PASS The install screen stayed up to the end
+carrel: cmdline: BOOT_IMAGE=(hd0,gpt3)/install/vmlinuz auto=true priority=critical preseed/file=/cdrom/preseed.cfg carrel/mode=app iso-scan/filename=/carrel-os.iso locale=en_US.UTF-8 keyboard-configuration/xkb-keymap=us netcfg/enable=false hostname=haintblue domain= quiet loglevel=1 vt.default_red=29,58,47,138,233,90,90,246,201,120,47,138,90,90,90,255 vt.default_grn=28,56,93,133,229,86,86,244,196,60,93,133,86,86,86,255 vt.default_blu=26,51,80,123,220,78,78,239,184,50,80,123,78,78,78,255 ---
+carrel: install screen on (from the start): 1280x800, 32 bits per pixel, scale 1, virtio_gpudrmfb [1.4s]
 carrel: Erase confirmed
 carrel: mode=app cdrom=/dev/loop0 (loop0) hd-media=/dev/sda3 (sda)
 carrel: mounts: rootfs /;tmpfs /run;proc /proc;sysfs /sys;devtmpfs /dev;devpts /dev/pts;/dev/sda3 /hd-media;/dev/loop0 /cdrom;
@@ -19,31 +51,31 @@ carrel: after: BYT;;/dev/sda:20480MiB:scsi:512:512:gpt:ATA QEMU HARDDISK:;;3:155
 carrel: installing Haint Blue into the new system
 carrel: Haint Blue installed
 label: gpt
-label-id: 84D05411-E395-40F6-8191-7D34840086F0
+label-id: B1A5C26F-31F5-4FC3-A041-32A738BEE6BE
 device: /home/runner/work/haint-blue/haint-blue/iso-work/app/disk.raw
 unit: sectors
 first-lba: 2048
 last-lba: 41943006
 sector-size: 512
 
-/home/runner/work/haint-blue/haint-blue/iso-work/app/disk.raw1 : start=        2048, size=     1048576, type=C12A7328-F81F-11D2-BA4B-00A0C93EC93B, uuid=A8B99E14-5CCA-476B-9073-22C8B1D114B5
-/home/runner/work/haint-blue/haint-blue/iso-work/app/disk.raw2 : start=     1050624, size=    30818304, type=0FC63DAF-8483-4772-8E79-3D69D8477DE4, uuid=A86ABD48-0A3F-424F-8A46-9695DEC51F9B
-/home/runner/work/haint-blue/haint-blue/iso-work/app/disk.raw3 : start=    31868928, size=    10072064, type=EBD0A0A2-B9E5-4433-87C0-68B6B72699C7, uuid=AD68A823-030A-4C72-A77B-F42CA2FA14F9, name="CARRELINST"
-21:15:48  PASS macOS partitions gone
-21:15:48  PASS New layout: one EFI partition and Haint Blue's system partition
-21:15:48  PASS Installer partition kept through the install
-21:16:05  PASS Haint Blue 1.66 installed
-21:16:05  PASS Haint Blue's sway installed (1.10.1-2+carrel1.66)
-21:16:05  PASS Haint Blue's libwlroots-0.18 installed (0.18.2-3+carrel1.66)
-21:16:05  PASS No Broadcom driver without a Broadcom Wi-Fi chip
-21:16:05  PASS Kernel updates held
-21:16:05  PASS Debian's online sources set up for later updates
-21:16:05  PASS Package folders cleaned up
-21:16:05  PASS Keyholder account 'keeper' set up
-21:16:05  PASS Open-source notices on the machine
-21:16:06  First start
-21:16:34  PASS Haint Blue's startup screen (paper with the logo) (12 of 60 early looks)
-21:22:02  PASS Installer partition removed on first start
-21:22:02  PASS Haint Blue's partition grew to the end of the disk
-21:22:02  PASS Haint Blue's screen came up on first start
-21:22:02  PASS No Haint Blue service failed on first start
+/home/runner/work/haint-blue/haint-blue/iso-work/app/disk.raw1 : start=        2048, size=     1048576, type=C12A7328-F81F-11D2-BA4B-00A0C93EC93B, uuid=3E13F004-D13D-4830-98AD-0B36FC15056C
+/home/runner/work/haint-blue/haint-blue/iso-work/app/disk.raw2 : start=     1050624, size=    30818304, type=0FC63DAF-8483-4772-8E79-3D69D8477DE4, uuid=0A778A87-0E6F-468F-8F73-B3659EA0C103
+/home/runner/work/haint-blue/haint-blue/iso-work/app/disk.raw3 : start=    31868928, size=    10072064, type=EBD0A0A2-B9E5-4433-87C0-68B6B72699C7, uuid=D508557D-3381-4631-9732-45490B4F5F2A, name="CARRELINST"
+21:15:03  PASS macOS partitions gone
+21:15:03  PASS New layout: one EFI partition and Haint Blue's system partition
+21:15:03  PASS Installer partition kept through the install
+21:15:13  PASS Haint Blue 1.65 installed
+21:15:13  PASS Haint Blue's sway installed (1.10.1-2+carrel1.65)
+21:15:13  PASS Haint Blue's libwlroots-0.18 installed (0.18.2-3+carrel1.65)
+21:15:13  PASS No Broadcom driver without a Broadcom Wi-Fi chip
+21:15:13  PASS Kernel updates held
+21:15:13  PASS Debian's online sources set up for later updates
+21:15:14  PASS Package folders cleaned up
+21:15:14  PASS Keyholder account 'keeper' set up
+21:15:14  PASS Open-source notices on the machine
+21:15:14  First start
+21:15:43  PASS Haint Blue's startup screen (paper with the logo) (11 of 60 early looks)
+21:21:11  PASS Installer partition removed on first start
+21:21:11  PASS Haint Blue's partition grew to the end of the disk
+21:21:11  PASS Haint Blue's screen came up on first start
+21:21:11  PASS No Haint Blue service failed on first start

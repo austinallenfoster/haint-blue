@@ -5,7 +5,7 @@ Pass 2: Checking directory structure
 Pass 3: Checking directory connectivity
 Pass 4: Checking reference counts
 Pass 5: Checking group summary information
-Free blocks count wrong (4385086, counted=4383038).
+Free blocks count wrong (4385088, counted=4383040).
 Fix? yes
 
 Free inodes count wrong (1216921, counted=1216920).
@@ -16,4 +16,4 @@ Clear? yes
 
 
 /dev/loop0: ***** FILE SYSTEM WAS MODIFIED *****
-/dev/loop0: 61032/1277952 files (0.1% non-contiguous), 728258/5111296 blocks
+/dev/loop0: 61032/1277952 files (0.1% non-contiguous), 728256/5111296 blocks
