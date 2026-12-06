@@ -1,10 +1,10 @@
-## Installer image test: app (2026-12-05 22:20Z, carrel-os-1.66.iso)
+## Installer image test: app (2026-12-06 14:11Z, carrel-os-1.66.iso)
 
 - ✅ Install screen up from the installer's first moments
 - ✅ Haint Blue's install screen came up (the erase question on paper)
 - ✅ Paper the whole way from the boot menu into the install (no installer screen)
 - ✅ Installer finished and restarted (no network at all)
-- ✅ The install screen in every frame of the install (8725 frames in 155.39 s (56.1 a second))
+- ✅ The install screen in every frame of the install (7871 frames in 222.44 s (35.4 a second))
 - ✅ Nothing drew over the install screen (as it saw it; bterm never ran)
 - ✅ The install screen stayed up to the end
 - ✅ macOS partitions gone
@@ -19,7 +19,7 @@
 - ✅ Package folders cleaned up
 - ✅ Keyholder account 'keeper' set up
 - ✅ Open-source notices on the machine
-- ✅ Haint Blue's startup screen (paper with the logo) (11 of 60 early looks)
+- ✅ Haint Blue's startup screen (paper with the logo) (14 of 60 early looks)
 - ✅ Installer partition removed on first start
 - ✅ Haint Blue's partition grew to the end of the disk
 - ✅ Haint Blue's screen came up on first start

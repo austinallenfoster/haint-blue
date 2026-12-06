@@ -1,0 +1,4 @@
+run 47657527819
+ref main
+commit 04730d02df2b97a7514993d10693d5703395a39e
+result vm success, installer image success
