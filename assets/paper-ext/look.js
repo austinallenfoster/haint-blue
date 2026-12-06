@@ -90,16 +90,20 @@
     return bigFrame() ? `body > :not(iframe):not(:has(iframe)) { filter: ${v} !important; }`
                       : `html { filter: ${v} !important; }`;
   }
+  // Google's apps grid (top right on Docs' home page): its menu is a page the lock refuses
+  // ("Something went wrong"), and every app in it is one Haint Blue doesn't open. Put away.
+  const tidyStyle = document.createElement("style");
+  tidyStyle.textContent = `[aria-label="Google apps"], a[href^="https://www.google.com/intl/"][href*="/about/products"] { display: none !important; }`;
   const accentStyle = document.createElement("style");
   accentStyle.textContent = `::selection { background: rgba(127, 182, 187, 0.45); }`;
 
   const focusStyle = document.createElement("style");
   focusStyle.textContent = (FOCUS_HIDE.length ? FOCUS_HIDE.join(",\n") + " { display: none !important; }\n" : "") + `
     .haint-focus-away { display: none !important; }
-    ${DOCS ? `html, body, .kix-appview-editor, #docs-editor, #docs-editor-container { background: ${DESK} !important; }
-              /* the page fills the screen once the menus are gone (Docs sized it for less) */
-              #docs-editor, .kix-appview-editor { height: 100vh !important; }
-              .kix-appview-editor { padding-top: 28px !important; box-sizing: border-box; }` : ""}
+    ${DOCS ? `/* Colours only: Docs lays out its own minimal editor, and works out where a click
+              lands from that layout. 1.66 added room above the page and set the editor's height:
+              clicks then landed a line below the pointer, and scrolling stopped. */
+              html, body, .kix-appview-editor, #docs-editor, #docs-editor-container { background: ${DESK} !important; }` : ""}
     ${WORD_FRAME ? `/* Word places its parts by fixed offsets: close the gaps the bars leave */
               #application, #WACAppBase, #WACContainer { top: 0 !important; bottom: 0 !important; height: auto !important; }
               #WACScroller, #WACContainer, #WACAppBase, #application { background: ${DESK} !important; }` : ""}`;
@@ -200,6 +204,7 @@
   // Put away the bars that sit wholly above or below the writing area: at each level from
   // the writing area up, its neighbors that are short and entirely outside its top or bottom.
   function putAwayBars() {
+    if (DOCS) return;   // Docs' minimal editor has none, and moving its page under Docs is what broke clicks
     const w = writingEl();
     if (!w) return;
     const wr = w.getBoundingClientRect();
@@ -259,6 +264,7 @@
       put(lookStyle, !!css);
     }
     put(accentStyle, look === "paper");
+    if (TOP && (DOCS || DOCS_HOME)) put(tidyStyle, true);
     // Focus mode: only on the apps' own pages, only once the page has drawn itself.
     if (s.toolbar !== undefined && s.fromBackground && !DOCS && !DOCS_HOME) toolbarShown = !!s.toolbar;
     const wantFocus = FOCUS_APP && s.focus && !toolbarShown && !broken;

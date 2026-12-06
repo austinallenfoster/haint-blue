@@ -1,0 +1,11 @@
+[
+  {
+    "id": 1,
+    "priority": 1,
+    "action": { "type": "redirect", "redirect": { "url": "https://docs.google.com/document/u/0/" } },
+    "condition": {
+      "urlFilter": "|https://myaccount.google.com/accounts/SetOSID",
+      "resourceTypes": ["main_frame"]
+    }
+  }
+]
