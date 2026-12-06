@@ -1,14 +1,13 @@
-Dec 06 07:59:19 carrel-test kernel: Speculative Return Stack Overflow: IBPB-extending microcode not applied!
-Dec 06 07:59:19 carrel-test kernel: Speculative Return Stack Overflow: WARNING: See https://kernel.org/doc/html/latest/admin-guide/hw-vuln/srso.html for mitigation options.
-Dec 06 07:59:19 carrel-test kernel: amd_pstate: the _CPC object is not present in SBIOS or ACPI disabled
-Dec 06 07:59:19 carrel-test systemd-ssh-generator[269]: Failed to query local AF_VSOCK CID: Cannot assign requested address
-Dec 06 07:59:19 carrel-test (sd-exec-[258]: /usr/lib/systemd/system-generators/systemd-ssh-generator failed with exit status 1.
-Dec 06 08:00:18 carrel-test systemd-ssh-generator[3354]: Failed to query local AF_VSOCK CID: Cannot assign requested address
-Dec 06 08:00:18 carrel-test (sd-exec-[3342]: /usr/lib/systemd/system-generators/systemd-ssh-generator failed with exit status 1.
-Dec 06 08:03:20 carrel-test kernel: device-mapper: core: CONFIG_IMA_DISABLE_HTABLE is disabled. Duplicate IMA measurements will not be recorded in the IMA log.
-Dec 06 08:03:49 carrel-test (uetoothd)[9515]: bluetooth.service: ConfigurationDirectory 'bluetooth' already exists but the mode is different. (File system: 755 ConfigurationDirectoryMode: 555)
-Dec 06 08:06:19 carrel-test kernel: kauditd_printk_skb: 102 callbacks suppressed
-Dec 06 08:07:08 carrel-test kernel: sd 2:0:0:0: Power-on or device reset occurred
-Dec 06 08:08:08 carrel-test kernel: kauditd_printk_skb: 76 callbacks suppressed
-Dec 06 08:08:14 carrel-test kernel: kauditd_printk_skb: 40 callbacks suppressed
-Dec 06 08:09:02 carrel-test kernel: kauditd_printk_skb: 22 callbacks suppressed
+Dec 06 14:55:51 carrel-test kernel: RETBleed: WARNING: Spectre v2 mitigation leaves CPU vulnerable to RETBleed attacks, data leaks possible!
+Dec 06 14:55:51 carrel-test kernel: acpi PNP0A03:00: fail to add MMCONFIG information, can't access extended configuration space under this bridge
+Dec 06 14:55:51 carrel-test systemd-ssh-generator[269]: Failed to query local AF_VSOCK CID: Cannot assign requested address
+Dec 06 14:55:51 carrel-test (sd-exec-[259]: /usr/lib/systemd/system-generators/systemd-ssh-generator failed with exit status 1.
+Dec 06 14:59:54 carrel-test kernel: device-mapper: core: CONFIG_IMA_DISABLE_HTABLE is disabled. Duplicate IMA measurements will not be recorded in the IMA log.
+Dec 06 15:00:11 carrel-test systemd-ssh-generator[9078]: Failed to query local AF_VSOCK CID: Cannot assign requested address
+Dec 06 15:00:11 carrel-test (sd-exec-[9065]: /usr/lib/systemd/system-generators/systemd-ssh-generator failed with exit status 1.
+Dec 06 15:00:22 carrel-test (uetoothd)[9594]: bluetooth.service: ConfigurationDirectory 'bluetooth' already exists but the mode is different. (File system: 755 ConfigurationDirectoryMode: 555)
+Dec 06 15:02:45 carrel-test kernel: kauditd_printk_skb: 102 callbacks suppressed
+Dec 06 15:03:34 carrel-test kernel: sd 2:0:0:0: Power-on or device reset occurred
+Dec 06 15:04:31 carrel-test kernel: kauditd_printk_skb: 76 callbacks suppressed
+Dec 06 15:05:19 carrel-test kernel: kauditd_printk_skb: 46 callbacks suppressed
+Dec 06 15:05:25 carrel-test kernel: kauditd_printk_skb: 30 callbacks suppressed

@@ -12,4 +12,4 @@ carrel: removing /dev/sda2 (partition 2)
 carrel: after: BYT;;/dev/sda:20480MiB:scsi:512:512:gpt:ATA QEMU HARDDISK:;;3:15561MiB:20479MiB:4918MiB:fat32:CARRELINST:msftdata;;
 carrel: installing Haint Blue into the new system
 carrel: Haint Blue installed
-carrel-screen: passed over signal 15 
+carrel-screen: left up for the restart (drawn over 0 times; bterm never ran) 

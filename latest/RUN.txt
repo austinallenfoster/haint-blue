@@ -1,4 +1,4 @@
-run 47657527819
-ref main
-commit 04730d02df2b97a7514993d10693d5703395a39e
+run 47700101035
+ref test/next
+commit 913bffaeb558143271982f5d0f7da15877909fe4
 result vm success, installer image success
