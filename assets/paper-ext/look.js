@@ -114,9 +114,17 @@
   // doesn't gray them out.
   let button = null, label = null, menu = null, menuApps = null;
   const APP_HERE = DOCS || DOCS_HOME ? "docs" : "word";
-  const HOME_URL = DOCS || DOCS_HOME
-    ? `https://docs.google.com/document/u/${(PATH.match(/^\/document\/u\/(\d+)\//) || [0, 0])[1]}/`
-    : "https://word.cloud.microsoft/";
+  // Docs' home for this document's account: /document/u/N/ in its address, else its authuser=
+  // (a number, or the account's address), else the first account.
+  const HOME_URL = DOCS || DOCS_HOME ? (() => {
+    const n = (PATH.match(/^\/document\/u\/(\d+)\//) || [])[1];
+    if (n) return `https://docs.google.com/document/u/${n}/`;
+    let who = null;
+    try { who = new URLSearchParams(location.search).get("authuser"); } catch (e) { /* */ }
+    if (who && /^\d{1,2}$/.test(who)) return `https://docs.google.com/document/u/${who}/`;
+    if (who && who.includes("@")) return `https://docs.google.com/document/u/0/?authuser=${encodeURIComponent(who)}`;
+    return "https://docs.google.com/document/u/0/";
+  })() : "https://word.cloud.microsoft/";
   // What the ghost's menu holds, said on hover (so people know where the way back is).
   const GHOST_SAYS = DOCS_HOME ? "Focus mode & apps" : DOCS ? "Toolbar, documents & apps" : "Toolbar, home & apps";
   function makeButton() {

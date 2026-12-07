@@ -42,6 +42,10 @@ if grep -qx 'APPS="docs word"' "$CONF"; then
   sed -i 's/^APPS="docs word"$/APPS="docs word writer"/' "$CONF"
 fi
 
+# Test builds 1.71 and 1.72 let the keyholder allow school or work sign-in sites; that's gone
+# (nothing in the browser offers to open a site), and so are any sites they allowed.
+rm -f /etc/carrel/signin-sites
+
 # 3. Settings-based files: browser lock, picture block, keyboard, auto-login.
 /usr/lib/carrel/carrel-apply
 

@@ -1,5 +1,4 @@
 // Haint Blue look add-on, background part.
-importScripts("signin-hop.js");   // signinHop(): is a refused page a school's or company's sign-in?
 const PANEL = "http://127.0.0.1:@@PORT@@";
 const HEADERS = { "X-Writerdeck": "1", "Content-Type": "application/json" };
 const PAGES = ["https://docs.google.com/*", "https://word.cloud.microsoft/*", "https://*.officeapps.live.com/*",
@@ -42,16 +41,10 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   return true; // reply comes later
 });
 
-// Each tab's page (its address), for the sign-in check below: where a refused page came from.
-// Kept in the session's storage, so it outlives the background part's naps.
 chrome.webNavigation.onCommitted.addListener((d) => {
-  if (d.frameId !== 0) return;
-  toolbarShown.delete(d.tabId);
-  if (/^https?:/.test(d.url)) chrome.storage.session.set({ ["page" + d.tabId]: d.url }).catch(() => {});
+  if (d.frameId === 0) toolbarShown.delete(d.tabId);
 });
-chrome.tabs.onRemoved.addListener((tab) => {
-  toolbarShown.delete(tab);
-  chrome.storage.session.remove("page" + tab).catch(() => {});
+chrome.tabs.onRemoved.addListener((tab) => toolbarShown.delete(tab));
 });
 
 // First install (or an update) happens while the app is already open: attach the look to
@@ -67,21 +60,6 @@ chrome.runtime.onInstalled.addListener(async () => {
 // so a test session shows exactly which addresses an app still needs.
 chrome.webNavigation.onErrorOccurred.addListener((d) => {
   if (!String(d.error).includes("BLOCKED_BY_ADMINISTRATOR")) return;
-  if (d.frameId !== 0 && d.url.includes("haintProbe=")) return;   // signin.js asking if the lock has a change yet
   fetch(PANEL + "/api/blocked", { method: "POST", headers: HEADERS,
                                   body: JSON.stringify({ url: d.url, frame: d.frameId !== 0 }) }).catch(() => {});
-  if (d.frameId === 0) signinRefused(d.tabId, d.url);
 });
-
-// A school's or company's own sign-in page, refused: instead of the browser's "This page is
-// blocked", a page that names the site and lets the keyholder allow it (signin.html).
-async function signinRefused(tabId, url) {
-  const key = "page" + tabId;
-  const from = (await chrome.storage.session.get(key).catch(() => ({})))[key] || "";
-  const st = await fetch(PANEL + "/api/signin", { headers: HEADERS, cache: "no-store" })
-    .then((r) => r.json()).catch(() => ({}));
-  const site = signinHop(url, from, st.sites);
-  if (!site) return;
-  const page = chrome.runtime.getURL("signin.html") + "?" + new URLSearchParams({ site, to: url, from });
-  chrome.tabs.update(tabId, { url: page }).catch(() => {});
-}

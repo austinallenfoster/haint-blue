@@ -76,10 +76,14 @@ cp "$OVMF_VARS" "$WORK/vars.fd"
 # "Mac OS X" start entries for macOS, first in line, and for the Mac app's installer partition.
 # carrel-startup-disk then works on real UEFI variable storage; tests/mac-nvram.py reads it
 # back after the install and after the first start. (Needs virt-fw-vars: pip install virt-firmware.)
-MAC=()
+MAC=() DISK_INDEX=",bootindex=1"
 if [[ $SCENARIO == app ]]; then
   if command -v virt-fw-vars >/dev/null; then
     MAC=(-smbios "type=1,manufacturer=Apple Inc.,product=MacBookAir7,,2,family=MacBook Air")
+    # No boot index on the disk: with QEMU's boot order, OVMF deletes the start entries it
+    # can't match to it (the seeded "Mac OS X" for macOS among them, so the install never saw
+    # it). Without, it keeps them first in line, as the 2017's firmware did (checked by hand).
+    DISK_INDEX=""
     python3 -I tests/mac-nvram.py seed "$DISK" "$WORK/mac-vars.json" "$WORK/mac-state.json" | tee -a "$OUT/log.txt"
     virt-fw-vars --inplace "$WORK/vars.fd" --set-json "$WORK/mac-vars.json" >/dev/null 2>&1 || flunk "Couldn't seed the Mac's firmware memory"
   else
@@ -92,7 +96,7 @@ boot() {   # phase, extra qemu args...
   rm -f "$WORK/qemu.pid" "$WORK/mon.sock" "$WORK/film.sock"
   qemu-system-x86_64 -enable-kvm -cpu host -smp 2 -m 2048 -machine q35 \
     -drive "if=pflash,format=raw,readonly=on,file=$OVMF_CODE" -drive "if=pflash,format=raw,file=$WORK/vars.fd" \
-    -device ahci,id=ahci -drive "id=disk,file=$DISK,format=raw,if=none" -device ide-hd,drive=disk,bus=ahci.0,bootindex=1 \
+    -device ahci,id=ahci -drive "id=disk,file=$DISK,format=raw,if=none" -device "ide-hd,drive=disk,bus=ahci.0$DISK_INDEX" \
     -nic none -device virtio-vga -display none -no-reboot \
     -monitor "unix:$WORK/mon.sock,server,nowait" -serial "file:$OUT/serial-$phase.log" \
     "${MAC[@]}" -pidfile "$WORK/qemu.pid" -daemonize "$@"
@@ -195,6 +199,13 @@ mac_nvram() {   # when
 }
 if (( ${#MAC[@]} )); then
   grep -a "carrel: carrel-startup-disk\|carrel: the firmware's memory" "$OUT/serial-install.log" | tr -d '\r' | sed 's/^/  /' | tee -a "$OUT/log.txt" > "$OUT/startup-disk-install.txt"
+  # The 2017's main one: "Mac OS X" for the erased macOS (kept as the firmware's own by the
+  # clearing, removed by the stale-entry step), and the Mac app's installer partition's.
+  if grep -q 'removed start entries.*: 0080, 0081' "$OUT/startup-disk-install.txt"; then
+    pass "The install removed the start entries for the erased macOS (0080) and the installer's partition (0081)"
+  else
+    flunk "The install didn't remove both seeded start entries (macOS 0080, the installer's 0081): see startup-disk-install.txt"
+  fi
   mac_nvram "after the install"
 fi
 

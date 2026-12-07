@@ -189,14 +189,17 @@ window.chrome = { runtime: { lastError: null, getURL: (p) => p,
 }, 2500);</script></body></html>
 HTML
 }
-menu_run() {   # name, expected
+menu_run() {   # name, expected[, more of the address's query]
   local got
   got=$("$CHROME" --headless=new --no-sandbox --disable-gpu --allow-file-access-from-files \
-    --virtual-time-budget=6000 --dump-dom "file://$T/$1.html?rm=minimal" 2>/dev/null | grep -oE 'MENU items=[a-z,-]+ [^<]*' | head -n 1 || true)
+    --virtual-time-budget=6000 --dump-dom "file://$T/$1.html?rm=minimal${3:-}" 2>/dev/null | grep -oE 'MENU items=[a-z,-]+ [^<]*' | head -n 1 || true)
   if [[ $got == "MENU $2" ]]; then echo "ok    $1: $2"; else echo "FAIL  $1: wanted '$2', got '$got'"; fail=1; fi
 }
 menu_page menu-doc /document/u/1/d/test/view
 menu_run menu-doc "items=focus,home,switch-word,switch-writer checked=true expanded=true home=https://docs.google.com/document/u/1/ second=home sent=switch:word closed=true esc=true says=Toolbar,_documents_and_apps"
+# A document opened with ?authuser=2 (no /u/2/ in its address): that account's home.
+menu_page menu-authuser /document/d/test/view
+menu_run menu-authuser "items=focus,home,switch-word,switch-writer checked=true expanded=true home=https://docs.google.com/document/u/2/ second=home sent=switch:word closed=true esc=true says=Toolbar,_documents_and_apps" "&authuser=2"
 menu_page menu-home /document/u/0/
 menu_run menu-home "items=focus,switch-word,switch-writer checked=true expanded=true home=none second=switch-word sent=switch:word closed=true esc=true says=Focus_mode_and_apps"
 
@@ -240,27 +243,6 @@ tour_run() {   # name, expected
 tour_page tour-first false; tour_run tour-first "1:Just_your_page,2:The_ghost_is_your_way_back,3:Got_it ring=true gone=true store=done"
 tour_page tour-done true;   tour_run tour-done "none store=done"
 
-# The sign-in rule's choice: which refused pages are a school's or company's own sign-in.
-if command -v node >/dev/null; then
-  if node -e '
-const { signinHop } = require(process.argv[1]);
-const cases = [
-  ["https://login.school.edu/idp/SSO?SAMLRequest=abc", "", null, "login.school.edu"],
-  ["https://school.okta.com/app/google/sso/saml", "https://accounts.google.com/v3/signin/x", null, "school.okta.com"],
-  ["https://adfs.company.com/adfs/ls/?wa=wsignin1.0&wtrealm=x", "https://login.microsoftonline.com/common/x", null, "adfs.company.com"],
-  ["https://api-1.duosecurity.com/oauth/v1/authorize?client_id=a&redirect_uri=b", "https://school.okta.com/x", ["school.okta.com"], "api-1.duosecurity.com"],
-  ["https://example.com/page", "https://docs.google.com/document/d/x/edit", null, null],
-  ["https://support.google.com/accounts/answer/1", "https://accounts.google.com/signin", null, null],
-  ["https://go.microsoft.com/fwlink/?linkid=1", "https://login.microsoftonline.com/x", null, null],
-  ["http://192.168.1.1/login?SAMLRequest=a", "", null, null],
-  ["https://news.example.com/?client_id=a", "", null, null],
-];
-let bad = 0;
-for (const [u, f, a, want] of cases) if (signinHop(u, f, a) !== want) { bad++; console.error("  " + u + " -> " + signinHop(u, f, a)); }
-process.exit(bad ? 1 : 0);' "$PWD/assets/paper-ext/signin-hop.js"; then
-    echo "ok    sign-in hops: an organization's sign-in from Google's or Microsoft's (or with its request); not help links, not other sites"
-  else echo "FAIL  sign-in hops"; fail=1; fi
-fi
 # The add-on's sign-in rule: Google's last sign-in hop to an account page (SetOSID; the lock
 # allows that one address) goes to Docs' home page instead, before it loads. (Without a network
 # the browser shows Docs' address in its error page; with one, Docs' sign-in, which names it.)

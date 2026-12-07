@@ -25,8 +25,6 @@ for f in iso/carrel/*.sh iso/carrel-ui/*.sh; do check sh -n "$f"; done
 check shellcheck -s sh -S warning -e SC1091 iso/carrel/*.sh iso/carrel-ui/*.sh
 check grep -q 'preseed/late_command string sh /cdrom/carrel/late.sh' iso/preseed.cfg
 check tests/ui-watch.sh
-check tests/allow-signin-test.sh   # the keyholder allows a school's or company's own sign-in page
-check python3 -I tests/signin-panel-test.py  # the panel: the keyholder's password allows a sign-in site; app switching
 check python3 -I tests/writer-tabs-test.py   # Writer's tabs and the start screen after the last ✕
 check python3 -I tests/startup-disk-test.py  # the Mac startup disk: the partition id, from the table
 check python3 -I -m py_compile tests/mac-nvram.py   # the installer test's pretend Mac: its firmware memory, seeded and read back

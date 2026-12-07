@@ -152,8 +152,11 @@ with tempfile.TemporaryDirectory() as d:
     not_fat = m["installer_partition"]() is None
     m["subprocess"].run = lambda *a, **k: R("")
     none_there = m["installer_partition"]() is None
-    inst_ok = found and not_fat and none_there
-    print(("ok    " if inst_ok else "FAIL  ") + "the Mac app's installer partition found by its label (FAT only)")
+    m["subprocess"].run = lambda *a, **k: R(f"DEVNAME=/dev/sda3\nLABEL=CARRELINST\nTYPE=vfat\nPARTUUID={old_installer}\n\n"
+                                           f"DEVNAME=/dev/sdb1\nLABEL=CARRELINST\nTYPE=vfat\nPARTUUID={uuid.uuid4()}\n")
+    two = m["installer_partition"]() is None
+    inst_ok = found and not_fat and none_there and two
+    print(("ok    " if inst_ok else "FAIL  ") + "the Mac app's installer partition found by its label (FAT only; none when there are two)")
     prune_ok = prune_ok and inst_ok
     # lsblk with nothing to say (no udev in the installer's chroot): blkid's answer instead.
     calls = []

@@ -57,7 +57,10 @@ VARS = "/sys/firmware/efi/efivars"
 BOOT_FILE = "\\EFI\\BOOT\\BOOTX64.EFI"
 ATTRS = 0x7          # non-volatile, boot service and runtime access
 BEFORE = "/var/lib/carrel/startup-disk.before"
-CLEARED = "/var/lib/carrel/firmware-cleared-3"   # -2: 1.44's wider clearing; -3: 1.46's start entries under other ids
+# -2: 1.44's wider clearing; -3: 1.46's start entries under other ids; -4: 1.72, the first
+# whose install reached the firmware (1.43 to 1.71 wrote -3 having cleared nothing, so those
+# Macs clear once at their next start).
+CLEARED = "/var/lib/carrel/firmware-cleared-4"
 # Apple's variables an NVRAM reset would clear but these keep: the startup disk (set again just
 # after), the screen's brightness, Find My Mac's, and the startup chime's volume (set to muted
 # below: Haint Blue starts silently; clearing it turned the chime back on).
@@ -303,17 +306,30 @@ def option_partition(opt):
 
 
 def installer_partition():
-    """The Mac app's installer partition (CARRELINST, FAT), by its partition id, or None."""
+    """The Mac app's installer partition (CARRELINST, FAT), by its partition id, or None: also
+    when there's more than one (a stick made the same way, say), since then it isn't clear
+    which is leaving."""
     try:
         out = subprocess.run(["blkid", "-t", "LABEL=CARRELINST", "-o", "export"],
                              capture_output=True, text=True, timeout=20).stdout
     except (OSError, subprocess.SubprocessError):
-        return None
-    info = dict(l.split("=", 1) for l in out.splitlines() if "=" in l)
-    try:
-        return uuid.UUID(info["PARTUUID"]) if info.get("TYPE") == "vfat" else None
-    except (KeyError, ValueError):
-        return None
+        out = ""
+    found = []
+    for block in out.strip().split("\n\n"):          # one block of NAME=value lines per device
+        info = dict(l.split("=", 1) for l in block.splitlines() if "=" in l)
+        if info.get("TYPE") == "vfat" and info.get("PARTUUID"):
+            try:
+                found.append((info.get("DEVNAME", "?"), uuid.UUID(info["PARTUUID"])))
+            except ValueError:
+                continue
+    if len(found) == 1:
+        return found[0][1]
+    if not found:
+        say("no installer partition (CARRELINST) here: no installer start entry to forget")
+    else:
+        say("more than one installer partition (CARRELINST): " + ", ".join(d for d, _ in found)
+            + "; forgetting none of their start entries")
+    return None
 
 
 def prune_entries(dry, present=None, leaving=None):

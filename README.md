@@ -84,7 +84,6 @@ The other keyholder commands are:
 - `sudo carrel update-kernel`: installs held-back kernel updates
 - `sudo carrel apply`: re-applies the settings after the keyholder edits `/etc/carrel/carrel.conf` (which apps, extra allowed sites, picture blocking, Mac or PC keyboard, the starting look and focus mode)
 - `sudo carrel blocked`: pages the lock refused lately, to fine-tune what an app may open
-- `sudo carrel allow-signin login.example.edu`: allows a school's or company's own sign-in page (some Google and Microsoft accounts sign in there); `--remove` takes it back, and no site name lists them. When the lock refuses such a page, Haint Blue shows one that names it, where the keyholder can allow it with their password instead.
 - `sudo carrel boot-report`: how the last normal start went, on one screen, to photograph (run it from maintenance right after a normal start)
 
 Only want some of the apps? The keyholder sets, for example, `APPS="docs writer"` in `/etc/carrel/carrel.conf` and runs `sudo carrel apply`. The others disappear from the switcher.
