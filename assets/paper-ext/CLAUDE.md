@@ -18,7 +18,10 @@ update URL (`http://127.0.0.1:8099/paper-update.xml`). `@@PORT@@` in the sources
 - Updates: Chromium won't switch add-ons while the old one is in use (any open app page),
   and a page keeps the script it started with. `carrel-addon-ready` and `bg.js` handle it
   (docs/ARCHITECTURE.md, section 5); `tests/addon-update-e2e.py` tests it with a real
-  browser and policy (needs sudo; CI runs it in `look-real.yml`). Keep `look.js`'s
+  browser and policy (needs sudo; CI runs it in `look-real.yml`). A new add-on switches in
+  only within a minute of the browser's start (`browserStart` in session storage), never
+  because a page is young: a document opened mid-session is young too (QA, 1.80).
+- Anything look.js reads from bg.js's replies must be in them: `tests/addon-bg-test.js`. Keep `look.js`'s
   `window.__haintLook = <version>` line: `bg.js` and that test read it.
 - `look.js` runs in Docs' and Word's pages (isolated world, Trusted Types: never build DOM
   from HTML strings). Its UI (ghost, menu, tour) lives in the page's top layer

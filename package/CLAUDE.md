@@ -21,3 +21,7 @@ mirror the installed system.
   before changing it. Unit tests: `tests/curtain-test.py`, `tests/backlight-test.py`.
 - The keyholder's username is `keeper`. The keyholder's command is `usr/sbin/carrel`; its
   terminal steps are for maintenance, never something an end user must do.
+- Writer's windows reach its screen by app id (`apps/writer.conf` `WINDOW`, written as a sway
+  `assign` by `carrel-apply`): documents are `libreoffice-…`, but LibreOffice's windows that
+  belong to no document (its recovery window after a crash) are `soffice`. Never move a
+  window after it opens: 1.80 did, and the recovery window flickered between screens.

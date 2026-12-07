@@ -12,12 +12,11 @@ it closes).
   and saves both its recovery data and the document itself every two minutes (the settings
   that can't be changed are in /usr/lib/libreoffice/share/registry/haint-blue.xcd).
 - It opens the document you worked on last, or a new one.
-- Every LibreOffice window is kept on Writer's screen, whatever app id it gives sway: its
-  recovery window after a crash names itself otherwise, opened on whatever screen was showing
-  (behind Docs, say), and LibreOffice waited for an answer out of sight, so Writer never came
-  up, start after start (the 11" Air, 1.77).
-- After a crash or a power cut, LibreOffice's leftover lock files are cleared first (only when
-  no LibreOffice is running), so it doesn't stop to ask about a document "in use" by itself.
+- Every LibreOffice window opens on Writer's screen: sway places them by app id (writer.conf's
+  WINDOW), including the recovery window after a crash, which calls itself "soffice" (before
+  1.81 it opened on whatever screen was showing, often behind Docs, and Writer never came up).
+  Nothing is moved after it opens (1.80 did, and the window flickered between screens). A
+  LibreOffice window that still opens elsewhere is noted in the log, with its app id and screen.
 - The look and focus mode come from the panel's settings, applied each time Writer opens:
   Paper uses LibreOffice's monochrome icons; focus mode hides the toolbars, rulers and status
   bar (View > Toolbars brings them back for now).
@@ -169,33 +168,6 @@ def latest_document():
     return best
 
 
-def libreoffice_running():
-    """Whether a LibreOffice of this user is running (then its locks aren't stale)."""
-    return subprocess.run(["pgrep", "-u", str(os.getuid()), "-f", "soffice.bin"],
-                          capture_output=True).returncode == 0
-
-
-def clear_stale_locks():
-    """LibreOffice's lock files left by a crash or a power cut: one on its settings folder, and
-    one beside each document it had open (.~lock.<name>#), anywhere a document can be (the
-    home folder outside hidden folders). Only lock files: never a document, a backup or
-    LibreOffice's recovery data, and only when no LibreOffice is running."""
-    if libreoffice_running():
-        return
-    stale = [os.path.join(PROFILE, ".lock")]
-    for root, dirs, files in os.walk(HOME):
-        dirs[:] = [d for d in dirs if not d.startswith(".")]
-        stale += [os.path.join(root, n) for n in files if n.startswith(".~lock.") and n.endswith("#")]
-    for path in stale:
-        try:
-            os.remove(path)
-            log(f"cleared a lock file left by a crash: {path}")
-        except FileNotFoundError:
-            pass
-        except OSError as e:
-            log(f"couldn't clear {path}: {e}")
-
-
 def isolated(cmd):
     """The command in a network space of its own (no network inside), when this Linux allows it."""
     if shutil.which("unshare"):
@@ -252,32 +224,35 @@ def is_libreoffice(pid):
 
 
 def stray_windows(tree, is_lo=is_libreoffice):
-    """LibreOffice's windows that aren't on Writer's screen: (con id, app id) for each."""
+    """LibreOffice's windows that aren't on Writer's screen: (con id, app id, screen) for each."""
     found = []
     def walk(n, ws):
         if n.get("type") == "workspace":
             ws = n.get("name")
         if n.get("pid") and n.get("type") in ("con", "floating_con") and not n.get("nodes") \
                 and ws not in ("writer", "__i3_scratch") and is_lo(n["pid"]):
-            found.append((n["id"], n.get("app_id") or ""))
+            found.append((n["id"], n.get("app_id") or "", ws))
         for c in n.get("nodes", []) + n.get("floating_nodes", []):
             walk(c, ws)
     walk(tree, None)
     return found
 
 
-def gather_strays():
-    """Moves LibreOffice's windows that opened elsewhere (a dialog naming itself differently)
-    to Writer's screen, where the writer will find it; a dialog floats, centred."""
+NOTED = set()
+
+
+def note_strays():
+    """Notes (once each) a LibreOffice window that opened off Writer's screen: sway's rule
+    missed its app id, so writer.conf's WINDOW needs it. Never moves it (that flickered)."""
     try:
         tree = json.loads(subprocess.run(["swaymsg", "-t", "get_tree"], capture_output=True, text=True, timeout=5).stdout)
     except (OSError, subprocess.SubprocessError, ValueError):
         return
-    for cid, app in stray_windows(tree):
-        log(f"a LibreOffice window ({app or 'no app id'}) opened off Writer's screen: moved there")
-        sway(f"[con_id={cid}] move container to workspace writer")
-        if not app.startswith("libreoffice-"):
-            sway(f"[con_id={cid}] floating enable, move position center")
+    for cid, app, ws in stray_windows(tree):
+        if cid not in NOTED:
+            NOTED.add(cid)
+            log(f"a LibreOffice window ({app or 'no app id'}) opened off Writer's screen, on {ws!r}: "
+                "writer.conf's WINDOW doesn't match it")
 
 
 class Tabs:
@@ -330,15 +305,15 @@ class Tabs:
 
 
 def watch_windows(proc, soffice, env):
-    """Keeps LibreOffice's windows on Writer's screen, the tabs named and the start screen out
-    of sight: on every sway window event (a window opens, closes or changes title), and every 2
-    seconds in any case."""
+    """Keeps the tabs named and the start screen out of sight, and notes a LibreOffice window
+    that opened off Writer's screen: on every sway window event (a window opens, closes or
+    changes title), and every 2 seconds in any case."""
     tabs, lock = Tabs(soffice, env), threading.Lock()
 
     def update():
         with lock:
             try:
-                gather_strays()
+                note_strays()
                 tabs.update()
             except Exception as e:                     # never let the watcher die
                 log(f"tabs: {e}")
@@ -392,7 +367,6 @@ def main():
                PATH=NO_LINKS + ":" + os.environ.get("PATH", "/usr/bin:/bin"))
     env.pop("BROWSER", None)
     base = ["soffice", "-env:UserInstallation=" + file_url(PROFILE), "--nologo"]
-    clear_stale_locks()
     last = latest_document()
     # The last document, or a new one (--writer together with a document would open both).
     cmd, iso = isolated(base + ([last] if last else ["--writer"]))

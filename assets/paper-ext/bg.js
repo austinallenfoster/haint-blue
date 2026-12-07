@@ -53,8 +53,9 @@ chrome.webNavigation.onCommitted.addListener((d) => {
 });
 chrome.tabs.onRemoved.addListener((tab) => toolbarShown.delete(tab));
 
-// How long after a page opened a new add-on may still reload it: right after the browser
-// starts, before the writer has settled in. Later, a new add-on waits for the next start.
+// How long after the browser starts a new add-on may still switch in and reload the app's
+// pages that run the old one: before the writer has settled in. Later (even for a document
+// opened a moment ago), a new add-on waits for the next start.
 const FRESH_PAGE_MS = 60000;
 const RUNNING = chrome.runtime.getManifest().version;     // this add-on's version
 
@@ -82,26 +83,51 @@ async function appPages() {
 }
 
 // First install while the app is already open: attach the look to every page and frame
-// already open, without a reload. An update instead reloads the pages that only just opened
-// and still run the old add-on's script: the new one can't take over a page the old one is
-// in (1.75's first start ran 1.66's focus mode, which misplaced clicks).
+// already open, without a reload. An update this add-on switched in at a start (below) reloads
+// the pages that only just opened and still run the old add-on's script: the new one can't take
+// over a page the old one is in (1.75's first start ran 1.66's focus mode, which misplaced
+// clicks). An update Chromium installs on its own (at launch, before any page; or when the
+// add-on is idle) leaves no mark, and reloads nothing under the writer.
 chrome.runtime.onInstalled.addListener(async (details) => {
   const update = details && details.reason === "update";
+  let switched = false;
+  if (update) {
+    try {
+      const { switchedAtStart } = await chrome.storage.local.get("switchedAtStart");
+      const dt = Date.now() - switchedAtStart;
+      switched = typeof switchedAtStart === "number" && dt >= 0 && dt < 30000;
+      await chrome.storage.local.remove("switchedAtStart");
+    } catch (e) { /* no mark: not switched at a start */ }
+  }
   for (const { tab, age, look } of await appPages()) {
     if (!update) {
       chrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, files: ["look.js"] }).catch(() => {});
-    } else if (age < FRESH_PAGE_MS && look !== RUNNING) {
+    } else if (switched && age < FRESH_PAGE_MS && look !== RUNNING) {
       chrome.tabs.reload(tab.id).catch(() => {});
     }
   }
 });
 
-// A newer add-on is downloaded. At a start (the pages only just opened), switch to it now.
-// While the writer is at work, it waits: Chromium installs it at the next start, before the
-// app's pages open, so the new look is there from the first moment.
+// Whether the browser started under a minute ago. The time is kept in session storage, which
+// the browser clears when it restarts and when the add-on is reloaded or updated: only an
+// add-on that started with the browser has it. (A clock that stepped back: not a start.)
+async function atStart() {
+  try {
+    const { browserStart } = await chrome.storage.session.get("browserStart");
+    const dt = Date.now() - browserStart;
+    return typeof browserStart === "number" && dt >= 0 && dt < FRESH_PAGE_MS;
+  } catch (e) {
+    return false;
+  }
+}
+
+// A newer add-on is downloaded. At a start, switch to it now (marked, so the new one reloads
+// the pages that just opened). While the writer is at work, it waits: Chromium installs it at
+// the next start, before the app's pages open, so the new look is there from the first moment.
 chrome.runtime.onUpdateAvailable.addListener(async () => {
-  const pages = await appPages();
-  if (pages.every((p) => p.age < FRESH_PAGE_MS)) chrome.runtime.reload();
+  if (!(await atStart())) return;
+  try { await chrome.storage.local.set({ switchedAtStart: Date.now() }); } catch (e) { /* reloads nothing */ }
+  chrome.runtime.reload();
 });
 
 // Fetch a newer add-on as soon as Haint Blue ships one: the panel says which add-on it ships.
@@ -126,7 +152,10 @@ function freshenAtLaunch(tries) {
     .then((r) => r.json()).then((d) => freshen(d && d.addon))
     .catch(() => { if (tries > 0) setTimeout(() => freshenAtLaunch(tries - 1), 3000); });
 }
-chrome.runtime.onStartup.addListener(() => freshenAtLaunch(8));
+chrome.runtime.onStartup.addListener(() => {
+  chrome.storage.session.set({ browserStart: Date.now() }).catch(() => {});
+  freshenAtLaunch(8);
+});
 
 // Blocked-sites log: tell the panel about every page or frame the Haint Blue lock refused,
 // so a test session shows exactly which addresses an app still needs.

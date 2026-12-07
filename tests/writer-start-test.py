@@ -1,19 +1,24 @@
 #!/usr/bin/env python3
-"""carrel-writer after a crash. It clears LibreOffice's lock files left by a crash before Writer starts (on the
-11" Air, a stale .~lock.test 1.docx# beside the last document kept LibreOffice on an unseen
-"document in use" question, and Writer never came up), and only those, and only when no
-LibreOffice is running."""
+"""Writer's windows after a crash. LibreOffice's recovery window calls itself "soffice", not
+libreoffice-…: before 1.81, sway's rule for Writer's screen missed it, so it opened on whatever
+screen was showing (behind Docs on the 11" Air), LibreOffice waited for an answer nobody saw,
+and Writer never came up. writer.conf's WINDOW now covers it; carrel-writer notes (and never
+moves: 1.80's moving flickered) any LibreOffice window that still opens elsewhere.
+The real windows: tests/writer-lab.sh (CI) crashes Writer and checks where its recovery window
+opens."""
 import importlib.machinery
 import importlib.util
 import os
+import re
 import sys
 import tempfile
 from pathlib import Path
 
+ROOT = Path(__file__).resolve().parent.parent
 home = Path(tempfile.mkdtemp())
 os.environ["HOME"] = str(home)
 os.environ["XDG_RUNTIME_DIR"] = str(home)
-src = Path(__file__).resolve().parent.parent / "package/usr/lib/carrel/bin/carrel-writer"
+src = ROOT / "package/usr/lib/carrel/bin/carrel-writer"
 loader = importlib.machinery.SourceFileLoader("carrel_writer", str(src))
 w = importlib.util.module_from_spec(importlib.util.spec_from_loader("carrel_writer", loader))
 loader.exec_module(w)
@@ -27,40 +32,16 @@ def check(ok, what):
     fail |= not ok
 
 
-def setup():
-    files = {
-        "test 1.docx": "a document", ".~lock.test 1.docx#": "lock",
-        "Writing/Chapter One.odt": "a document", "Writing/.~lock.Chapter One.odt#": "lock",
-        "Writing/Backups/Chapter One.odt": "a backup",
-        ".config/carrel-writer/.lock": "lock",
-        ".config/carrel-writer/user/backup/test 1_0.docx": "recovery data",
-        ".hidden/.~lock.x.odt#": "not where documents are",
-    }
-    for name, text in files.items():
-        p = home / name
-        p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(text)
-    return files
+# writer.conf's WINDOW: the pattern sway's assign rule and the startup logo use (sway's
+# regular expressions are PCRE; these patterns read the same in Python).
+conf = (ROOT / "package/usr/lib/carrel/apps/writer.conf").read_text()
+pattern = re.search(r'^WINDOW="([^"]+)"', conf, re.M).group(1)
+for app in ("libreoffice-writer", "libreoffice-startcenter", "soffice"):
+    check(re.search(pattern, app) is not None, f"Writer's screen takes {app!r}")
+for app in ("chromium", "chrome-docs.google.com__-Default", "io.carrel.writer-tabs", "soffice-other"):
+    check(re.search(pattern, app) is None, f"Writer's screen doesn't take {app!r}")
 
 
-files = setup()
-w.libreoffice_running = lambda: True
-w.clear_stale_locks()
-check(all((home / n).exists() for n in files), "LibreOffice running: nothing cleared")
-
-w.libreoffice_running = lambda: False
-w.clear_stale_locks()
-gone = {".~lock.test 1.docx#", "Writing/.~lock.Chapter One.odt#", ".config/carrel-writer/.lock"}
-check(all(not (home / n).exists() for n in gone), "no LibreOffice: the locks beside documents and on its settings are cleared")
-check(all((home / n).exists() for n in files if n not in gone),
-      "documents, backups, recovery data and hidden folders untouched")
-check(w.latest_document() is not None and not os.path.basename(w.latest_document()).startswith(".~lock"),
-      "the last document is still found")
-w.clear_stale_locks()
-check(True, "clearing again with nothing left is quiet")
-
-# LibreOffice's windows off Writer's screen (its recovery window after a crash named itself
-# otherwise and opened behind Docs, where nobody saw it): found wherever they are.
 def view(cid, pid, app, kind="con"):
     return {"id": cid, "type": kind, "pid": pid, "app_id": app, "nodes": [], "floating_nodes": []}
 
@@ -76,8 +57,9 @@ tree = {"type": "root", "nodes": [{"type": "output", "nodes": [
     ws("__i3_scratch", [], [view(5, 200, "soffice")]),
 ]}], "floating_nodes": []}
 strays = w.stray_windows(tree, is_lo=lambda pid: pid == 200)
-check(strays == [(2, "soffice"), (4, "libreoffice-startcenter")],
-      f"LibreOffice's windows off Writer's screen are found, whatever their app id: {strays}")
+check(strays == [(2, "soffice", "docs"), (4, "libreoffice-startcenter", "word")],
+      f"LibreOffice's windows off Writer's screen are found, with their screen: {strays}")
 check(w.stray_windows(tree, is_lo=lambda pid: False) == [], "other programs' windows are left alone")
 check(w.is_libreoffice(os.getpid()) is False, "this test isn't LibreOffice")
+check(not hasattr(w, "gather_strays"), "nothing moves LibreOffice's windows (1.80's moving flickered)")
 sys.exit(fail)

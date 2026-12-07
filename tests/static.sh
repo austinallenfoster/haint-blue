@@ -26,7 +26,7 @@ check shellcheck -s sh -S warning -e SC1091 iso/carrel/*.sh iso/carrel-ui/*.sh
 check grep -q 'preseed/late_command string sh /cdrom/carrel/late.sh' iso/preseed.cfg
 check tests/ui-watch.sh
 check python3 -I tests/writer-tabs-test.py   # Writer's tabs and the start screen after the last ✕
-check python3 -I tests/writer-start-test.py   # Writer after a crash: stale locks cleared, its windows on its screen
+check python3 -I tests/writer-start-test.py   # Writer's windows (its recovery window too) on its screen
 check python3 -I tests/startup-disk-test.py  # the Mac startup disk: the partition id, from the table
 check python3 -I -m py_compile tests/mac-nvram.py   # the installer test's pretend Mac: its firmware memory, seeded and read back
 check python3 -I tests/curtain-test.py       # the backlight curtain: which register, what it leaves alone
@@ -72,6 +72,10 @@ addon_parses() {
   local f; for f in assets/paper-ext/*.js; do node --check "$f" || return 1; done
 }
 check addon_parses
+# What the add-on's background part hands the page, with its real code and a stand-in browser
+# API (look-test.sh fakes these replies: 2.3 dropped the panel's `tour`, and the tour never showed).
+addon_bg() { command -v node >/dev/null || { echo "  (no node: skipped)"; return 0; }; node tests/addon-bg-test.js; }
+check addon_bg
 # The shipped add-on's version, as the panel and carrel-addon-ready read it (1.76's first try
 # read <?xml version='1.0'?> instead, so neither would have done anything), and
 # carrel-addon-ready fetching it only for a profile with an older one.

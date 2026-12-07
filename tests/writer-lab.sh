@@ -95,7 +95,8 @@ done
 # Documents as tabs, under sway with Haint Blue's own window settings and carrel-writer itself.
 XR=/tmp/xdg-writer; mkdir -p "$XR"; chown writer "$XR"; chmod 700 "$XR"
 { echo 'output * bg #f6f4ef solid_color'; echo 'output HEADLESS-1 resolution 1366x768'
-  echo 'assign [app_id="^libreoffice-"] workspace writer'
+  # Writer's screen takes what writer.conf's WINDOW matches, as carrel-apply writes it.
+  echo "assign [app_id=\"$(. "$SRC/package/usr/lib/carrel/apps/writer.conf"; echo "$WINDOW")\"] workspace writer"
   echo 'bar { position top
     height 22
     mode dock
@@ -176,6 +177,38 @@ if [[ $(grep -c '^libreoffice-writer|' <<<"$t") == 1 ]] && grep -q 'tab=0|' <<<"
 # (Closing the last document with LibreOffice's own ✕ needs a mouse on sway's screen:
 # tests/writer-tabs-test.py checks what carrel-writer does then.)
 if grep -q 'libreoffice-startcenter|.*opacity=1' "$OUT"/tabs-*.txt; then bad "A start screen showed"; else ok "No start screen showed"; fi
+
+# After a crash, with another screen showing (as on the 11" Air: LibreOffice's recovery window,
+# "soffice", opened behind Docs, and Writer never came up; 1.80 then moved it, and it
+# flickered): Writer starts again, and its recovery window opens on Writer's screen and stays
+# there, the same window, while the other screen keeps showing.
+pkill -SEGV -u writer -f soffice.bin; sleep 8; pkill -9 -u writer -f soffice.bin; sleep 1
+pkill -u writer -f "carrel-writer$"; sleep 1
+asw "swaymsg workspace docs" >/dev/null
+su writer -c "cd $H && HOME=$H XDG_RUNTIME_DIR=$XR SWAYSOCK=$SOCK WAYLAND_DISPLAY=$WD dbus-launch python3 -I $SRC/package/usr/lib/carrel/bin/carrel-writer" >> "$OUT/carrel-writer.out" 2>&1 &
+recovery() {   # where LibreOffice's windows that aren't documents are: "screen:id app_id" each
+  asw "swaymsg -t get_tree" | python3 -c '
+import json, sys
+def walk(n, ws):
+    if n.get("type") == "workspace": ws = n.get("name")
+    try: lo = n.get("pid") and open("/proc/%d/comm" % n["pid"]).read().strip() == "soffice.bin"
+    except OSError: lo = False
+    if lo and not n.get("nodes") and not (n.get("app_id") or "").startswith("libreoffice-"):
+        print("%s:%s %s" % (ws, n["id"], n.get("app_id")))
+    for c in n.get("nodes", []) + n.get("floating_nodes", []): walk(c, ws)
+walk(json.load(sys.stdin), None)'
+}
+seen=""; for _ in $(seq 1 40); do seen=$(recovery); [[ -n $seen ]] && break; sleep 1; done
+echo "$seen" > "$OUT/recovery-window.txt"
+samples="$seen"; for _ in $(seq 1 15); do sleep 1; samples+=$'\n'"$(recovery)"; done
+echo "$samples" > "$OUT/recovery-15s.txt"
+focused=$(asw "swaymsg -t get_workspaces" | python3 -c 'import json,sys; print(next(w["name"] for w in json.load(sys.stdin) if w["focused"]))')
+shot recovery
+if [[ -z $seen ]]; then bad "After a crash: no recovery window within 40 s (recovery-window.txt)"
+elif [[ $seen != writer:* ]]; then bad "After a crash: the recovery window opened off Writer's screen: $seen"
+elif [[ $(sort -u <<<"$samples" | grep -c .) != 1 ]]; then bad "After a crash: the recovery window moved or flickered (recovery-15s.txt)"
+else ok "After a crash, another screen showing: the recovery window opens on Writer's screen and stays ($seen)"; fi
+[[ $focused == docs ]] && ok "And the screen showing stays as it was" || bad "The screen showing changed to $focused"
 cp "$XR/carrel-writer.log" "$OUT/" 2>/dev/null
 pkill -u writer -f soffice.bin; pkill -u writer -f carrel-writer-tabs; pkill -u writer sway
 

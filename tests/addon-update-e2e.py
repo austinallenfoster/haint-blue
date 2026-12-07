@@ -15,8 +15,10 @@ always uses it (it asks for the look every 2 s); the new one waits for the next 
    given with --from) to this one, with the panel answering only 8 seconds after the start (connection refused
    before): carrel-addon-ready, as carrel-app runs it before the window opens, puts the new
    one in place, and the page runs only the new add-on from the first moment.
-2. An update installed while the writer works: the page isn't reloaded under them (the new
-   add-on waits); at the next start the page runs only the new one.
+2. An update installed while the writer works, just after they opened another document (a
+   page only seconds old): it isn't reloaded under them (the new add-on waits for the next
+   start, keyed to the browser's start, not the page's age: QA, 1.80); at the next start the
+   page runs only the new one.
 3. A later update found only at a start, without carrel-addon-ready (if it gave up): the new
    add-on switches itself in and reloads the page that only just opened, within 40 s.
 
@@ -123,7 +125,7 @@ def main():
     }
     eid = ext_id(packer.key)
     shipped = {"v": "90.1"}
-    page = {"reports": [], "loads": 0}
+    page = {"reports": [], "loads": 0, "go": False}
     asked = []                                   # what the browser asked the panel, and when
 
     class Panel(BaseHTTPRequestHandler):
@@ -165,6 +167,7 @@ def main():
             page["loads"] += 1
             body = (b"<!doctype html><html><head><title>A page of the app</title></head><body><p>Writing.</p><script>"
                     b"setInterval(() => fetch('/report', {method: 'POST', body: document.documentElement.dataset.looks || ''})"
+                    b".then((r) => r.text()).then((t) => { if (t === 'go') location.href = '/doc?n=' + Date.now(); })"
                     b".catch(() => {}), 300);</script></body></html>")
             self.send_response(200)
             self.send_header("Content-Type", "text/html")
@@ -172,11 +175,14 @@ def main():
             self.end_headers()
             self.wfile.write(body)
 
-        def do_POST(self):
+        def do_POST(self):      # a report; "go" asks the page to open another document
             n = int(self.headers.get("Content-Length") or 0)
             page["reports"].append(self.rfile.read(n).decode())
-            self.send_response(204)
+            body = b"go" if page["go"] else b""
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
             self.end_headers()
+            self.wfile.write(body)
 
     panel = [serve(8099, Panel)]
     pager = serve(8098, Page)
@@ -265,17 +271,25 @@ def main():
         quiet = {}
 
         def update_while_writing():
-            time.sleep(28)                      # the page has been open a while
+            time.sleep(28)                      # past the start
+            loads0, page["go"] = page["loads"], True      # the writer opens another document
+            for _ in range(40):
+                if page["loads"] > loads0:
+                    break
+                time.sleep(0.25)
+            page["go"] = False
+            quiet["navigated"] = page["loads"] > loads0
+            time.sleep(3)                       # 3 s into that document, an update ships
             shipped["v"] = "91.2"
-            n, loads0 = len(page["reports"]), page["loads"]
-            time.sleep(25)                      # the add-on asks the panel every 2 s
+            n, loads1 = len(page["reports"]), page["loads"]
+            time.sleep(30)                      # the add-on asks the panel every 2 s
             quiet["seen"] = set(page["reports"][n:])
-            quiet["reloaded"] = page["loads"] - loads0
+            quiet["reloaded"] = page["loads"] - loads1
 
         t, seen, _ = running(60, "prof2", "91.1", then=update_while_writing)
-        check(t is not None and quiet.get("seen") == {"91.1"} and quiet.get("reloaded") == 0,
-              "an update while the writer works: the page isn't reloaded and keeps its add-on",
-              f"saw {sorted(quiet.get('seen', []))}, reloaded {quiet.get('reloaded')}x")
+        check(t is not None and quiet.get("navigated") and quiet.get("seen") == {"91.1"} and quiet.get("reloaded") == 0,
+              "an update 3 s after the writer opened another document, mid-session: the page isn't reloaded",
+              f"opened: {quiet.get('navigated')}, saw {sorted(quiet.get('seen', []))}, reloaded {quiet.get('reloaded')}x")
         t, seen, loads = running(40, "prof2", "91.2")
         check(t is not None and seen == ["91.2"] and loads == 1, "the next start: the page runs only the new add-on, "
               "from the first moment (no reload)", f"{t:.1f} s; saw {seen}, loaded {loads}x" if t else f"saw {seen}")

@@ -347,6 +347,7 @@ PY2
     flunk "Other LibreOffice programs are installed"; else pass "Only LibreOffice Writer installed (no Calc, Impress, Draw, Base, Math)"; fi
   if vm "sudo test -d /home/writer/Writing/Backups"; then pass "Writing folder with Backups"; else flunk "No Writing/Backups folder"; fi
   vm "sudo cat /home/writer/.config/carrel-writer/user/registrymodifications.xcu" > "$OUT/writer-registry.xcu" 2>/dev/null || true
+  vm "sudo sh -c 'cat /run/user/\$(id -u writer)/carrel-writer.log'" > "$OUT/carrel-writer.log" 2>/dev/null || true
   if grep -q "SymbolStyle.*<value>sifr" "$OUT/writer-registry.xcu" && grep -q "standardbar'.*Visible.*<value>false" "$OUT/writer-registry.xcu"; then
     pass "Writer set up for the paper look and focus mode"; else flunk "Writer's look/focus settings missing (see writer-registry.xcu)"; fi
   if vm "grep -q MacroSecurityLevel /usr/lib/libreoffice/share/registry/haint-blue.xcd"; then pass "Macros and add-ons switched off for Writer"; else flunk "Writer's lockdown settings missing"; fi

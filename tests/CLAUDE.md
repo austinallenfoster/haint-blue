@@ -12,6 +12,11 @@
 - `addon-update-e2e.py [browser]`: the look add-on across an update, in a real browser
   under a real force-install policy (needs sudo for the policy folder; ~5 min). CI runs it
   in `look-real.yml`.
+- `addon-bg-test.js` (node): the add-on's real `bg.js` with a stand-in browser API: what it
+  hands the page. `look-test.sh` fakes those replies, so a field `bg.js` drops passes it.
+- `writer-lab.sh` (CI, Debian 13 container, sway headless): crashes Writer with another
+  screen showing and checks its recovery window opens on Writer's screen and stays put.
+  Its crash case runs locally too (sway and LibreOffice with libreoffice-gtk3 installed).
 - Unit tests built from real Mac data (registers, `efibootmgr -v`, timings) test Haint
   Blue's decisions, not Apple's firmware or Intel's hardware: Austin's Macs are the final
   check, so say which kind of test verified a change.
