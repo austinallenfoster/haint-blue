@@ -155,4 +155,22 @@ with tempfile.TemporaryDirectory() as d:
     inst_ok = found and not_fat and none_there
     print(("ok    " if inst_ok else "FAIL  ") + "the Mac app's installer partition found by its label (FAT only)")
     prune_ok = prune_ok and inst_ok
+    # lsblk with nothing to say (no udev in the installer's chroot): blkid's answer instead.
+    calls = []
+    def fake_run(cmd, **k):
+        calls.append(cmd[0])
+        return R("" if cmd[0] == "lsblk" else f"{esp_id}\n{old_installer}\nnot-an-id\n")
+    m["subprocess"].run = fake_run
+    fallback_ok = m["present_partitions"]() == {esp_id, old_installer} and calls == ["lsblk", "blkid"]
+    print(("ok    " if fallback_ok else "FAIL  ") + "partition ids from blkid when lsblk has none (the installer's chroot)")
+    # The firmware's memory not reachable (an empty folder where it would be, as in an installer
+    # chroot without it): nothing done, and no "cleared" marker, so the first start still clears.
+    empty = os.path.join(d, "empty-efivars"); os.makedirs(empty)
+    m["VARS"], m["CLEARED"] = empty, os.path.join(d, "cleared-empty")
+    m["is_mac"] = lambda: True
+    argv = sys.argv; sys.argv = ["carrel-startup-disk", "--clear-macos", "--forget-installer"]
+    rc = m["main"](); sys.argv = argv
+    nomem_ok = rc == 0 and not os.path.exists(m["CLEARED"]) and os.listdir(empty) == []
+    print(("ok    " if nomem_ok else "FAIL  ") + "no firmware memory here: nothing written, the first start still clears")
+    prune_ok = prune_ok and fallback_ok and nomem_ok
     sys.exit(0 if prune_ok and chime_ok and got == want and good and full_ok and other is None and none_ok and clear_ok and linux_ok else 1)

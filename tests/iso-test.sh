@@ -194,7 +194,7 @@ mac_nvram() {   # when
   else flunk "The Mac's firmware memory $1: $(grep '^WRONG' "$OUT/mac-nvram-$1.txt" | head -n 2 | sed 's/^WRONG //' | tr '\n' ';')"; fi
 }
 if (( ${#MAC[@]} )); then
-  grep -a 'carrel: carrel-startup-disk' "$OUT/serial-install.log" | tr -d '\r' | sed 's/^/  /' | tee -a "$OUT/log.txt" > "$OUT/startup-disk-install.txt"
+  grep -a "carrel: carrel-startup-disk\|carrel: the firmware's memory" "$OUT/serial-install.log" | tr -d '\r' | sed 's/^/  /' | tee -a "$OUT/log.txt" > "$OUT/startup-disk-install.txt"
   mac_nvram "after the install"
 fi
 

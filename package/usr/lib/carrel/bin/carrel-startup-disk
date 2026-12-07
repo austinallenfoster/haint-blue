@@ -271,17 +271,21 @@ def remove_var(f):
 def present_partitions():
     """Every partition id (GPT) on the disks Linux sees now, or None if that can't be read
     (then nothing is removed)."""
-    try:
-        out = subprocess.run(["lsblk", "-rno", "PARTUUID"], capture_output=True, text=True, timeout=20)
-    except (OSError, subprocess.SubprocessError):
-        return None
-    ids = set()
-    for line in out.stdout.split():
+    # lsblk asks udev; without it (the installer's chroot: no udev there), blkid reads the disks.
+    for cmd in (["lsblk", "-rno", "PARTUUID"], ["blkid", "-s", "PARTUUID", "-o", "value"]):
         try:
-            ids.add(uuid.UUID(line.strip()))
-        except ValueError:
+            out = subprocess.run(cmd, capture_output=True, text=True, timeout=20)
+        except (OSError, subprocess.SubprocessError):
             continue
-    return ids if out.returncode == 0 and ids else None
+        ids = set()
+        for line in out.stdout.split():
+            try:
+                ids.add(uuid.UUID(line.strip()))
+            except ValueError:
+                continue
+        if ids:
+            return ids
+    return None
 
 
 def option_partition(opt):
@@ -427,8 +431,11 @@ def main():
     dry = "--dry-run" in sys.argv
     if not is_mac():
         say("not a Mac: nothing to do"); return 0
-    if not os.path.isdir(VARS):
-        say("no firmware variables (not started in UEFI mode?)"); return 0
+    # The firmware's memory itself (efivarfs), not an empty folder where it would be: the
+    # installer's chroot had only that in an installer test, so the clearing below did nothing
+    # and its marker kept the first start from doing it (and nothing it wrote got there).
+    if not os.path.isdir(VARS) or not any(f.endswith(GLOBAL) for f in os.listdir(VARS)):
+        say(f"the firmware's memory isn't reachable here ({VARS} empty or missing): nothing done"); return 0
     if "--clear-macos" in sys.argv or not os.path.exists(CLEARED):
         clear_macos(dry)
     keep_chime_muted(dry)

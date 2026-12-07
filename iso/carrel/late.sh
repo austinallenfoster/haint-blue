@@ -33,11 +33,23 @@ if in-target env CARREL_OFFLINE_REPO="$folders" CARREL_ADMIN_USER=keeper \
   # reset does), with the start entries for the erased macOS and for the Mac app's installer
   # partition (deleted at the first start), and set the startup disk, so the Mac goes straight
   # to Haint Blue, with no half-minute search on the Apple logo and nothing for the owner to do.
-  if [ -d /sys/firmware/efi/efivars ]; then
-    mkdir -p /target/sys/firmware/efi/efivars 2>/dev/null
-    [ -n "$(ls /target/sys/firmware/efi/efivars 2>/dev/null | head -n 1)" ] \
-      || mount -t efivarfs efivarfs /target/sys/firmware/efi/efivars 2>/dev/null || true
-    in-target /usr/lib/carrel/bin/carrel-startup-disk --clear-macos --forget-installer 2>&1 | while IFS= read -r l; do log "$l"; done
+  if [ -d /sys/firmware/efi ]; then
+    # The new system's own view of the firmware's memory: its /proc, /sys and /dev, and the
+    # firmware's variables (efivarfs) mounted over its /sys, all by hand and run with chroot.
+    # (in-target mounts a fresh /sys over everything, which hid the variables: an installer
+    # test on a pretend Mac found the clearing did nothing, and the chime and startup disk
+    # couldn't be written. It also keeps the output from this log.)
+    mounted=""
+    grep -q ' /target/proc ' /proc/mounts || { mount -t proc proc /target/proc && mounted="/target/proc $mounted"; }
+    grep -q ' /target/sys ' /proc/mounts || { mount -t sysfs sysfs /target/sys && mounted="/target/sys $mounted"; }
+    grep -q ' /target/dev ' /proc/mounts || { mount -o bind /dev /target/dev && mounted="/target/dev $mounted"; }
+    if ! grep -q ' /target/sys/firmware/efi/efivars ' /proc/mounts; then
+      mount -t efivarfs efivarfs /target/sys/firmware/efi/efivars && mounted="/target/sys/firmware/efi/efivars $mounted"
+    fi
+    log "the firmware's memory: $(ls /target/sys/firmware/efi/efivars 2>/dev/null | wc -l) variables"
+    chroot /target env PATH=/usr/sbin:/usr/bin:/sbin:/bin LANG=C.UTF-8 \
+      /usr/lib/carrel/bin/carrel-startup-disk --clear-macos --forget-installer 2>&1 | while IFS= read -r l; do log "$l"; done
+    for m in $mounted; do umount "$m" 2>/dev/null || umount -l "$m" 2>/dev/null || true; done
   fi
 else
   log "Haint Blue install failed (see /var/log/carrel-install.log)"
