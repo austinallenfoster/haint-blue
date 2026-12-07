@@ -115,4 +115,27 @@ with tempfile.TemporaryDirectory() as d:
     m["write_var"] = real_write
     chime_ok = rechimed and loud and not writes
     print(("ok    " if chime_ok else "FAIL  ") + "the startup chime muted again after an NVRAM reset (and not rewritten when muted)")
-    sys.exit(0 if chime_ok and got == want and good and full_ok and other is None and none_ok and clear_ok and linux_ok else 1)
+    # Start entries for partitions that are gone (a 2017 13" Air installed from the Mac app: "Mac
+    # OS X" for its erased macOS, first in BootOrder, and one for the Mac app's installer
+    # partition) go, with their place in BootOrder; the boot partition's own entry and one with
+    # no partition in it stay. Nothing goes when the disks' partitions can't be read.
+    for f in os.listdir(vars_dir):
+        if f.startswith("Boot"):
+            os.remove(os.path.join(vars_dir, f))
+    esp_id, old_macos, old_installer = uuid.UUID(want), uuid.uuid4(), uuid.uuid4()
+    def entry(desc, part):
+        dp = (pciroot + pci + sata + m["device_path"](2, 0x64028, 0x1d322330, part)) if part else bytes([1, 1, 6, 0, 0, 0x1c]) + b"\x7f\xff\x04\x00"
+        return struct.pack("<IH", 1, len(dp)) + (desc + "\0").encode("utf-16-le") + dp
+    put("Boot0080", glob_, entry("Mac OS X", old_macos))
+    put("Boot0081", glob_, entry("Mac OS X", old_installer))
+    put("BootFFFF", glob_, entry("", esp_id))
+    put("Boot0001", glob_, entry("Firmware menu", None))
+    put("BootOrder", glob_, struct.pack("<3H", 0x0080, 0x0001, 0x0081))
+    nothing = m["prune_entries"](False, set()) == [] and os.path.exists(os.path.join(vars_dir, f"Boot0080-{glob_}"))
+    gone = m["prune_entries"](False, {esp_id})
+    left = sorted(f[:-37] for f in os.listdir(vars_dir) if f.startswith("Boot"))
+    order = open(os.path.join(vars_dir, f"BootOrder-{glob_}"), "rb").read()[4:]
+    prune_ok = (nothing and gone == ["0080", "0081"] and left == ["Boot0001", "BootFFFF", "BootOrder"]
+                and struct.unpack("<1H", order) == (0x0001,))
+    print(("ok    " if prune_ok else "FAIL  ") + f"start entries for partitions that are gone removed: {gone}; left {left}")
+    sys.exit(0 if prune_ok and chime_ok and got == want and good and full_ok and other is None and none_ok and clear_ok and linux_ok else 1)

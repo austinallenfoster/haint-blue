@@ -397,8 +397,13 @@ cmd_boot_report() {
     grep -m1 'Kernel command line' <<<"$j" | grep -o ' ro .*' | fold -w 160 | sed 's/^/  /'
     local con; con=$(grep -E 'kernel: (Console: |fbcon: )' <<<"$j" | cut -d' ' -f3- | tr '\n' ';' | cut -c1-140)
     echo "Text console: ${con:-none took the screen}"
-    local sd; sd=$(grep 'carrel-startup-disk\[' <<<"$j" | tail -n 1 | sed 's/.*carrel-startup-disk: //' | cut -c1-140)
-    echo "Startup disk: ${sd:-(not a Mac, or not run)}"
+    # Every line it wrote at this start (old start entries removed, the chime, the disk).
+    local sd; sd=$(grep 'carrel-startup-disk\[' <<<"$j" | sed 's/.*carrel-startup-disk: //' | cut -c1-160 | tail -n 4)
+    echo "Startup disk: $(head -n 1 <<<"${sd:-(not a Mac, or not run)}")"
+    tail -n +2 <<<"$sd" | sed 's/^/  /'
+    # The firmware's start entries now (an entry for an erased partition first in line made a
+    # 2017 Air search for 30 seconds at every power-on).
+    command -v efibootmgr >/dev/null && echo "Start entries: $(efibootmgr 2>/dev/null | cut -f1 | sed -n 's/^BootOrder: /order /p; s/^Boot\([0-9A-F]\{4\}\)[* ] *\(.\{0,24\}\).*/\1 \2/p' | sed 's/ *$//' | tr '\n' ';' | sed 's/;$//; s/;/ · /g')"
     # Brightness: the screen's now, what's restored at each start, and the Mac's own (the
     # level its firmware lights the screen at, before Linux).
     local bl="" d

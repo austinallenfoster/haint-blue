@@ -32,6 +32,13 @@ sets the startup disk; also what OpenCore (Legacy Patcher) left, and start entri
 the firmware's own, and it mutes the startup chime. The installer runs it before its last
 restart, so the first start is already clean; on a Mac installed before 1.44 it runs once, at
 the next start.
+
+And at every start: start entries (Boot####) that point at a partition no disk has any more
+are removed, with their place in BootOrder (a 2017 13" Air installed from the Mac app, 1.66:
+"Mac OS X" entries for its erased macOS and for the Mac app's installer partition, kept as
+the firmware's own and as the installer's start, came first in BootOrder; the firmware tried
+them for 30 seconds at every power-on, then searched). Entries with no partition in them (the
+firmware's own menus), and ones for partitions that are there, are left.
     carrel-startup-disk [--dry-run] [--clear-macos]
 """
 import os
@@ -258,6 +265,70 @@ def remove_var(f):
         return False                        # the firmware's own, protected: left as it is
 
 
+def present_partitions():
+    """Every partition id (GPT) on the disks Linux sees now, or None if that can't be read
+    (then nothing is removed)."""
+    try:
+        out = subprocess.run(["lsblk", "-rno", "PARTUUID"], capture_output=True, text=True, timeout=20)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    ids = set()
+    for line in out.stdout.split():
+        try:
+            ids.add(uuid.UUID(line.strip()))
+        except ValueError:
+            continue
+    return ids if out.returncode == 0 and ids else None
+
+
+def option_partition(opt):
+    """The GPT partition a load option starts from (its id), or None if it names none."""
+    if not opt or len(opt) < 8:
+        return None
+    fplen = struct.unpack_from("<H", opt, 4)[0]
+    i = 6
+    while i + 1 < len(opt) and opt[i:i + 2] != b"\0\0":      # the description, UTF-16
+        i += 2
+    for t, st, node in nodes(opt[i + 2:i + 2 + fplen]):
+        if t == 4 and st == 1 and len(node) >= 42 and node[41] == 2:   # a hard drive partition, GPT
+            return uuid.UUID(bytes_le=bytes(node[24:40]))
+    return None
+
+
+def prune_entries(dry, present=None):
+    """Start entries for partitions no disk has any more go, with their place in BootOrder."""
+    present = present_partitions() if present is None else present
+    if not present:
+        return []
+    gone = []
+    for f in sorted(os.listdir(VARS)):
+        name, guid = f[:-37], f[-36:].lower()
+        if guid != GLOBAL or len(name) != 8 or not name.startswith("Boot") \
+                or not all(c in "0123456789ABCDEF" for c in name[4:]):
+            continue
+        part = option_partition(read_global(name))
+        if part is None or part in present:
+            continue
+        if dry or remove_var(f):
+            gone.append(name[4:])
+    if gone:
+        order = read_global("BootOrder")
+        if order:
+            left = [e for e in struct.unpack("<%dH" % (len(order) // 2), order[:len(order) // 2 * 2])
+                    if "%04X" % e not in gone]
+            if not dry:
+                try:
+                    if left:
+                        write_global("BootOrder", struct.pack("<%dH" % len(left), *left))
+                    else:
+                        remove_var(f"BootOrder-{GLOBAL}")
+                except OSError:
+                    pass
+        say(("would remove" if dry else "removed") + " start entries for partitions that are gone: "
+            + ", ".join(gone) + " (and from BootOrder)")
+    return gone
+
+
 def clear_macos(dry):
     """Clear what macOS and OpenCore left in the firmware's memory, as an NVRAM reset does:
     Apple's own variables (but KEEP), OpenCore's, the LEFTOVERS, and the start entries other
@@ -337,6 +408,7 @@ def main():
     if "--clear-macos" in sys.argv or not os.path.exists(CLEARED):
         clear_macos(dry)
     keep_chime_muted(dry)
+    prune_entries(dry)
     dev = esp()
     if not dev:
         say("no boot partition mounted at /boot/efi"); return 0
