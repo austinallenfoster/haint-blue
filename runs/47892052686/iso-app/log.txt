@@ -1,0 +1,67 @@
+18:40:00  Building the installer partition (CARRELINST) from the payload and the image
+seeded: Boot0080 Mac OS X -> macOS CF5D10DC-7EE7-4825-AEDD-954210D13B0A, Boot0081 Mac OS X -> installer D1424522-0EE5-4E1D-99E3-54747995AED6, BootOrder 0080,0081
+18:40:05  Installing (app), no network
+18:42:14  PASS Install screen up from the installer's first moments
+18:42:14  PASS Haint Blue's install screen came up (the erase question on paper)
+18:44:18  PASS Paper the whole way from the boot menu into the install (no installer screen)
+18:44:58  PASS Installer finished and restarted (no network at all)
+18:44:58  PASS The install screen in every frame of the install (8916 frames in 159.06 s (56.1 a second))
+18:44:58  PASS Nothing drew over the install screen (as it saw it; bterm never ran)
+18:44:58  PASS The install screen stayed up to the end
+carrel: cmdline: BOOT_IMAGE=(hd0,gpt3)/install/vmlinuz auto=true priority=critical preseed/file=/cdrom/preseed.cfg carrel/mode=app fb=false iso-scan/filename=/carrel-os.iso locale=en_US.UTF-8 keyboard-configuration/xkb-keymap=us netcfg/enable=false hostname=haintblue domain= quiet loglevel=1 vt.default_red=29,58,47,138,233,90,90,246,201,120,47,138,90,90,90,255 vt.default_grn=28,56,93,133,229,86,86,244,196,60,93,133,86,86,86,255 vt.default_blu=26,51,80,123,220,78,78,239,184,50,80,123,78,78,78,255 ---
+carrel: install screen on (from the start): 1280x800, 32 bits per pixel, scale 1, virtio_gpudrmfb [1.2s]
+carrel: Erase confirmed
+carrel: mode=app cdrom=/dev/loop0 (loop0) hd-media=/dev/sda3 (sda)
+carrel: mounts: rootfs /;tmpfs /run;proc /proc;sysfs /sys;devtmpfs /dev;devpts /dev/pts;/dev/sda3 /hd-media;/dev/loop0 /cdrom;
+carrel: before: BYT;;/dev/sda:20480MiB:scsi:512:512:gpt:ATA QEMU HARDDISK:;;1:1.00MiB:201MiB:200MiB:fat32:EFI:boot, esp;;2:201MiB:15561MiB:15360MiB::Macintosh HD:;;3:15561MiB:20479MiB:4918MiB:fat32:CARRELINST:msftdata;;
+carrel: removing /dev/sda1 (partition 1)
+carrel: removing /dev/sda2 (partition 2)
+carrel: after: BYT;;/dev/sda:20480MiB:scsi:512:512:gpt:ATA QEMU HARDDISK:;;3:15561MiB:20479MiB:4918MiB:fat32:CARRELINST:msftdata;;
+carrel: installing Haint Blue into the new system
+carrel: Haint Blue installed
+carrel: the firmware's memory: 25 variables
+carrel: carrel-startup-disk: cleared 3 of macOS's firmware entries: Boot0000, Boot0001, Boot0002; startup chime muted
+carrel: carrel-startup-disk: removed start entries for partitions that are gone or going (the installer's): 0080, 0081 (and from BootOrder)
+carrel: carrel-startup-disk: startup disk set to /dev/sda1 (partition 1, d85c774f-d6ef-404d-a0b7-a8bd7991f047; the full path, from where Linux finds the disk)
+  carrel: the firmware's memory: 25 variables
+  carrel: carrel-startup-disk: cleared 3 of macOS's firmware entries: Boot0000, Boot0001, Boot0002; startup chime muted
+  carrel: carrel-startup-disk: removed start entries for partitions that are gone or going (the installer's): 0080, 0081 (and from BootOrder)
+  carrel: carrel-startup-disk: startup disk set to /dev/sda1 (partition 1, d85c774f-d6ef-404d-a0b7-a8bd7991f047; the full path, from where Linux finds the disk)
+18:44:58  PASS The install removed the start entries for the erased macOS (0080) and the installer's partition (0081)
+  start entries: 
+  BootOrder: 
+  OK: no start entries for erased partitions; the startup disk is Haint Blue's EFI partition (d85c774f-d6ef-404d-a0b7-a8bd7991f047); chime muted
+18:44:58  PASS The Mac's firmware memory after the install: no start entries for erased partitions, the startup disk set, the chime muted
+label: gpt
+label-id: 93895F27-AB30-4F07-AD50-B2BA7D4CA286
+device: /home/runner/work/haint-blue/haint-blue/iso-work/app/disk.raw
+unit: sectors
+first-lba: 2048
+last-lba: 41943006
+sector-size: 512
+
+/home/runner/work/haint-blue/haint-blue/iso-work/app/disk.raw1 : start=        2048, size=     1048576, type=C12A7328-F81F-11D2-BA4B-00A0C93EC93B, uuid=D85C774F-D6EF-404D-A0B7-A8BD7991F047
+/home/runner/work/haint-blue/haint-blue/iso-work/app/disk.raw2 : start=     1050624, size=    30818304, type=0FC63DAF-8483-4772-8E79-3D69D8477DE4, uuid=D1727006-4809-4CDE-94E5-5B876C2D9C5A
+/home/runner/work/haint-blue/haint-blue/iso-work/app/disk.raw3 : start=    31868928, size=    10072064, type=EBD0A0A2-B9E5-4433-87C0-68B6B72699C7, uuid=D1424522-0EE5-4E1D-99E3-54747995AED6, name="CARRELINST"
+18:44:58  PASS macOS partitions gone
+18:44:58  PASS New layout: one EFI partition and Haint Blue's system partition
+18:44:58  PASS Installer partition kept through the install
+18:45:16  PASS Haint Blue 1.77 installed
+18:45:16  PASS Haint Blue's sway installed (1.10.1-2+carrel1.77)
+18:45:16  PASS Haint Blue's libwlroots-0.18 installed (0.18.2-3+carrel1.77)
+18:45:16  PASS No Broadcom driver without a Broadcom Wi-Fi chip
+18:45:16  PASS Kernel updates held
+18:45:16  PASS Debian's online sources set up for later updates
+18:45:16  PASS Package folders cleaned up
+18:45:16  PASS Keyholder account 'keeper' set up
+18:45:16  PASS Open-source notices on the machine
+18:45:16  First start
+18:45:45  PASS Haint Blue's startup screen (paper with the logo) (11 of 60 early looks)
+  start entries: 0000 UiApp; 0001 UEFI QEMU HARDDISK QM00013 ; 0002 EFI Internal Shell
+  BootOrder: 0000,0001,0002
+  OK: no start entries for erased partitions; the startup disk is Haint Blue's EFI partition (d85c774f-d6ef-404d-a0b7-a8bd7991f047); chime muted
+18:51:14  PASS The Mac's firmware memory after the first start: no start entries for erased partitions, the startup disk set, the chime muted
+18:51:14  PASS Installer partition removed on first start
+18:51:14  PASS Haint Blue's partition grew to the end of the disk
+18:51:14  PASS Haint Blue's screen came up on first start
+18:51:14  PASS No Haint Blue service failed on first start
