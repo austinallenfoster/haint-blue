@@ -8,19 +8,19 @@ Text console: Console: colour dummy device 80x25;
 Startup disk: (not a Mac, or not run)
 Brightness: no backlight found
 Seconds from power-on (this start):
-  1.97 kernel: fb0: VESA VGA frame buffer device
-  1.97 carrel-curtain: not Intel graphics: nothing to do
-  1.98 carrel-splash: startup picture on screen (1280x800; the driver's card after 0 ms, its screen after 0) (forced)
-  2.18 systemd[1]: Started plymouth-start.service - Show Plymouth Boot Screen.
-  3.71 systemd[1]: Starting plymouth-quit.service - Terminate Plymouth Boot Screen...
-  3.82 systemd[1]: Finished plymouth-quit.service - Terminate Plymouth Boot Screen.
-  3.85 systemd[1]: Started greetd.service - Greeter daemon.
-  3.90 greetd[781]: pam_unix(greetd:session): session opened for user writer(uid=1001) by writer(uid=0)
-  3.95 (systemd)[799]: pam_unix(systemd-user:session): session opened for user writer(uid=1001) by writer(uid=0)
-  5.47 carrel-start[932]: Startup logo lifted
-  6.39 systemd[1]: carrel-splash-done.service: Deactivated successfully.
-  6.40 systemd[1]: Startup finished in 1.495s (kernel) + 4.912s (userspace) = 6.408s.
-  164.37 sudo[5604]: pam_unix(sudo:session): session opened for user writer(uid=1001) by keeper(uid=1000)
-  164.93 carrel-start[5650]: Startup logo lifted
-  167.04 sudo[5988]: pam_unix(sudo:session): session opened for user writer(uid=1001) by keeper(uid=1000)
-  239.56 sudo[6983]: pam_unix(sudo:session): session opened for user writer(uid=1001) by keeper(uid=1000)
+  2.96 kernel: fb0: VESA VGA frame buffer device
+  2.96 carrel-curtain: not Intel graphics: nothing to do
+  2.97 carrel-splash: startup picture on screen (1280x800; the driver's card after 0 ms, its screen after 1) (forced)
+  3.35 systemd[1]: Started plymouth-start.service - Show Plymouth Boot Screen.
+  5.49 systemd[1]: Starting plymouth-quit.service - Terminate Plymouth Boot Screen...
+  5.67 systemd[1]: Finished plymouth-quit.service - Terminate Plymouth Boot Screen.
+  5.70 systemd[1]: Started greetd.service - Greeter daemon.
+  5.81 greetd[759]: pam_unix(greetd:session): session opened for user writer(uid=1001) by writer(uid=0)
+  5.89 (systemd)[773]: pam_unix(systemd-user:session): session opened for user writer(uid=1001) by writer(uid=0)
+  7.76 carrel-start[908]: Startup logo lifted
+  8.79 systemd[1]: carrel-splash-done.service: Deactivated successfully.
+  8.80 systemd[1]: Startup finished in 2.176s (kernel) + 6.625s (userspace) = 8.801s.
+  167.91 sudo[5598]: pam_unix(sudo:session): session opened for user writer(uid=1001) by keeper(uid=1000)
+  168.54 carrel-start[5661]: Startup logo lifted
+  170.97 sudo[6001]: pam_unix(sudo:session): session opened for user writer(uid=1001) by keeper(uid=1000)
+  244.55 sudo[6979]: pam_unix(sudo:session): session opened for user writer(uid=1001) by keeper(uid=1000)

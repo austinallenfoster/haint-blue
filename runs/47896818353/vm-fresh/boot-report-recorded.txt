@@ -1,0 +1,36 @@
+Haint Blue 1.77 · Ubuntu 24.04 PC v2 (i440FX + PIIX, arch_caps fix, 1996) · kernel 6.12.121+deb13-amd64 · virtio-pci
+Sway and the screen (recorded start):
+  525.31 sway began
+  525.46 00:00:00.144 [DEBUG] Current CRTC: 36
+  525.46 00:00:00.144 [INFO] 1280x800 @ 74.994 Hz (preferred)
+  525.46 00:00:00.144 [DEBUG] Connector Virtual-1 (connected, needs CRTC): CRTC 36 (no change)
+  525.46 00:00:00.144 [INFO] connector Virtual-1: Requesting modeset
+  525.46 00:00:00.144 [DEBUG] mode: 1280x800@74994mHz (preferred)
+  525.47 00:00:00.153 [INFO] Startup background: /boot/grub/carrel/menu.png
+  525.47 00:00:00.153 [INFO] Startup cover: up to 90 seconds
+  525.47 00:00:00.153 [INFO] Startup picture: its first frame on Virtual-1 will be the cue (/run/user/1001/carrel-startup-shown)
+  525.52 00:00:00.203 [INFO] Startup picture on screen (presented): /run/user/1001/carrel-startup-shown
+  530.15 00:00:04.833 [INFO] Startup cover lifted (startup_cover off)
+The graphics driver (recorded start):
+Taking over the firmware's screen (recorded start):
+  2.93 kernel: Command line: BOOT_IMAGE=/boot/vmlinuz-6.12.121+deb13-amd64 root=UUID=b1088dec-0364-4f31-a97f-82da2e5da011 ro console=tty0 console=ttyS0,
+  2.93 kernel: BIOS-provided physical RAM map:
+  2.93 kernel: BIOS-e820: [mem 0x0000000000000000-0x000000000009fbff] usable
+  2.93 kernel: BIOS-e820: [mem 0x000000000009fc00-0x000000000009ffff] reserved
+  2.93 kernel: BIOS-e820: [mem 0x00000000000f0000-0x00000000000fffff] reserved
+  2.93 kernel: BIOS-e820: [mem 0x0000000000100000-0x00000000bffd8fff] usable
+  2.93 kernel: BIOS-e820: [mem 0x00000000bffd9000-0x00000000bfffffff] reserved
+  2.93 kernel: BIOS-e820: [mem 0x00000000feffc000-0x00000000feffffff] reserved
+What the Haint Blue screen waited for (this start):
+  The time when unit became active or started is printed after the "@" character.
+  The time the unit took to start is printed after the "+" character.
+  greetd.service +38ms
+  └─plymouth-quit.service @4.061s +127ms
+    └─systemd-user-sessions.service @4.004s +43ms
+      └─network.target @3.974s
+        └─NetworkManager.service @3.757s +216ms
+          └─dbus.service @3.663s +56ms
+            └─basic.target @3.638s
+              └─sockets.target @3.637s
+                └─uuidd.socket @3.637s
+                  └─sysinit.target @3.631s

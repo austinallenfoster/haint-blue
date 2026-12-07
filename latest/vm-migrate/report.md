@@ -1,4 +1,4 @@
-## VM test: migrate (2026-12-07 18:37Z, package carrel_1.77_all.deb)
+## VM test: migrate (2026-12-07 19:00Z, package carrel_1.77_all.deb)
 
 - ✅ Debian 13 machine up
 - ✅ Haint Blue 1.4 installed
@@ -11,7 +11,7 @@
 - ✅ First start asks which app to open (panel showing)
 - ✅ Chose Docs for power-on
 - ✅ Paper look on the sign-in page (0 red pixels)
-- ✅ carrel-splash.service puts the startup picture up in a real start (the driver's card after 0 ms, its screen after 0 ms)
+- ✅ carrel-splash.service puts the startup picture up in a real start (the driver's card after 0 ms, its screen after 1 ms)
 - ✅ Haint Blue's sway installed, and apt keeps it (1.10.1-2+carrel1.77)
 - ✅ Haint Blue's wlroots installed, and apt keeps it (0.18.2-3+carrel1.77)
 - ✅ Sway starts with the boot screen's picture
@@ -64,10 +64,10 @@
 - ✅ Startup progress on the logo: the bar, the ghost and the step's line
 - ✅ A sound card and its volume ({"card": "Intel", "level": 7, "muted": false, "changed": 0})
 - ✅ Volume up key: two steps (6 to 8 of 16)
-- ✅ The top bar shows the volume for a moment (293 then 176 bright pixels)
+- ✅ The top bar shows the volume for a moment (303 then 178 bright pixels)
 - ✅ Mute key: sound off, and the speaker with a slash stays in the bar
 - ✅ The start sound plays
-- ✅ The sounds reach the speakers (569344 to 1601536 bytes recorded)
+- ✅ The sounds reach the speakers (577536 to 1605632 bytes recorded)
 - ✅ Sounds off in the panel: none play
 - ✅ The backlight curtain is in the startup image (its script and its program)
 - ✅ The curtain left QEMU's screen alone (not Intel graphics: nothing to do)
@@ -79,7 +79,7 @@
 - ✅ Word's screen is showing
 - ✅ Docs still open behind it
 - ✅ Word runs in its own browser profile
-- ❌ Look add-on 2.2 not installed for Word
+- ✅ Look add-on 2.3 installed for Word
 - ✅ Blocked-sites log records refused pages
 - ✅ Cmd+Tab bound to the app switcher
 - ✅ Bing image search blocked
@@ -109,4 +109,4 @@
 - ✅ Update started with one click, no password ("locked": true)
 - ✅ Update ran from the panel and finished
 
-**RESULT: FAILED**
+**RESULT: PASSED**
