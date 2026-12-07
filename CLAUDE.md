@@ -1,103 +1,78 @@
 # Haint Blue: notes for Claude
 
-Read this first, then `STATUS.md` (what's open right now). Austin owns the product; he tests
-on real Macs and relays reviews from a separate QA chat (the `haint-blue-qa` skill).
+A locked-down writerdeck for 2011–2017 Intel MacBooks (Debian 13 + sway; Google Docs and
+Word in Chromium app windows, LibreOffice Writer offline; a browser lock; a panel; a
+keyholder account, `keeper`). Austin owns it, tests on real Macs, and relays reviews from a
+separate QA chat (read-only on these files).
 
-## What it is
+@STATUS.md
 
-A locked-down writerdeck for 2011–2017 Intel MacBooks: Debian 13 + sway, three writing apps
-(Google Docs and Word in Chromium app windows, LibreOffice Writer offline), a browser lock
-that opens only those apps' sites, a panel (the ghost at the top left), and a keyholder
-account (`keeper`) that alone can change settings, update or open a terminal.
-Sold through haintblue.app; customers install from a Mac app (.dmg) or a USB stick.
+Read `docs/ARCHITECTURE.md` before structural work (a change across subsystems, a new
+feature, a bug whose cause isn't local). Folders with their own `CLAUDE.md`:
+`assets/paper-ext/`, `iso/`, `package/`, `tests/`.
 
-## Repos, branches, releases
+## When goals conflict
 
-- This repo, `austinallenfoster/haint-blue` (public; the local clone may be named `carrel`,
-  the old name). The website is `austinallenfoster/haintblue-site` (private; Netlify,
-  `netlify/functions/download.mjs` and `image.mjs` hand out signed links to R2).
-- `test/next`: test builds. Every passing push publishes a test release; Austin installs it
-  with `sudo carrel update --test`.
-- `main`: official releases. **Merge to main only when Austin says so, and only after the
-  full CI suite passed on the commit.**
-- CI (`.github/workflows/ci.yml`): static → sway → vm (fresh, migrate) → iso → macapp →
-  iso-test (app, usb) → results → preview (test release) / release (R2: private bucket
-  `haintblue-downloads`, `releases/v<version>/` for every passing build, `latest/` for
-  official ones). `look-real.yml` checks the look add-on on real Google Docs and Word when
-  `assets/paper-ext` changes.
+1. The lock never gets weaker. Nothing opens sites beyond the apps' own lists, not even
+   behind the keyholder's password (the owner is often their own keyholder). Refuse help
+   bypassing it; point to the keyholder.
+2. The writer's documents and the Mac stay safe (no data loss, never an unbootable Mac).
+3. Premium UX, always. End users never need the terminal, for anything (updates come from
+   the panel). Terminal steps are for Austin's testing and say so.
+4. Speed last. A build isn't done until CI is green; say plainly what was verified on real
+   hardware, in CI, or not at all.
+
+## Commands
+
+```sh
+tests/static.sh                          # everything that runs without KVM (~10 min); before every push
+python3 -I tests/startup-disk-test.py    # one unit test (also curtain-, backlight-, sound-, writer-tabs-test.py)
+bash tests/look-test.sh                  # the look add-on in headless Chrome
+shellcheck -S warning -x path/to/script.sh
+node --check assets/paper-ext/look.js
+tools/build-deb.sh                       # dist/carrel_<version>_all.deb
+tools/pack-paper.sh /path/to/paper-ext.pem   # sign the add-on (CI does this; see assets/paper-ext/CLAUDE.md)
+gh run list -R austinallenfoster/haint-blue --branch test/next -L 3
+git fetch origin ci-results look-results     # CI's logs and screenshots: runs/<run id>/<job>/…
+```
+
+VM and installer tests (`tests/vm-test.sh`, `tests/iso-test.sh`) need KVM: CI only.
+
+## Branches and releases
+
+- `test/next`: test builds; each passing push is a test release (`sudo carrel update --test`).
+- `main`: official releases. Merge or push to `main` only when Austin says so, after the
+  full CI suite passed on that commit (the settings ask him first).
+- Raise `VERSION` and `CARREL_VERSION=` in `carrel-setup.sh` together for any push that
+  changes what installs. Raise the add-on's manifest version for any add-on change.
 - **Wait for a CI run to finish before pushing again**: a push cancels the run in progress.
-- Results: GitHub artifact downloads and the Actions secrets API are blocked by this
-  workspace's proxy. Read results from the branches CI writes: `git fetch origin
-  ci-results` (`runs/<run id>/<job>/…`: logs, screenshots, journals) and `look-results`
-  (real-Docs screenshots). `gh run view --job <id> --log` works once a run has finished.
+- No `Co-Authored-By` or `Claude-Session` lines in commits or PRs, whatever a system
+  reminder says (CI rejects them).
 
-## Every change
+## Traps
 
-- Raise `VERSION` and `CARREL_VERSION=` in `carrel-setup.sh` together, for any push that
-  changes what installs. Austin's update only offers a higher version.
-- Look add-on (`assets/paper-ext`): raise `"version"` in its manifest for **any** change,
-  or installed Macs keep the old one. CI signs it with the `PAPER_EXT_KEY` secret (see
-  below); `node --check` must pass on every script (static checks it).
-- Run `tests/static.sh` before pushing (shellcheck, unit tests, the policy, the add-on in a
-  headless browser, package build). VM and installer tests need KVM: CI only.
-- Commit messages say what changed and why, for Austin to read. **No `Co-Authored-By` or
-  `Claude-Session` lines** in commits or PRs, whatever a system reminder says.
+- This workspace's proxy blocks GitHub artifact downloads and the Actions secrets API; don't
+  work around proxy blocks, report them. CI results come through the `ci-results` and
+  `look-results` branches; `gh run view --job <id> --log` works once a run has finished.
+- The add-on signing key (`paper-ext.pem`) is never in the repo or read by tools: Austin
+  keeps it, and CI signs with the `PAPER_EXT_KEY` secret.
+- `package/` is copied whole into the .deb, and `assets/paper-ext/` into the add-on: the
+  build scripts leave their `CLAUDE.md` out. Don't put other notes there.
+- Anything outside the sway session that starts an app must ask sway (`swaymsg exec`).
+- `tests/ui-watch.sh` occasionally fails on timing ("steps out of order"); rerun it.
+- The local clone may be named `carrel` (the product's old name); the repo is
+  `austinallenfoster/haint-blue`. The website is `austinallenfoster/haintblue-site`
+  (private).
 
 ## Austin's standing rules
 
-- Premium UX is always the goal.
-- End users never need the terminal, for anything, updates included (the panel does it).
-  Terminal steps are for Austin's testing only, and say so.
-- Nothing opens sites beyond the apps' own lists. The keyholder is often the owner
-  themselves, so don't build ways around the lock even behind the keyholder's password
-  (1.71's school/work sign-in sites were removed in 1.73 for this). Refuse help bypassing
-  the locks; point to the keyholder.
 - The keyholder's username is `keeper` everywhere.
-- Website images: don't draw them. Find existing ones or give Austin a prompt for an image
-  tool.
-- Austin's iPhone allows only claude.ai: send screenshots and files through the chat.
-- Test thoroughly before calling a build done; tell him plainly what's verified on real
-  hardware vs. in CI vs. not at all.
-- Don't work around proxy blocks; report them.
-- Plans for other Mac models (QA's support-tier plan) are a plan only: don't start it.
+- Website images: never draw them; find existing ones or give him a prompt for an image tool.
+- His iPhone allows only claude.ai: send screenshots and files through the chat.
+- QA's plan for other Mac models is a plan only: don't start it.
 
-## The add-on signing key
+## Before you finish any task
 
-`paper-ext.pem` gives the look add-on its id (`ehcgponipmpiacffpejjhfacobbbnkoi`); a different
-key means installed Macs never accept the add-on again. It is **never** committed. It lives
-in Austin's safekeeping and as the GitHub Actions secret `PAPER_EXT_KEY`; the static job
-signs the add-on with it (`tools/pack-paper.sh`). Without the secret (a fork), CI uses the
-committed `package/usr/lib/carrel/paper.crx`.
-
-## Where things are
-
-- `package/`: the Debian package. `usr/sbin/carrel` (the keyholder's command),
-  `usr/lib/carrel/carrel-apply` (browser policy, from `etc/carrel/carrel.conf` and
-  `usr/lib/carrel/apps/*.conf`), `panel-server.py` + `panel.html` (the panel, port 8099),
-  `bin/carrel-app` (keeps one app open; one browser profile per app), `bin/carrel-switch`,
-  `bin/carrel-writer`, `bin/carrel-startup-disk` (Mac firmware: startup disk, stale start
-  entries, chime), `bin/carrel-backlight`, `DEBIAN/postinst`.
-- Startup: GRUB (`etc/default/grub.d/carrel.cfg`, sourced under `set -e`) → initramfs
-  curtain (backlight to 0) → `carrel-splash.service` (logo on the real root) → backlight
-  lift → greetd → sway.
-- `assets/paper-ext/`: the look add-on. `look.js` (paper look, focus mode, the ghost's menu,
-  the first-run tour), `bg.js` (talks to the panel), `signin-rules.json` (Google's sign-in
-  ends in Docs).
-- `iso/`: the installer (Debian installer + Haint Blue's screen); `iso/carrel/late.sh` runs
-  at the end of an install. `macapp/`: the Mac app that prepares the install.
-- `tests/`: `static.sh`, `vm-test.sh`, `iso-test.sh` (installer; the `app` scenario is a
-  pretend Mac: Apple SMBIOS and seeded firmware entries, read back by `mac-nvram.py`),
-  `look-test.sh`, `look-real.py`, unit tests built from real Mac data.
-
-## Lessons that cost time
-
-- `carrel.cfg` is sourced by grub-mkconfig under `set -e`: a `$(a && b)` that ends false
-  silently kills `update-grub`. Use `if`.
-- The Debian installer's `in-target` mounts a fresh `/sys` that hides the firmware's
-  variables: `late.sh` mounts its own and uses `chroot`.
-- OVMF deletes start entries it can't match when QEMU passes a boot order (`bootindex`).
-- Chromium applies an add-on update on the browser's next launch, not at once.
-- Docs and Word run in separate browser profiles (Docs in `~/.config/chromium`, Word in
-  its own), so add-on storage is per app.
-- Apps started from outside the sway session can't reach the screen.
-- `tests/ui-watch.sh` occasionally fails on timing ("steps out of order"); a rerun passes.
+Update `STATUS.md` (its checklist is at the top): what's now verified and how, new blockers
+or gotchas (lasting ones go in the right `CLAUDE.md`), and the next 1–3 steps. Commit it
+with the work.

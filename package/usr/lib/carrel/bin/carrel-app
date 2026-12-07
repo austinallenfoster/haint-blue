@@ -6,6 +6,12 @@
 . /usr/lib/carrel/apps.sh
 app=$1
 [[ $app =~ ^[a-z][a-z0-9-]*$ && -f $CARREL_APPS_DIR/$app.conf ]] || exit 1
+# Only inside the writer's session (sway's own environment): started anywhere else, the app
+# can't reach the screen, and holding the lock below would keep it from ever opening.
+if [[ -z ${WAYLAND_DISPLAY:-} ]]; then
+  echo "carrel-app: not inside the Haint Blue session (no WAYLAND_DISPLAY): not starting $app" >&2
+  exit 1
+fi
 exec 9> "${XDG_RUNTIME_DIR:-/tmp}/carrel-app-$app.lock"
 flock -n 9 || exit 0
 

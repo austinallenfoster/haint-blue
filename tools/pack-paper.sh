@@ -11,6 +11,7 @@ PORT=8099   # the panel's port, fixed in the browser policy
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cp -r assets/paper-ext "$work/paper-ext"
+rm -f "$work/paper-ext/CLAUDE.md"   # notes for Claude, not part of the add-on
 for f in "$work"/paper-ext/*.js "$work"/paper-ext/*.json; do
   sed -i "s/@@PORT@@/$PORT/g" "$f"
 done

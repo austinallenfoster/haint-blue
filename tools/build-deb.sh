@@ -10,6 +10,7 @@ BUILD=$(mktemp -d)
 trap 'rm -rf "$BUILD"' EXIT
 ROOT="$BUILD/carrel"
 cp -a package "$ROOT"
+find "$ROOT" -name CLAUDE.md -delete   # notes for Claude, not part of the package
 find "$ROOT" -name __pycache__ -prune -exec rm -rf {} +
 rm -f "$ROOT/DEBIAN/control.in"
 

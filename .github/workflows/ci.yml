@@ -29,6 +29,26 @@ jobs:
           fetch-depth: 0   # the settings test reads the 1.5 settings file from history
       - name: Tools
         run: tests/ci-apt.sh shellcheck sway libpng-dev fontconfig grub-common
+      # Austin's commit rules, for every push whoever makes it: no AI attribution lines in
+      # commit messages, and a raised VERSION (matching carrel-setup.sh's CARREL_VERSION)
+      # whenever what installs changed (Claude's notes, CLAUDE.md, don't count).
+      - name: Commit rules
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          base=$BEFORE
+          git cat-file -e "$base^{commit}" 2>/dev/null || base=$(git rev-parse HEAD~1)
+          if git log --format=%B "$base..HEAD" | grep -qiE '^(Co-Authored-By:.*(Claude|anthropic)|Claude-Session:)'; then
+            echo "::error::A commit message has a Co-Authored-By: Claude or Claude-Session line"; exit 1
+          fi
+          v=$(cat VERSION)
+          [ "$v" = "$(sed -n 's/^CARREL_VERSION="\(.*\)"$/\1/p' carrel-setup.sh)" ] \
+            || { echo "::error::VERSION ($v) and carrel-setup.sh's CARREL_VERSION differ"; exit 1; }
+          if ! git diff --quiet "$base" HEAD -- package iso assets macapp tools ':(exclude)**/CLAUDE.md'; then
+            if [ "$(git show "$base:VERSION")" = "$v" ]; then
+              echo "::error::What installs changed but VERSION is still $v: raise it (and CARREL_VERSION= in carrel-setup.sh)"; exit 1
+            fi
+          fi
       # The look add-on, signed here with the PAPER_EXT_KEY secret (its id comes from that key;
       # the key is never in the repo). Without the secret (a fork), the committed paper.crx.
       # Any change to the add-on must raise its version, or installed Macs keep the old one.

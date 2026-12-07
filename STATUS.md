@@ -1,37 +1,51 @@
 # Status
 
-Updated 2026-12-07. Keep this short and current: what's released, what's open, what's
-waiting on whom.
+Updated 2026-12-07. Short and current: what's released, verified, open, waiting.
+
+**Before finishing any task, update this file:**
+- [ ] Versions: what's on `test/next` and `main`, and whether CI is green.
+- [ ] Verified: what's now known to work, and how (Austin's Macs, CI, or a local test).
+- [ ] Open: new blockers or gotchas (lasting lessons go in the right `CLAUDE.md` instead).
+- [ ] Next: the next 1–3 concrete steps, at the top of "Open".
+- [ ] Remove what's done or no longer true.
 
 ## Versions
 
 - `main`: **1.66** (official, on R2 `latest/`).
-- `test/next`: **1.74** (CI green). Look add-on **2.2**. Don't offer 1.73: its add-on's
-  background script didn't parse.
+- `test/next`: **1.75** (the Writer/Word fix; CI pending). Look add-on **2.2**. Don't
+  offer 1.73: its add-on's background script didn't parse.
 
-## Verified on Austin's Macs (1.74)
+## Verified
 
-- 2017 13" Air: starts in about 3 s, no long Apple logo (stale "Mac OS X" start entries
-  removed). Startup splash, backlight and installer screen good since 1.64–1.66.
-- Focus mode: clicks land where clicked, scrolling works, the ghost's menu (Home in Docs
-  and Word, switching between Docs and Word, focus off) works, once the new add-on is
-  running (see open item 2).
+- On the 2017 13" Air (1.74): starts in about 3 s, no long Apple logo (stale "Mac OS X"
+  start entries removed). Startup splash, backlight and installer screen good since
+  1.64–1.66.
+- On both Airs (1.74, once the new add-on runs): focus mode clicks land where clicked,
+  scrolling works; the ghost's menu (Home in Docs and Word, switching between them, focus
+  off) works.
+- In CI (1.74): the pretend-Mac install removes the seeded "Mac OS X" entries (0080, 0081),
+  sets the startup disk and mutes the chime; the first start keeps it that way.
 
 ## Open, in this order
 
-1. **Word and Writer stop opening** (both Airs). Most likely the ghost menu's "Switch to…":
-   the panel service runs `carrel-switch` from outside the sway session (`runuser` with only
-   `SWAYSOCK`). If the app isn't open yet, `carrel-switch` starts `carrel-app` there, which
-   can't reach the screen but holds the app's lock (`$XDG_RUNTIME_DIR/carrel-app-<app>.lock`),
-   so every later way of opening it does nothing. Fix: have sway run it (`swaymsg exec`), as
-   the status bar does. Reproduce first in the VM test (menu switch to an app that isn't
-   open; its window must appear), and keep that test. Also rule out stale profile locks
-   after a long-press power-off (Chromium's `SingletonLock`, LibreOffice's user-profile
-   lock); the 11" showed LibreOffice's crash-recovery dialog after an update restart.
-2. **The first start after an update runs the old add-on** (Chromium installs the new one in
-   the background and uses it from the next launch; Austin saw 1.66's click offset and the
-   old ghost until a second restart; ⌘W reopening Word fixed it on the 11"). Make the new
-   add-on take effect on the first start after an update.
+1. **Word and Writer stop opening** (both Airs). Cause (from the code): the ghost menu's
+   "Switch to…" ran `carrel-switch` from the panel service, outside the sway session; an
+   app it had to start couldn't reach the screen but held the app's lock, so nothing could
+   open it until a restart. **Fixed in 1.75, waiting for CI and Austin:** the panel asks
+   sway to run the switch (`swaymsg exec`), and `carrel-app` refuses to start outside the
+   session. The VM test now opens Writer through the panel's `/api/switch` and checks that
+   an app started outside the session refuses. Not yet ruled out: stale profile locks after
+   a long-press power-off (Chromium's `SingletonLock`, LibreOffice's); the 11" showed
+   LibreOffice's crash-recovery dialog after an update restart (LibreOffice offering to
+   recover unsaved work: expected after it's killed).
+2. **The first start after an update runs the old add-on** (Austin saw 1.66's click offset
+   and the old ghost until a second restart). Tested locally with Chrome for Testing and a
+   local update server: Chromium keeps the old add-on for at least 90 s of a launch;
+   `--extensions-update-frequency=15` doesn't change that; deleting the old copy leaves no
+   add-on at all (no reinstall within 90 s). Next: from inside the add-on, at startup, ask
+   the panel for the shipped version and, if newer, `chrome.runtime.requestUpdateCheck()`,
+   then `chrome.runtime.reload()` on `onUpdateAvailable` and reload the app's tabs. Only
+   helps from the update after it ships (1.66's add-on doesn't have it).
 3. **The first-run tour once in total**, not once per app (its "seen" mark is in each
    browser profile's add-on storage; opening the ghost menu also marks it seen). Keep the
    mark machine-wide (the panel service).

@@ -1,0 +1,133 @@
+# Haint Blue architecture
+
+Read this for structural work: a change that crosses subsystems, a new feature, or a bug
+whose cause isn't local. Day-to-day rules are in the root `CLAUDE.md`; what's open is in
+`STATUS.md`.
+
+## The product in one paragraph
+
+A 2011–2017 Intel MacBook becomes a single-purpose writing machine. Debian 13 boots
+straight into sway (a Wayland compositor) running one of three writing apps full screen:
+Google Docs and Word in Chromium app windows, LibreOffice Writer offline. A browser policy
+lets those windows open only their apps' sites. A panel (the ghost at the top left) holds
+the settings. A keyholder account, `keeper`, alone can change the lock, update or open a
+terminal; the writer can't. The owner is often their own keyholder, so the lock is the
+product: nothing may open a way around it, even behind the keyholder's password.
+
+## Subsystems
+
+### 1. Startup (firmware → screen)
+
+Mac firmware → GRUB → kernel → initramfs → real root → greetd → sway.
+
+- **GRUB** (`package/etc/default/grub.d/carrel.cfg`, sourced by `grub-mkconfig` under
+  `set -e`): kernel options per machine (Apple + Intel graphics + no gmux:
+  `plymouth.enable=0`, `acpi_backlight=native`). grubenv carries `carrel_brightness` and
+  `carrel_splash`.
+- **Curtain** (`tools/curtain`, initramfs `init-top/carrel-curtain`): backlight PWM duty to
+  0 before the graphics driver takes over, so the screen never flashes the console.
+- **Splash** (`carrel-splash.service`, `tools/curtain/carrel-splash.c`): on the real root,
+  once i915 has a screen, draws the logo picture (`/boot/grub/carrel/logo-screen.rgb`)
+  into a DRM dumb buffer, hands it to the driver (`CLOSEFB`) and lifts the backlight to
+  the saved brightness. It can't run in the initramfs: that lasts only 9–17 ms after i915
+  probes, and anything left running loses `/dev`, `/sys` and `/run` at `switch_root`.
+- **Backlight** (`carrel-backlight load`, run by `systemd-backlight@`): restores the saved
+  brightness; skips its fade when the splash already lifted to it.
+- **greetd** (ordered after the splash) logs the writer in; sway starts `carrel-start`.
+- **Mac firmware** (`carrel-startup-disk`, at every start, after `carrel-installer-cleanup`):
+  sets Apple's `efi-boot-device` to Haint Blue's EFI partition, keeps the chime muted, and
+  removes start entries (`Boot####`) for partitions that are gone (a stale "Mac OS X"
+  entry first in `BootOrder` cost a 2017 Air 30 s at every power-on). Once per install
+  (marker `firmware-cleared-4`) it clears macOS's leftovers, as an NVRAM reset would.
+  Invariants: it never removes the entry the Mac started from (`BootCurrent`), and removes
+  nothing when it can't read the disks' partition ids or the firmware's variables aren't
+  really there.
+
+### 2. The session and the apps
+
+- `carrel-start` (run by sway) holds the logo until Wi-Fi is online (up to 25 s) and opens
+  the default app; `carrel-status` is the bar (app icons, Wi-Fi, battery, the panel's
+  ghost); `carrel-watch` runs alongside (the Paper look's warm screen tint, trackpad
+  settings, the Wi-Fi login window, the low-battery warning).
+- Each app lives on its own sway workspace named after it. `carrel-switch <app>` shows the
+  workspace and starts the app if needed; ⌘-Tab, the bar's icons and the ghost menu all
+  use it.
+- `carrel-app <app>` keeps exactly one copy of an app running (`flock` on
+  `$XDG_RUNTIME_DIR/carrel-app-<app>.lock`), restarting it when its window closes.
+  **Invariant: it runs only inside the sway session** (it refuses without
+  `WAYLAND_DISPLAY`). Started anywhere else, it can't reach the screen but would hold the
+  lock, and the app would never open again (1.71–1.74's ghost menu did exactly this).
+  Anything outside the session asks sway to run it: `swaymsg exec …`.
+- Apps are defined in `package/usr/lib/carrel/apps/*.conf` (`URL`, `PROFILE`, `SITES`,
+  `BLOCKED`, `PICTURE_HOSTS`, `TYPE`, `WINDOW`). Docs uses the default Chromium profile
+  (`~/.config/chromium`), Word its own (`~/.config/carrel-word`): browser state, including
+  add-on storage, is per app.
+- Writer (`carrel-writer`): LibreOffice in a network namespace of its own (no network at
+  all), documents in `~/Writing` with backups, autosave every two minutes, the look and
+  focus settings applied at each start.
+
+### 3. The browser lock
+
+`carrel-apply` writes the Chromium policy (`/etc/chromium/policies/managed/carrel.json`)
+from `etc/carrel/carrel.conf` and the apps' `SITES`: `URLBlocklist ["*"]` plus a
+`URLAllowlist` of host/path prefixes, blocked paths, and a picture block. The policy also
+force-installs the look add-on from the panel's local update URL. Chromium re-reads the
+policy a few seconds after the file changes. **Invariant: the allowlist is only the apps'
+own sites** (plus `EXTRA_SITES` the keyholder writes by hand). Pages the lock refuses are
+logged to `/var/lib/carrel/blocked.json` for tuning the site lists (`sudo carrel blocked`).
+
+### 4. The panel and the keyholder
+
+`panel-server.py` (root, `127.0.0.1:8099`, every request needs the `X-Writerdeck` header
+and a local Host) serves `panel.html` and a JSON API: `/api/status`, `/api/look`,
+`/api/apps`, `/api/switch`, Wi-Fi (`/api/networks`, `/api/connect`, `/api/forget`,
+`/api/portal`), Bluetooth (`/api/bt…`), `/api/sound`, `/api/touchpad`, `/api/timezone`,
+`/api/usb`, `/api/update`, `/api/keyholder…` (lock, maintenance terminal), `/api/blocked`,
+`/api/doctor`, `/api/poweroff`, `/api/reboot`. Keyholder actions check the `keeper`
+password, with a growing wait after wrong ones. Updates install from the panel without a
+password and never need the terminal.
+
+### 5. The look add-on (`assets/paper-ext`)
+
+An MV3 Chromium extension, force-installed by policy, signed with `paper-ext.pem` (id
+`ehcgponipmpiacffpejjhfacobbbnkoi`). `look.js` (content script in Docs and Word) draws the
+paper look and focus mode (Docs: its minimal editor at `/view?rm=minimal`, entered with
+`docsGo` and guarded against redirect loops; Word: its bars hidden), the ghost button's
+menu and the first-run tour. `bg.js` relays to the panel (look settings, apps, switching,
+the blocked-pages log). `signin-rules.json` sends Google's post-sign-in page to Docs.
+Chromium applies an add-on update only on its next launch.
+
+### 6. Install
+
+- **Mac app** (`macapp/`, a `.dmg`): checks the Mac, makes a FAT partition `CARRELINST` with
+  the installer, and starts it.
+- **Installer** (`iso/`): the Debian installer behind Haint Blue's own full-screen paper
+  screen (`iso/carrel-ui`, `carrel-screen`: draws the screen, keeps it on top, records
+  anything that draws over it; bterm off with `fb=false`). It erases macOS, installs, and
+  `iso/carrel/late.sh` installs the Haint Blue package and clears the Mac's firmware
+  entries (with its own mounts and `chroot`, not `in-target`).
+- First start: `carrel-installer-cleanup` deletes `CARRELINST` and grows the system
+  partition.
+
+### 7. Build, test, release
+
+`tools/build-deb.sh` (the package), `build-iso.sh` (installer image), `build-macapp.sh`,
+`build-sway.sh` / `build-wlroots.sh` (Haint Blue's patched builds), `pack-paper.sh` (signs
+the add-on). CI runs every test (`.github/workflows/ci.yml`) and publishes: packages to
+GitHub releases (pre-releases for `test/next`; `carrel update` downloads from there) and
+installer files to R2 (`tools/r2-publish.sh`), which the website hands out through signed
+links.
+
+## Why these choices
+
+- **Debian + sway**: stable, small, a Wayland compositor that keeps one app full screen,
+  with no desktop around it to escape into.
+- **Chromium app windows + policy**: Docs and Word as they are, with Google's and
+  Microsoft's own sign-in; the policy is enforced by the browser itself, not by the
+  model or a proxy.
+- **Writer offline in its own network space**: a writing app that works without Wi-Fi and
+  can't open anything online.
+- **A keyholder instead of a password on the writer**: the writer can't undo the lock in a
+  weak moment; the keyholder can maintain the machine.
+- **Mac app installs**: customers start from macOS, which they already have, with no USB
+  stick needed.

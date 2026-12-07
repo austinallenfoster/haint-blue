@@ -626,8 +626,11 @@ def clear_blocked():
 
 
 def switch_app(name):
-    """Shows a writing app (the ghost button's menu in Docs and Word): carrel-switch, in the
-    writer's session."""
+    """Shows a writing app (the ghost button's menu in Docs and Word): sway runs carrel-switch,
+    so the app (if it isn't open yet) starts inside the writer's session, where it can reach
+    the screen. (1.71 to 1.74 ran carrel-switch from here: an app it had to start couldn't
+    reach the screen but held the app's one-copy lock, so the app never opened again until a
+    restart: Word and Writer "stopped opening".)"""
     import pwd
     if not any(a["id"] == name for a in apps()):
         return {"ok": False, "error": "That app isn't on this Haint Blue."}
@@ -639,8 +642,11 @@ def switch_app(name):
     socks = sorted(glob.glob(f"{runtime}/sway-ipc.{user.pw_uid}.*.sock"), key=os.path.getmtime)
     if not socks:
         return {"ok": False, "error": "Couldn't find the Haint Blue screen."}
+    if not re.fullmatch(r"[a-z][a-z0-9-]*", name):
+        return {"ok": False, "error": "That app isn't on this Haint Blue."}
     rc, _out, err = run(["runuser", "-u", user.pw_name, "--", "env", f"XDG_RUNTIME_DIR={runtime}",
-                         f"SWAYSOCK={socks[-1]}", "/usr/lib/carrel/bin/carrel-switch", name], timeout=10)
+                         f"SWAYSOCK={socks[-1]}", "swaymsg", "exec", f"/usr/lib/carrel/bin/carrel-switch {name}"],
+                        timeout=10)
     return {"ok": rc == 0} if rc == 0 else {"ok": False, "error": err.strip() or "Couldn't switch."}
 
 

@@ -308,7 +308,16 @@ check_writer() {
   local api='curl -fsS -m 120 -H "X-Writerdeck: 1" -H "Content-Type: application/json"'
   if vm "$api http://127.0.0.1:8099/api/apps" | grep -q '"id": "writer".*"local": true'; then
     pass "Writer is one of the apps (local)"; else flunk "Writer not among the apps"; fi
-  writer_sway "exec /usr/lib/carrel/bin/carrel-switch writer" >/dev/null 2>&1
+  # Started from outside the session (as the panel service once did): it must refuse, and
+  # not keep the app from opening later.
+  local uid; uid=$(vm "id -u writer")
+  if vm "sudo -u writer env XDG_RUNTIME_DIR=/run/user/$uid timeout 10 /usr/lib/carrel/bin/carrel-app writer" 2>&1 | grep -q 'not inside the Haint Blue session'; then
+    pass "An app started outside the session refuses (and holds nothing)"; else flunk "carrel-app started outside the session didn't refuse"; fi
+  # Opened the way the ghost button's menu does (the panel's /api/switch), not yet running:
+  # 1.71 to 1.74 started it outside the session, where it never showed and blocked every
+  # later way of opening it.
+  if vm "$api -d '{\"app\": \"writer\"}' http://127.0.0.1:8099/api/switch" | grep -q '"ok": true'; then
+    pass "The ghost menu's switch to Writer (the panel) answers"; else flunk "The panel's switch to Writer failed"; fi
   sleep 45
   shot "writer"
   writer_sway "-t get_tree" > "$OUT/sway-tree-writer.json" 2>/dev/null
@@ -322,7 +331,7 @@ def walk(n, ws=None):
     return any(walk(c, ws) for c in n.get("nodes", []) + n.get("floating_nodes", []))
 sys.exit(0 if walk(json.load(open(sys.argv[1]))) else 1)
 PY2
-  then pass "Writer opens on its own screen"; else flunk "No Writer window on the writer screen (see sway-tree-writer.json, writer.png)"; fi
+  then pass "Writer opens on its own screen (from the ghost menu's switch)"; else flunk "No Writer window on the writer screen after the ghost menu's switch (see sway-tree-writer.json, writer.png)"; fi
   if grep -q '"app_id": "libreoffice-startcenter"' "$OUT/sway-tree-writer.json"; then flunk "LibreOffice's start screen is showing"; else pass "No LibreOffice start screen"; fi
   local pid
   pid=$(vm "pgrep -u writer -f soffice.bin | head -n 1")

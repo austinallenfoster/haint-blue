@@ -71,6 +71,12 @@ addon_parses() {
   local f; for f in assets/paper-ext/*.js; do node --check "$f" || return 1; done
 }
 check addon_parses
+# Claude's notes (CLAUDE.md in package/ and assets/paper-ext/) stay out of what ships.
+no_notes_shipped() {
+  local deb; deb=$(ls -t dist/carrel_*_all.deb 2>/dev/null | head -n 1)
+  [[ -z $deb ]] || ! dpkg-deb -c "$deb" | grep -q 'CLAUDE.md' || { echo "CLAUDE.md in $deb"; return 1; }
+  ! unzip -l package/usr/lib/carrel/paper.crx 2>/dev/null | grep -q 'CLAUDE.md' || { echo "CLAUDE.md in paper.crx"; return 1; }
+}
 if [[ -f /usr/include/png.h ]]; then   # the install screen draws (built as tools/build-iso.sh does)
   check gcc -O2 -Wall -Werror -o "${TMPDIR:-/tmp}/carrel-screen" iso/carrel-ui/src/carrel-screen.c -lpng16 -lz -lm
   for c in q c "s:apps p:60"; do
@@ -205,6 +211,7 @@ check tools/build-deb.sh
 deb="dist/carrel_$(cat VERSION)_all.deb"
 check test -f "$deb"
 check sh -c "dpkg-deb -c '$deb' | grep './usr/sbin/carrel' >/dev/null"
+check no_notes_shipped
 check sh -c "dpkg-deb -f '$deb' Version | grep -qx '$(cat VERSION)'"
 # Everything Haint Blue runs must be executable in the package (systemd refuses the rest).
 check sh -c "dpkg-deb -c '$deb' | grep -E '\./usr/lib/carrel/(installer-cleanup|carrel-apply|bin/carrel-start)\$' | grep -c '^-rwxr-xr-x' | grep -qx 3"
