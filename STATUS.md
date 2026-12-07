@@ -37,7 +37,12 @@ Updated 2026-12-07. Short and current: what's released, verified, open, waiting.
 
 ## Open, in this order
 
-1. **Next:** confirm `look-real.yml` passes (its stand-in panel now says the tour is new; the
+1. **Next:** at 13:26 on 2026-12-07 GitHub didn't start either workflow for 18ee553a
+   ("startup failure"; a hand-started `look-real` run then sat queued; the repo is public, so
+   not a minutes cap). Check that run (or `gh workflow run look-real.yml --ref test/next`),
+   and that the next code push starts the main CI (that push changed its `paths-ignore`;
+   a lone `look-real` failure clears it of blame, but if only CI fails at startup, put
+   `paths-ignore` back on one line). Then confirm `look-real.yml` passes (its stand-in panel now says the tour is new; the
    update test gives `carrel-addon-ready` a `--no-sandbox` browser, as CI has no sandbox: its
    first 1.77 run failed on both, test-only). Austin tries 1.77's Word and Writer on both Airs (open each from the ghost
    menu; long-press power-off, start again, open each). Not yet on real hardware.
