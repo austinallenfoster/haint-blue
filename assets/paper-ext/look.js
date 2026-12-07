@@ -150,6 +150,7 @@
     button.addEventListener("click", (e) => {
       e.preventDefault(); e.stopPropagation();
       toolbarShown = !toolbarShown;              // at once; the background part remembers it
+      asked();
       if (DOCS || DOCS_HOME) { try { sessionStorage.setItem("haintToolbar", toolbarShown ? "1" : ""); } catch (err) { /* */ } }
       apply(Object.assign({}, last, { toolbar: toolbarShown }));
       send({ q: "toolbar", show: toolbarShown });
@@ -225,7 +226,9 @@
   // no title, menus or toolbar, still fully editable. Focus mode opens documents that way,
   // and the ghost button reopens the document's usual /edit page (for this tab, until the
   // button is pressed again). If Docs ever refuses the address, focus mode stays off for the
-  // tab instead of going round in circles.
+  // tab instead of going round in circles: three hops in 30 seconds that nobody asked for. A
+  // press of the ghost button, or focus mode turned on or off, is someone asking, and starts
+  // the count again (1.67 counted those too: a fourth toggle within 30 seconds was refused).
   const DOCS_PAGE = DOCS && TOP && /\/(edit|view)$/.test(PATH);
   function docsMinimal() { return /\/view$/.test(PATH) && new URLSearchParams(location.search).get("rm") === "minimal"; }
   function docsGo(minimal) {
@@ -240,12 +243,14 @@
     } catch (err) { /* no storage: go anyway */ }
     location.replace(u.href);
   }
+  function asked() { try { sessionStorage.removeItem("haintHops"); } catch (err) { /* */ } }
   function docsToolbarWanted() {
     try { return sessionStorage.getItem("haintToolbar") === "1"; } catch (err) { return false; }
   }
 
   let toolbarShown = false, focusOn = false, broken = false, last = {};
   function apply(s) {
+    if (last.focus !== undefined && !!s.focus !== !!last.focus) { asked(); broken = false; }
     last = s;
     if (DOCS_HOME) toolbarShown = docsToolbarWanted();
     if (DOCS_PAGE && !broken) {

@@ -103,6 +103,52 @@ want=$(layout layout-plain); got=$(layout layout-focus)
 if [[ -n $want && $got == "$want" && $got == *"scrolled=true hit=l30-5" ]]; then
   echo "ok    focus mode on a long document with the outline and comments, suggesting, 125%: layout unchanged, scrolls, clicks land"
 else echo "FAIL  focus mode changed Docs' layout: without the add-on '$want', with it '$got'"; fail=1; fi
+# Focus mode toggled six times in a row (the ghost button, a second or so apart): every toggle
+# opens the document the asked way (Docs' minimal editor, then its usual page, and so on); the
+# loop guard counts only hops that don't land where they were meant to. And when Docs refuses
+# the minimal editor (sends it back to /edit), the add-on stops after a few tries and leaves
+# focus off for the tab, rather than going round in circles.
+toggle_page() {   # name, refuse (true/false), how (ghost: its button; panel: the setting)
+  cat > "$T/$1.html" <<HTML
+<!doctype html><html><head>
+<meta http-equiv="Content-Security-Policy" content="require-trusted-types-for 'script'">
+<script>
+const q = new URLSearchParams(location.search), minimal = q.get("rm") === "minimal";
+if ($2 && minimal) { const u = new URL(location.href); u.searchParams.delete("rm"); u.searchParams.set("x", Date.now()); location.replace(u.href); }
+window.__haintHost = "docs.google.com"; window.__haintPath = minimal ? "/document/d/test/view" : "/document/d/test/edit";
+const log = JSON.parse(sessionStorage.getItem("testLog") || "[]"); log.push(minimal ? "M" : "E");
+sessionStorage.setItem("testLog", JSON.stringify(log));
+window.chrome = { runtime: { lastError: null, getURL: (p) => p,
+  sendMessage: (m, cb) => cb(m.q === "look" ? { look: "paper", focus: sessionStorage.getItem("testFocus") !== "0", toolbar: false } : { ok: true }) } };
+</script><script src="$PWD/assets/paper-ext/look.js"></script></head>
+<body><div id="docs-chrome" style="height:120px">menus</div>
+<div id="docs-editor-container"><div id="docs-editor" style="height:600px"><div class="kix-appview-editor" style="height:300px">the page</div></div></div>
+<pre id="out"></pre>
+<script>
+function report() {   // (also when a toggle left the page where it was: it wasn't applied)
+  const lab = document.querySelector("button.haint-ghost .haint-ghost-label");
+  document.getElementById("out").textContent = "TOGGLES " + JSON.parse(sessionStorage.getItem("testLog")).join("") + " label=" + (lab ? lab.textContent.replace(/ /g, "_") : "none");
+}
+setTimeout(() => {
+  const n = +(sessionStorage.getItem("testClicks") || 0), b = document.querySelector("button.haint-ghost");
+  if (!$2 && n < 6 && (b || "$3" === "panel")) {   // (with focus off there's no ghost: the panel turns it on)
+    sessionStorage.setItem("testClicks", n + 1);
+    if ("$3" === "panel") sessionStorage.setItem("testFocus", sessionStorage.getItem("testFocus") === "0" ? "1" : "0"); else b.click();
+    setTimeout(report, 5000); return;
+  }
+  report();
+}, 1200);</script></body></html>
+HTML
+}
+toggles() {   # name, expected
+  local got
+  got=$(timeout 90 "$CHROME" --headless=new --no-sandbox --disable-gpu --allow-file-access-from-files \
+    --virtual-time-budget=40000 --dump-dom "file://$T/$1.html" 2>/dev/null | grep -oE 'TOGGLES [EM]+ label=[A-Za-z_]+' | head -n 1 || true)
+  if [[ $got == "TOGGLES $2" ]]; then echo "ok    $1: $2"; else echo "FAIL  $1: wanted '$2', got '$got'"; fail=1; fi
+}
+toggle_page toggled-6x false ghost; toggles toggled-6x "EMEMEMEM label=Exit_focus_mode"
+toggle_page panel-6x false panel;   toggles panel-6x "EMEMEMEM label=Exit_focus_mode"
+toggle_page docs-refuses true ghost; toggles docs-refuses "EMEMEME label=none"
 # The add-on's sign-in rule: Google's last sign-in hop to an account page (SetOSID; the lock
 # allows that one address) goes to Docs' home page instead, before it loads. (Without a network
 # the browser shows Docs' address in its error page; with one, Docs' sign-in, which names it.)
