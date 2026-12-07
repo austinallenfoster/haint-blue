@@ -12,10 +12,10 @@ Updated 2026-12-07. Short and current: what's released, verified, open, waiting.
 ## Versions
 
 - `main`: **1.66** (official, on R2 `latest/`).
-- `test/next`: **1.77**, CI green, test release out: look add-on **2.3** (signed by CI with
-  the `PAPER_EXT_KEY` secret, added 2026-12-07; `pack-paper.sh` refuses a key that doesn't
-  make the add-on's id), plus 1.76's Writer/Word fix and `carrel-addon-ready`. Don't offer
-  1.73 (its add-on didn't start).
+- `test/next`: **1.78** (CI pending): Writer clears LibreOffice's lock files left by a crash
+  before it starts. 1.77 (CI green, test release): look add-on **2.3** (signed by CI with the
+  `PAPER_EXT_KEY` secret; `pack-paper.sh` refuses a key that doesn't make the add-on's id),
+  the Writer/Word fix, `carrel-addon-ready`. Don't offer 1.73 (its add-on didn't start).
 
 ## Verified
 
@@ -25,6 +25,9 @@ Updated 2026-12-07. Short and current: what's released, verified, open, waiting.
 - On both Airs (1.74, once the new add-on runs): focus mode clicks land where clicked,
   scrolling works; the ghost's menu (Home in Docs and Word, switching between them, focus
   off) works.
+- On both Airs (1.77): Word opens from the ghost menu and after a long-press power-off; the
+  first start after the update ran add-on 2.3 (no click offset); the tour didn't come back.
+  Writer opens on the 2017.
 - In CI (1.77): both VMs install add-on 2.3 for Docs and Word.
 - In CI (1.76): in both VMs (fresh, and updated from the 1.4 script), Writer opens on its
   own screen from the ghost menu's switch (the panel's `/api/switch`), and `carrel-app`
@@ -37,16 +40,22 @@ Updated 2026-12-07. Short and current: what's released, verified, open, waiting.
 
 ## Open, in this order
 
-1. **Next:** at 13:26 on 2026-12-07 GitHub didn't start either workflow for 18ee553a
-   ("startup failure"; a hand-started `look-real` run then sat queued; the repo is public, so
-   not a minutes cap). Check that run (or `gh workflow run look-real.yml --ref test/next`),
-   and that the next code push starts the main CI (that push changed its `paths-ignore`;
-   a lone `look-real` failure clears it of blame, but if only CI fails at startup, put
-   `paths-ignore` back on one line). Then confirm `look-real.yml` passes (its stand-in panel now says the tour is new; the
-   update test gives `carrel-addon-ready` a `--no-sandbox` browser, as CI has no sandbox: its
-   first 1.77 run failed on both, test-only). Austin tries 1.77's Word and Writer on both Airs (open each from the ghost
-   menu; long-press power-off, start again, open each). Not yet on real hardware.
-2. **The first start after an update runs the old add-on.** Cause (verified locally):
+1. **Next:** GitHub Actions failed to start every run for the repo from about 13:25 on
+   2026-12-07 ("An unexpected error has occurred", GitHub's side; a hand-started
+   `look-real` run sat queued). If 1.78's run didn't start, start it:
+   `gh workflow run ci.yml --ref test/next` (and `look-real.yml`, to confirm its two test
+   fixes: the stand-in panel says the tour is new; the update test's hidden browser runs
+   without a sandbox, as CI's must). If only `ci.yml` fails at startup once GitHub works,
+   put its `paths-ignore` back on one line.
+2. **Writer never comes up on the 11" (1.77)**, after its earlier crash: LibreOffice was
+   running (`soffice.bin … test 1.docx`) with no window: stuck on its "document in use"
+   question for the crash's lock file (`/home/writer/.~lock.test 1.docx#`) beside the last
+   document, out of sight. 1.78: `carrel-writer` clears stale lock files (beside documents
+   anywhere in the home folder, and on its settings folder) when no LibreOffice is running;
+   `tests/writer-locks-test.py`. Waiting on Austin: did clearing it by hand bring Writer
+   back, and does 1.78 keep it working? Open question: why that dialog wasn't on Writer's
+   screen (if it recurs, record the window tree's app_ids).
+3. **The first start after an update runs the old add-on** (fixed in 1.77, confirmed on both Airs). Cause (verified locally):
    Chromium doesn't switch to a new add-on while the old one is in use, and an open app page
    always uses it; the update waits for the next start (so Austin saw it on the second
    restart, or after closing Word's window, which `carrel-app` reopens). A page also keeps
@@ -57,10 +66,10 @@ Updated 2026-12-07. Short and current: what's released, verified, open, waiting.
    (2.3, on hold): the add-on fetches a newer one at once and switches only within a minute
    of a start; otherwise at the next start, never under the writer. Both in 1.77: Austin
    checks that the first start after updating to 1.77 shows the new focus mode and ghost.
-3. **The first-run tour once in total**, not once per app: the panel keeps the mark
+4. **The first-run tour once in total**, not once per app: the panel keeps the mark
    (`/api/tour`, `tour` in `/api/look`); the add-on side is in 2.3 (1.77).
    `look-test.sh` passes with it locally.
-4. **Hover highlights lag on Docs' home page** (Word's are fine). Waiting on Austin: does it
+5. **Hover highlights lag on Docs' home page** (Word's are fine). Waiting on Austin: does it
    go away with the panel's look set to Color? If so, it's the paper look's full-page
    filter on a page of thumbnails; give Docs' home page a lighter look.
 - Not yet ruled out for item 1's cousin: stale profile locks after a long-press power-off

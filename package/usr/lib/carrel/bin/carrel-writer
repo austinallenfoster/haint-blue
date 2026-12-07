@@ -12,6 +12,9 @@ it closes).
   and saves both its recovery data and the document itself every two minutes (the settings
   that can't be changed are in /usr/lib/libreoffice/share/registry/haint-blue.xcd).
 - It opens the document you worked on last, or a new one.
+- After a crash or a power cut, LibreOffice's leftover lock files are cleared first (only when
+  no LibreOffice is running): otherwise it stops on a question about the document being "in
+  use" (by itself), out of sight, and Writer never comes up (the 11" Air, 1.77).
 - The look and focus mode come from the panel's settings, applied each time Writer opens:
   Paper uses LibreOffice's monochrome icons; focus mode hides the toolbars, rulers and status
   bar (View > Toolbars brings them back for now).
@@ -161,6 +164,33 @@ def latest_document():
                 if t > when:
                     best, when = p, t
     return best
+
+
+def libreoffice_running():
+    """Whether a LibreOffice of this user is running (then its locks aren't stale)."""
+    return subprocess.run(["pgrep", "-u", str(os.getuid()), "-f", "soffice.bin"],
+                          capture_output=True).returncode == 0
+
+
+def clear_stale_locks():
+    """LibreOffice's lock files left by a crash or a power cut: one on its settings folder, and
+    one beside each document it had open (.~lock.<name>#), anywhere a document can be (the
+    home folder outside hidden folders). Only lock files: never a document, a backup or
+    LibreOffice's recovery data, and only when no LibreOffice is running."""
+    if libreoffice_running():
+        return
+    stale = [os.path.join(PROFILE, ".lock")]
+    for root, dirs, files in os.walk(HOME):
+        dirs[:] = [d for d in dirs if not d.startswith(".")]
+        stale += [os.path.join(root, n) for n in files if n.startswith(".~lock.") and n.endswith("#")]
+    for path in stale:
+        try:
+            os.remove(path)
+            log(f"cleared a lock file left by a crash: {path}")
+        except FileNotFoundError:
+            pass
+        except OSError as e:
+            log(f"couldn't clear {path}: {e}")
 
 
 def isolated(cmd):
@@ -318,6 +348,7 @@ def main():
                PATH=NO_LINKS + ":" + os.environ.get("PATH", "/usr/bin:/bin"))
     env.pop("BROWSER", None)
     base = ["soffice", "-env:UserInstallation=" + file_url(PROFILE), "--nologo"]
+    clear_stale_locks()
     last = latest_document()
     # The last document, or a new one (--writer together with a document would open both).
     cmd, iso = isolated(base + ([last] if last else ["--writer"]))

@@ -26,7 +26,7 @@ feature, a bug whose cause isn't local). Folders with their own `CLAUDE.md`:
 
 ```sh
 tests/static.sh                          # everything that runs without KVM (~10 min); CI runs it first
-python3 -I tests/startup-disk-test.py    # one unit test (also curtain-, backlight-, sound-, writer-tabs-test.py)
+python3 -I tests/startup-disk-test.py    # one unit test (also curtain-, backlight-, sound-, writer-tabs-, writer-locks-test.py)
 bash tests/look-test.sh                  # the look add-on in headless Chrome
 shellcheck -S warning -x path/to/script.sh
 node --check assets/paper-ext/look.js
