@@ -59,6 +59,13 @@ crx_stale() {
   done
 }
 check crx_stale
+# Every script of the add-on parses (1.73's first push had a stray line in bg.js: its
+# background part didn't start, so no look and no blocked-pages log, caught only by the VM).
+addon_parses() {
+  command -v node >/dev/null || { echo "  (no node: skipped)"; return 0; }
+  local f; for f in assets/paper-ext/*.js; do node --check "$f" || return 1; done
+}
+check addon_parses
 if [[ -f /usr/include/png.h ]]; then   # the install screen draws (built as tools/build-iso.sh does)
   check gcc -O2 -Wall -Werror -o "${TMPDIR:-/tmp}/carrel-screen" iso/carrel-ui/src/carrel-screen.c -lpng16 -lz -lm
   for c in q c "s:apps p:60"; do

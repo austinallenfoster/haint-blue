@@ -45,7 +45,6 @@ chrome.webNavigation.onCommitted.addListener((d) => {
   if (d.frameId === 0) toolbarShown.delete(d.tabId);
 });
 chrome.tabs.onRemoved.addListener((tab) => toolbarShown.delete(tab));
-});
 
 // First install (or an update) happens while the app is already open: attach the look to
 // every page and frame already open, without a reload.
