@@ -13,8 +13,9 @@ set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 SCENARIO=${1:-fresh}
 OUT=${OUT:-$PWD/vm-results/$SCENARIO}
-# The look add-on version the package carries (the signed one, package/usr/lib/carrel/paper.crx).
-ADDON_VER=$(grep -o "updatecheck [^>]*version=.[0-9.]*" package/usr/lib/carrel/paper-update.xml | grep -o "[0-9.]*$")
+# The look add-on version the package carries: its manifest's (CI signs it into the package and
+# fails if the signed one differs; the repo's own paper-update.xml can be older).
+ADDON_VER=$(python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1]))["version"])' assets/paper-ext/manifest.json)
 WORK=${WORK:-$PWD/vm-work/$SCENARIO}
 IMAGE_URL=${IMAGE_URL:-https://cloud.debian.org/images/cloud/trixie/latest/debian-13-generic-amd64.qcow2}
 DEB=$(ls dist/carrel_*_all.deb | tail -n 1)
