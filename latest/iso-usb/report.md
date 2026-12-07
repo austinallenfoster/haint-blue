@@ -1,10 +1,10 @@
-## Installer image test: usb (2026-12-07 15:28Z, carrel-os-1.74.iso)
+## Installer image test: usb (2026-12-07 16:48Z, carrel-os-1.74.iso)
 
 - ✅ Install screen up from the installer's first moments
 - ✅ Haint Blue's install screen came up (the erase question on paper)
 - ✅ Paper the whole way from the boot menu into the install (no installer screen)
 - ✅ Installer finished and restarted (no network at all)
-- ✅ The install screen in every frame of the install (8556 frames in 161.44 s (53.0 a second))
+- ✅ The install screen in every frame of the install (8830 frames in 155.15 s (56.9 a second))
 - ✅ Nothing drew over the install screen (as it saw it; bterm never ran)
 - ✅ The install screen stayed up to the end
 - ✅ macOS partitions gone
@@ -23,6 +23,6 @@
 - ✅ No Haint Blue service failed on first start
 - ✅ Esc at power-on shows Haint Blue's boot menu
 - ✅ Start Haint Blue from the boot menu works
-- ✅ Startup stays on the logo screen until the app (1169 frames filmed)
+- ✅ Startup stays on the logo screen until the app (1267 frames filmed)
 
 **RESULT: PASSED**

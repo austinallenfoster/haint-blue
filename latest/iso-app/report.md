@@ -1,10 +1,10 @@
-## Installer image test: app (2026-12-07 15:26Z, carrel-os-1.74.iso)
+## Installer image test: app (2026-12-07 16:47Z, carrel-os-1.74.iso)
 
 - ✅ Install screen up from the installer's first moments
 - ✅ Haint Blue's install screen came up (the erase question on paper)
 - ✅ Paper the whole way from the boot menu into the install (no installer screen)
 - ✅ Installer finished and restarted (no network at all)
-- ✅ The install screen in every frame of the install (8870 frames in 156.43 s (56.7 a second))
+- ✅ The install screen in every frame of the install (7836 frames in 228.24 s (34.3 a second))
 - ✅ Nothing drew over the install screen (as it saw it; bterm never ran)
 - ✅ The install screen stayed up to the end
 - ✅ The install removed the start entries for the erased macOS (0080) and the installer's partition (0081)
