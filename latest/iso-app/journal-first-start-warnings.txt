@@ -1,0 +1,6 @@
+Dec 07 01:33:08 haintblue kernel: RETBleed: WARNING: Spectre v2 mitigation leaves CPU vulnerable to RETBleed attacks, data leaks possible!
+Dec 07 01:33:08 haintblue kernel: ata1.00: Model 'QEMU HARDDISK', rev '2.5+', applying quirks: bridgeok
+Dec 07 01:33:08 haintblue kernel: ata1.00: LPM support broken, forcing max_power
+Dec 07 01:33:08 haintblue kernel: ata1.00: LPM support broken, forcing max_power
+Dec 07 01:33:19 haintblue kernel: kauditd_printk_skb: 96 callbacks suppressed
+Dec 07 01:33:21 haintblue kernel: device-mapper: core: CONFIG_IMA_DISABLE_HTABLE is disabled. Duplicate IMA measurements will not be recorded in the IMA log.

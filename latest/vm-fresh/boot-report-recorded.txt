@@ -1,36 +1,36 @@
-Haint Blue 1.69 · Ubuntu 24.04 PC v2 (i440FX + PIIX, arch_caps fix, 1996) · kernel 6.12.118+deb13-amd64 · virtio-pci
+Haint Blue 1.70 · Ubuntu 24.04 PC v2 (i440FX + PIIX, arch_caps fix, 1996) · kernel 6.12.118+deb13-amd64 · virtio-pci
 Sway and the screen (recorded start):
-  530.23 sway began
-  530.38 00:00:00.152 [DEBUG] Current CRTC: 36
-  530.38 00:00:00.152 [INFO] 1280x800 @ 74.994 Hz (preferred)
-  530.38 00:00:00.153 [DEBUG] Connector Virtual-1 (connected, needs CRTC): CRTC 36 (no change)
-  530.38 00:00:00.153 [INFO] connector Virtual-1: Requesting modeset
-  530.38 00:00:00.153 [DEBUG] mode: 1280x800@74994mHz (preferred)
-  530.39 00:00:00.161 [INFO] Startup background: /boot/grub/carrel/menu.png
-  530.39 00:00:00.161 [INFO] Startup cover: up to 90 seconds
-  530.39 00:00:00.161 [INFO] Startup picture: its first frame on Virtual-1 will be the cue (/run/user/1001/carrel-startup-shown)
-  530.44 00:00:00.210 [INFO] Startup picture on screen (presented): /run/user/1001/carrel-startup-shown
-  535.52 00:00:05.292 [INFO] Startup cover lifted (startup_cover off)
+  521.24 sway began
+  521.36 00:00:00.122 [DEBUG] Current CRTC: 36
+  521.36 00:00:00.122 [INFO] 1280x800 @ 74.994 Hz (preferred)
+  521.36 00:00:00.122 [DEBUG] Connector Virtual-1 (connected, needs CRTC): CRTC 36 (no change)
+  521.36 00:00:00.122 [INFO] connector Virtual-1: Requesting modeset
+  521.36 00:00:00.122 [DEBUG] mode: 1280x800@74994mHz (preferred)
+  521.37 00:00:00.129 [INFO] Startup background: /boot/grub/carrel/menu.png
+  521.37 00:00:00.129 [INFO] Startup cover: up to 90 seconds
+  521.37 00:00:00.129 [INFO] Startup picture: its first frame on Virtual-1 will be the cue (/run/user/1001/carrel-startup-shown)
+  521.41 00:00:00.177 [INFO] Startup picture on screen (presented): /run/user/1001/carrel-startup-shown
+  525.66 00:00:04.424 [INFO] Startup cover lifted (startup_cover off)
 The graphics driver (recorded start):
 Taking over the firmware's screen (recorded start):
-  2.94 kernel: Command line: BOOT_IMAGE=/boot/vmlinuz-6.12.118+deb13-amd64 root=UUID=b1088dec-0364-4f31-a97f-82da2e5da011 ro console=tty0 console=ttyS0,
-  2.94 kernel: BIOS-provided physical RAM map:
-  2.94 kernel: BIOS-e820: [mem 0x0000000000000000-0x000000000009fbff] usable
-  2.94 kernel: BIOS-e820: [mem 0x000000000009fc00-0x000000000009ffff] reserved
-  2.94 kernel: BIOS-e820: [mem 0x00000000000f0000-0x00000000000fffff] reserved
-  2.94 kernel: BIOS-e820: [mem 0x0000000000100000-0x00000000bffd8fff] usable
-  2.94 kernel: BIOS-e820: [mem 0x00000000bffd9000-0x00000000bfffffff] reserved
-  2.94 kernel: BIOS-e820: [mem 0x00000000feffc000-0x00000000feffffff] reserved
+  2.45 kernel: Command line: BOOT_IMAGE=/boot/vmlinuz-6.12.118+deb13-amd64 root=UUID=b1088dec-0364-4f31-a97f-82da2e5da011 ro console=tty0 console=ttyS0,
+  2.45 kernel: BIOS-provided physical RAM map:
+  2.45 kernel: BIOS-e820: [mem 0x0000000000000000-0x000000000009fbff] usable
+  2.45 kernel: BIOS-e820: [mem 0x000000000009fc00-0x000000000009ffff] reserved
+  2.45 kernel: BIOS-e820: [mem 0x00000000000f0000-0x00000000000fffff] reserved
+  2.45 kernel: BIOS-e820: [mem 0x0000000000100000-0x00000000bffd8fff] usable
+  2.45 kernel: BIOS-e820: [mem 0x00000000bffd9000-0x00000000bfffffff] reserved
+  2.45 kernel: BIOS-e820: [mem 0x00000000feffc000-0x00000000feffffff] reserved
 What the Haint Blue screen waited for (this start):
   The time when unit became active or started is printed after the "@" character.
   The time the unit took to start is printed after the "+" character.
-  greetd.service +24ms
-  └─plymouth-quit.service @3.258s +120ms
-    └─systemd-user-sessions.service @3.214s +27ms
-      └─network.target @3.165s
-        └─NetworkManager.service @2.884s +276ms
-          └─dbus.service @2.796s +55ms
-            └─basic.target @2.764s
-              └─sockets.target @2.762s
-                └─uuidd.socket @2.760s
-                  └─sysinit.target @2.725s
+  greetd.service +30ms
+  └─plymouth-quit.service @2.678s +159ms
+    └─systemd-user-sessions.service @2.614s +52ms
+      └─network.target @2.590s
+        └─NetworkManager.service @2.394s +194ms
+          └─dbus.service @2.320s +63ms
+            └─basic.target @2.281s
+              └─sockets.target @2.281s
+                └─uuidd.socket @2.280s
+                  └─sysinit.target @2.272s
