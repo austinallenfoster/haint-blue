@@ -16,7 +16,8 @@
 // one by one (their Trusted Types rule), and one string of HTML stopped the whole add-on.
 (() => {
   if (window.__haintLook) return;            // injected twice (install, then page load)
-  window.__haintLook = true;
+  // Which add-on runs in this page (an update that finds its own already here doesn't reload it).
+  window.__haintLook = (() => { try { return chrome.runtime.getManifest().version; } catch (e) { return "?"; } })();
   const TOP = window.top === window;
   const HOST = window.__haintHost || location.host;       // (__haint*: tests/look-test.sh)
   const PATH = window.__haintPath || location.pathname;
@@ -321,26 +322,33 @@
   function closeOnBlur() { closeMenu(false); }
 
   // The first-run tour: three short cards above the ghost, the first time focus mode is on in
-  // a document (Docs or Word), once for this browser (the add-on's own storage). Opening the
-  // ghost's menu counts as having found the way, so it doesn't come back either.
+  // a document, once on this Haint Blue (in whichever app comes first: the panel keeps the
+  // mark, and says "tour": "new" or "seen" with the look). Opening the ghost's menu counts
+  // as having found the way. (1.71 to 1.75 kept the mark in each app's own browser storage,
+  // so Docs and Word each showed it once; a mark left there still counts.)
   let tour = null, tourState = "unknown", tourTimer = 0;
   const STORE = (() => { try { return chrome.storage && chrome.storage.local; } catch (e) { return null; } })();
   function tourDone() {
     tourState = "done";
     if (tour) { tour.remove(); tour = null; }
     if (button) button.style.boxShadow = "0 2px 10px rgba(0,0,0,.18)";
-    try { STORE && STORE.set({ haintTour: "done" }); } catch (e) { /* */ }
+    if (last) last.tour = "seen";
+    send({ q: "tour-seen" });
   }
   function maybeTour() {
-    if (tourState !== "unknown" || !STORE || !TOP || !(DOCS || WORD_TOP) || tourTimer) return;
+    if (tourState !== "unknown" || !TOP || !(DOCS || WORD_TOP) || tourTimer || last.tour !== "new") return;
     tourTimer = setTimeout(() => {
+      const go = () => {
+        if (tourState === "unknown" && last.tour === "new" && focusOn && button && button.isConnected && !menuOpen()) startTour();
+        else tourTimer = 0;
+      };
       try {
+        if (!STORE) return go();
         STORE.get("haintTour", (r) => {
-          if (chrome.runtime.lastError || (r && r.haintTour === "done")) { tourState = "done"; return; }
-          if (tourState === "unknown" && focusOn && button && button.isConnected && !menuOpen()) startTour();
-          else tourTimer = 0;
+          if (!chrome.runtime.lastError && r && r.haintTour === "done") return tourDone();   // seen before 1.76
+          go();
         });
-      } catch (e) { tourState = "done"; }
+      } catch (e) { go(); }
     }, 1500);
   }
   function startTour() {

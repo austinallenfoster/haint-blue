@@ -96,7 +96,7 @@ An MV3 Chromium extension, force-installed by policy, signed with `paper-ext.pem
 paper look and focus mode (Docs: its minimal editor at `/view?rm=minimal`, entered with
 `docsGo` and guarded against redirect loops; Word: its bars hidden), the ghost button's
 menu and the first-run tour. `bg.js` relays to the panel (look settings, apps, switching,
-the blocked-pages log). `signin-rules.json` sends Google's
+the tour's "seen" mark, the blocked-pages log). `signin-rules.json` sends Google's
 post-sign-in page to Docs.
 
 Updates: Chromium doesn't switch to a new add-on while the old one is in use, and an open
@@ -105,7 +105,10 @@ the browser's next start, where it goes in before any page opens. And a page kee
 script it started with: a newer one can't take it over (`look.js` stops at its
 injected-twice check). So `carrel-addon-ready`, run by `carrel-app` before the window opens,
 fetches a newer shipped add-on in a hidden browser on the profile: the first start after an
-update then runs only the new one. The panel's `/api/look` also says which add-on ships
+update then runs only the new one. `bg.js` asks the panel which add-on ships and fetches a
+newer one at once, switching to it only if the app's pages opened under a minute ago
+(reloading those that still run the old one), otherwise leaving it for the next start.
+Test: `tests/addon-update-e2e.py`. The panel's `/api/look` also says which add-on ships
 (`addon`) and whether the focus-mode tour was shown in any app (`tour`).
 
 ### 6. Install

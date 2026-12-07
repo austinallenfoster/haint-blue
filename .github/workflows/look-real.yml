@@ -2,7 +2,8 @@ name: Look on the real apps
 on:
   push:
     branches: ["test/**"]
-    paths: ["assets/paper-ext/**", "tests/look-real.py", ".github/workflows/look-real.yml"]
+    paths: ["assets/paper-ext/**", "tests/look-real.py", "tests/addon-update-e2e.py",
+            "package/usr/lib/carrel/bin/carrel-addon-ready", ".github/workflows/look-real.yml"]
   workflow_dispatch:
 permissions:
   contents: write
@@ -23,3 +24,16 @@ jobs:
           git -c user.name=ci -c user.email=ci@localhost add -A
           git -c user.name=ci -c user.email=ci@localhost commit -q -m "look-real ${GITHUB_SHA::7}"
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" look-results
+  update:
+    # After a Haint Blue update, the app's pages run the new add-on from the first start (a
+    # real browser under a real force-install policy; see the test's notes).
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: git fetch -q --depth=1 origin main
+      - run: pip install playwright && python3 -m playwright install --with-deps chromium
+      - name: The add-on after an update
+        run: |
+          browser=$(python3 -c 'from playwright.sync_api import sync_playwright as s; p = s().start(); print(p.chromium.executable_path); p.stop()')
+          python3 tests/addon-update-e2e.py "$browser"

@@ -9,6 +9,9 @@
 - `iso-test.sh app|usb`: the installer, start to finish (KVM, CI only). `app` is a pretend
   Mac: Apple SMBIOS, no disk boot index (OVMF deletes start entries it can't match to
   QEMU's boot order), and firmware entries seeded with `virt-fw-vars` (`mac-nvram.py`).
+- `addon-update-e2e.py [browser]`: the look add-on across an update, in a real browser
+  under a real force-install policy (needs sudo for the policy folder; ~5 min). CI runs it
+  in `look-real.yml`.
 - Unit tests built from real Mac data (registers, `efibootmgr -v`, timings) test Haint
   Blue's decisions, not Apple's firmware or Intel's hardware: Austin's Macs are the final
   check, so say which kind of test verified a change.
