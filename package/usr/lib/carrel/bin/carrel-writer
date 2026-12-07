@@ -12,9 +12,12 @@ it closes).
   and saves both its recovery data and the document itself every two minutes (the settings
   that can't be changed are in /usr/lib/libreoffice/share/registry/haint-blue.xcd).
 - It opens the document you worked on last, or a new one.
+- Every LibreOffice window is kept on Writer's screen, whatever app id it gives sway: its
+  recovery window after a crash names itself otherwise, opened on whatever screen was showing
+  (behind Docs, say), and LibreOffice waited for an answer out of sight, so Writer never came
+  up, start after start (the 11" Air, 1.77).
 - After a crash or a power cut, LibreOffice's leftover lock files are cleared first (only when
-  no LibreOffice is running): otherwise it stops on a question about the document being "in
-  use" (by itself), out of sight, and Writer never comes up (the 11" Air, 1.77).
+  no LibreOffice is running), so it doesn't stop to ask about a document "in use" by itself.
 - The look and focus mode come from the panel's settings, applied each time Writer opens:
   Paper uses LibreOffice's monochrome icons; focus mode hides the toolbars, rulers and status
   bar (View > Toolbars brings them back for now).
@@ -238,6 +241,45 @@ def writer_windows():
     return found
 
 
+def is_libreoffice(pid):
+    """Whether a window's process is LibreOffice (of this user)."""
+    try:
+        with open(f"/proc/{pid}/comm") as f:
+            name = f.read().strip()
+        return name == "soffice.bin" and os.stat(f"/proc/{pid}").st_uid == os.getuid()
+    except (OSError, TypeError, ValueError):
+        return False
+
+
+def stray_windows(tree, is_lo=is_libreoffice):
+    """LibreOffice's windows that aren't on Writer's screen: (con id, app id) for each."""
+    found = []
+    def walk(n, ws):
+        if n.get("type") == "workspace":
+            ws = n.get("name")
+        if n.get("pid") and n.get("type") in ("con", "floating_con") and not n.get("nodes") \
+                and ws not in ("writer", "__i3_scratch") and is_lo(n["pid"]):
+            found.append((n["id"], n.get("app_id") or ""))
+        for c in n.get("nodes", []) + n.get("floating_nodes", []):
+            walk(c, ws)
+    walk(tree, None)
+    return found
+
+
+def gather_strays():
+    """Moves LibreOffice's windows that opened elsewhere (a dialog naming itself differently)
+    to Writer's screen, where the writer will find it; a dialog floats, centred."""
+    try:
+        tree = json.loads(subprocess.run(["swaymsg", "-t", "get_tree"], capture_output=True, text=True, timeout=5).stdout)
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return
+    for cid, app in stray_windows(tree):
+        log(f"a LibreOffice window ({app or 'no app id'}) opened off Writer's screen: moved there")
+        sway(f"[con_id={cid}] move container to workspace writer")
+        if not app.startswith("libreoffice-"):
+            sway(f"[con_id={cid}] floating enable, move position center")
+
+
 class Tabs:
     """Each open document is a tab (sway.conf puts Writer's windows in a tabbed layout; the
     tab bar only shows with two or more), named after the document. And LibreOffice's ✕
@@ -288,13 +330,15 @@ class Tabs:
 
 
 def watch_windows(proc, soffice, env):
-    """Keeps the tabs named and the start screen out of sight: on every sway window event
-    (a window opens, closes or changes title), and every 2 seconds in any case."""
+    """Keeps LibreOffice's windows on Writer's screen, the tabs named and the start screen out
+    of sight: on every sway window event (a window opens, closes or changes title), and every 2
+    seconds in any case."""
     tabs, lock = Tabs(soffice, env), threading.Lock()
 
     def update():
         with lock:
             try:
+                gather_strays()
                 tabs.update()
             except Exception as e:                     # never let the watcher die
                 log(f"tabs: {e}")

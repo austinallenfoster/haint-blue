@@ -12,8 +12,9 @@ Updated 2026-12-07. Short and current: what's released, verified, open, waiting.
 ## Versions
 
 - `main`: **1.66** (official, on R2 `latest/`).
-- `test/next`: **1.78** (CI pending): Writer clears LibreOffice's lock files left by a crash
-  before it starts. 1.77 (CI green, test release): look add-on **2.3** (signed by CI with the
+- `test/next`: **1.79** (CI pending): Writer keeps every LibreOffice window on its screen,
+  and clears LibreOffice's lock files left by a crash (1.78, superseded, never released).
+  1.77 (CI green, test release): look add-on **2.3** (signed by CI with the
   `PAPER_EXT_KEY` secret; `pack-paper.sh` refuses a key that doesn't make the add-on's id),
   the Writer/Word fix, `carrel-addon-ready`. Don't offer 1.73 (its add-on didn't start).
 
@@ -48,13 +49,17 @@ Updated 2026-12-07. Short and current: what's released, verified, open, waiting.
    without a sandbox, as CI's must). If only `ci.yml` fails at startup once GitHub works,
    put its `paths-ignore` back on one line.
 2. **Writer never comes up on the 11" (1.77)**, after its earlier crash: LibreOffice was
-   running (`soffice.bin … test 1.docx`) with no window: stuck on its "document in use"
-   question for the crash's lock file (`/home/writer/.~lock.test 1.docx#`) beside the last
-   document, out of sight. 1.78: `carrel-writer` clears stale lock files (beside documents
-   anywhere in the home folder, and on its settings folder) when no LibreOffice is running;
-   `tests/writer-locks-test.py`. Waiting on Austin: did clearing it by hand bring Writer
-   back, and does 1.78 keep it working? Open question: why that dialog wasn't on Writer's
-   screen (if it recurs, record the window tree's app_ids).
+   running (`soffice.bin … test 1.docx`) with no window. No lock file was left; killing it
+   brought up LibreOffice's recovery window over the panel, not on Writer's screen: that
+   window doesn't name itself `libreoffice-…`, so sway's assign rule missed it and it opened
+   on whatever screen was showing (behind full-screen Docs, most likely), and LibreOffice
+   waited for it, start after start. 1.79: `carrel-writer` moves any window of a
+   `soffice.bin` process onto Writer's screen (a dialog floats, centred), checked on every
+   window event; it also clears stale lock files when no LibreOffice runs.
+   `tests/writer-start-test.py`. Waiting on Austin: he recovered `test 1.docx`; then, on
+   1.79, Writer opens on both Airs. Not on real hardware yet; the recovery window's actual
+   app id is still unknown (the log line "a LibreOffice window (…) opened off Writer's
+   screen" will show it).
 3. **The first start after an update runs the old add-on** (fixed in 1.77, confirmed on both Airs). Cause (verified locally):
    Chromium doesn't switch to a new add-on while the old one is in use, and an open app page
    always uses it; the update waits for the next start (so Austin saw it on the second

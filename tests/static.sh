@@ -26,7 +26,7 @@ check shellcheck -s sh -S warning -e SC1091 iso/carrel/*.sh iso/carrel-ui/*.sh
 check grep -q 'preseed/late_command string sh /cdrom/carrel/late.sh' iso/preseed.cfg
 check tests/ui-watch.sh
 check python3 -I tests/writer-tabs-test.py   # Writer's tabs and the start screen after the last ✕
-check python3 -I tests/writer-locks-test.py   # Writer clears LibreOffice's locks left by a crash
+check python3 -I tests/writer-start-test.py   # Writer after a crash: stale locks cleared, its windows on its screen
 check python3 -I tests/startup-disk-test.py  # the Mac startup disk: the partition id, from the table
 check python3 -I -m py_compile tests/mac-nvram.py   # the installer test's pretend Mac: its firmware memory, seeded and read back
 check python3 -I tests/curtain-test.py       # the backlight curtain: which register, what it leaves alone
