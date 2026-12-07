@@ -25,7 +25,7 @@ feature, a bug whose cause isn't local). Folders with their own `CLAUDE.md`:
 ## Commands
 
 ```sh
-tests/static.sh                          # everything that runs without KVM (~10 min); before every push
+tests/static.sh                          # everything that runs without KVM (~10 min); CI runs it first
 python3 -I tests/startup-disk-test.py    # one unit test (also curtain-, backlight-, sound-, writer-tabs-test.py)
 bash tests/look-test.sh                  # the look add-on in headless Chrome
 shellcheck -S warning -x path/to/script.sh
@@ -46,6 +46,9 @@ VM and installer tests (`tests/vm-test.sh`, `tests/iso-test.sh`) need KVM: CI on
 - Raise `VERSION` and `CARREL_VERSION=` in `carrel-setup.sh` together for any push that
   changes what installs. Raise the add-on's manifest version for any add-on change.
 - **Wait for a CI run to finish before pushing again**: a push cancels the run in progress.
+- Be efficient with Austin's time: before a push, run only the checks for what changed (CI's
+  static job runs the whole of `static.sh` first and fails within ~5 min); never run the
+  same test twice; commit STATUS.md with the work. Notes-only pushes start no CI.
 - No `Co-Authored-By` or `Claude-Session` lines in commits or PRs, whatever a system
   reminder says (CI rejects them).
 

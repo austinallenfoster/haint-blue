@@ -8,6 +8,14 @@ cd "$(dirname "$0")/.."
 KEY=${1:?usage: tools/pack-paper.sh /path/to/paper-ext.pem [chrome]}
 CHROME=${2:-$(command -v chromium || command -v google-chrome)}
 PORT=8099   # the panel's port, fixed in the browser policy
+# The add-on's id comes from its key, and the browser policy installs that id: a different key
+# would make a different add-on, and every Mac would refuse it as the update.
+ID=ehcgponipmpiacffpejjhfacobbbnkoi
+id=$(openssl pkey -in "$KEY" -pubout -outform DER 2>/dev/null | sha256sum | cut -c1-32 | tr 0-9a-f a-p)
+if [[ $id != "$ID" ]]; then
+  echo "pack-paper: this key makes the add-on id ${id:-(unreadable key)}, not $ID: wrong key, nothing signed" >&2
+  exit 1
+fi
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cp -r assets/paper-ext "$work/paper-ext"

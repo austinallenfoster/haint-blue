@@ -15,7 +15,11 @@ update URL (`http://127.0.0.1:8099/paper-update.xml`). `@@PORT@@` in the sources
 - Every script must parse: `node --check` (static checks it; 1.73 shipped a bg.js that
   didn't, and the add-on did nothing).
 - Docs and Word run in separate browser profiles, so `chrome.storage` is per app.
-- Chromium applies an add-on update on its next launch, not at once (see `STATUS.md`).
+- Updates: Chromium won't switch add-ons while the old one is in use (any open app page),
+  and a page keeps the script it started with. `carrel-addon-ready` and `bg.js` handle it
+  (docs/ARCHITECTURE.md, section 5); `tests/addon-update-e2e.py` tests it with a real
+  browser and policy (needs sudo; CI runs it in `look-real.yml`). Keep `look.js`'s
+  `window.__haintLook = <version>` line: `bg.js` and that test read it.
 - `look.js` runs in Docs' and Word's pages (isolated world, Trusted Types: never build DOM
   from HTML strings). Its UI (ghost, menu, tour) lives in the page's top layer
   (`popover="manual"`) so the paper filter doesn't gray it.

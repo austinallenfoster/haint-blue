@@ -204,25 +204,27 @@ menu_page menu-home /document/u/0/
 menu_run menu-home "items=focus,switch-word,switch-writer checked=true expanded=true home=none second=switch-word sent=switch:word closed=true esc=true says=Focus_mode_and_apps"
 
 # The first-run tour: the first time focus mode is on in a document, three cards over the
-# ghost (the second rings it), then never again (the add-on's storage); not at all once it's
-# done, or when there's no storage.
-tour_page() {   # name, done already (true/false)
+# ghost (the second rings it), then the panel is told it was seen (it says "tour": "seen"
+# after that, for every app); not at all once seen, or when an app's own storage says an
+# earlier version showed it (then the panel is told).
+tour_page() {   # name, the panel's tour state (new/seen), the app's own storage (done/empty)
   cat > "$T/$1.html" <<HTML
 <!doctype html><html><head>
 <meta http-equiv="Content-Security-Policy" content="require-trusted-types-for 'script'">
 <script>
 window.__haintHost = "docs.google.com"; window.__haintPath = "/document/d/test/view";
-const store = $2 ? { haintTour: "done" } : {};
+window.__sent = [];
+const store = "$3" === "done" ? { haintTour: "done" } : {};
 window.chrome = { runtime: { lastError: null, getURL: (p) => p,
-  sendMessage: (m, cb) => cb(m.q === "look" ? { look: "paper", focus: true, toolbar: false } : { ok: true }) },
+  sendMessage: (m, cb) => { window.__sent.push(m.q); cb && cb(m.q === "look" ? { look: "paper", focus: true, toolbar: false, tour: "$2" } : { ok: true }); } },
   storage: { local: { get: (k, cb) => cb({ [k]: store[k] }), set: (o) => Object.assign(store, o) } } };
-window.__store = store;
 </script><script src="$PWD/assets/paper-ext/look.js"></script></head>
 <body><div id="docs-editor-container"><div id="docs-editor" style="height:600px"><div class="kix-appview-editor" style="height:300px">the page</div></div></div>
 <pre id="out"></pre>
 <script>setTimeout(() => {
   const t = document.querySelector(".haint-tour"), g = document.querySelector("button.haint-ghost");
-  if (!t) { document.getElementById("out").textContent = "TOUR none store=" + (window.__store.haintTour || "-"); return; }
+  const told = () => window.__sent.includes("tour-seen") ? "yes" : "no";
+  if (!t) { document.getElementById("out").textContent = "TOUR none told=" + told(); return; }
   const seen = [t.dataset.step + ":" + t.querySelector(".haint-tour-title").textContent.replace(/ /g, "_")];
   t.querySelector(".haint-tour-next").click();
   const ring = g.style.boxShadow.includes("127, 182, 187");
@@ -230,7 +232,7 @@ window.__store = store;
   t.querySelector(".haint-tour-next").click();
   seen.push(t.dataset.step + ":" + t.querySelector(".haint-tour-next").textContent.replace(/ /g, "_"));
   t.querySelector(".haint-tour-next").click();
-  document.getElementById("out").textContent = "TOUR " + seen.join(",") + " ring=" + ring + " gone=" + !document.querySelector(".haint-tour") + " store=" + window.__store.haintTour;
+  document.getElementById("out").textContent = "TOUR " + seen.join(",") + " ring=" + ring + " gone=" + !document.querySelector(".haint-tour") + " told=" + told();
 }, 4000);</script></body></html>
 HTML
 }
@@ -240,8 +242,9 @@ tour_run() {   # name, expected
     --virtual-time-budget=7000 --dump-dom "file://$T/$1.html?rm=minimal" 2>/dev/null | grep -oE 'TOUR [a-z0-9:_,A-Z]+ [^<]*' | head -n 1 || true)
   if [[ $got == "TOUR $2" ]]; then echo "ok    $1: $2"; else echo "FAIL  $1: wanted '$2', got '$got'"; fail=1; fi
 }
-tour_page tour-first false; tour_run tour-first "1:Just_your_page,2:The_ghost_is_your_way_back,3:Got_it ring=true gone=true store=done"
-tour_page tour-done true;   tour_run tour-done "none store=done"
+tour_page tour-first new empty;   tour_run tour-first "1:Just_your_page,2:The_ghost_is_your_way_back,3:Got_it ring=true gone=true told=yes"
+tour_page tour-seen seen empty;   tour_run tour-seen "none told=no"
+tour_page tour-before new done;   tour_run tour-before "none told=yes"
 
 # The add-on's sign-in rule: Google's last sign-in hop to an account page (SetOSID; the lock
 # allows that one address) goes to Docs' home page instead, before it loads. (Without a network

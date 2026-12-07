@@ -12,12 +12,10 @@ Updated 2026-12-07. Short and current: what's released, verified, open, waiting.
 ## Versions
 
 - `main`: **1.66** (official, on R2 `latest/`).
-- `test/next`: **1.76**, CI green, test release out (`sudo carrel update --test`): 1.75's
-  Writer/Word fix (1.75 itself never shipped: its CI stopped at the add-on check, which
-  counted the add-on folder's `CLAUDE.md`; fixed) and `carrel-addon-ready`. Look add-on
-  **2.2**. Don't offer 1.73 (its add-on didn't start).
-- `hold/addon-2.3` (no CI on this branch name): look add-on **2.3** (updates switch in at
-  once, the tour once in total) as 1.77, waiting only for signing (see Open, item 2).
+- `test/next`: **1.77** (CI pending): look add-on **2.3**, signed by CI with the
+  `PAPER_EXT_KEY` secret (Austin added it 2026-12-07; `pack-paper.sh` refuses a key that
+  doesn't make the add-on's id). 1.76 (CI green, test release): the Writer/Word fix and
+  `carrel-addon-ready`. Don't offer 1.73 (its add-on didn't start).
 
 ## Verified
 
@@ -33,7 +31,7 @@ Updated 2026-12-07. Short and current: what's released, verified, open, waiting.
 - In CI (1.74): the pretend-Mac install removes the seeded "Mac OS X" entries (0080, 0081),
   sets the startup disk and mutes the chime; the first start keeps it that way.
 - Locally, in a real browser (Chrome for Testing 153, headless) under a real force-install
-  policy (`tests/addon-update-e2e.py`, on `hold/addon-2.3`): the cause of item 2, and its
+  policy (`tests/addon-update-e2e.py`): the cause of item 2, and its
   fixes. All three cases pass; each fails without its fix.
 
 ## Open, in this order
@@ -49,12 +47,10 @@ Updated 2026-12-07. Short and current: what's released, verified, open, waiting.
    a hidden browser on that profile (only after an update; about 3–5 s once, more if the
    panel is slow to start). It first acts when an update ships a newer add-on (2.3). Part 2
    (2.3, on hold): the add-on fetches a newer one at once and switches only within a minute
-   of a start; otherwise at the next start, never under the writer. **Blocked on signing:**
-   Austin adds the `PAPER_EXT_KEY` secret (or signs 2.3 himself and commits `paper.crx` and
-   `paper-update.xml`). Then: rebase `hold/addon-2.3` onto `test/next` (it raises VERSION
-   to 1.77), run `tests/addon-update-e2e.py` (sudo), push, and CI's `look-real` runs it too.
+   of a start; otherwise at the next start, never under the writer. Both in 1.77: Austin
+   checks that the first start after updating to 1.77 shows the new focus mode and ghost.
 3. **The first-run tour once in total**, not once per app: the panel keeps the mark
-   (`/api/tour`, `tour` in `/api/look`; in 1.76); the add-on side is in 2.3 (on hold).
+   (`/api/tour`, `tour` in `/api/look`); the add-on side is in 2.3 (1.77).
    `look-test.sh` passes with it locally.
 4. **Hover highlights lag on Docs' home page** (Word's are fine). Waiting on Austin: does it
    go away with the panel's look set to Color? If so, it's the paper look's full-page
@@ -66,7 +62,6 @@ Updated 2026-12-07. Short and current: what's released, verified, open, waiting.
 
 ## Waiting on Austin
 
-- The `PAPER_EXT_KEY` secret (Settings → Secrets and variables → Actions): blocks add-on 2.3.
 - The Color-look test for item 4.
 - Website: say that school or work accounts which sign in on their organization's own page
   aren't supported (separate repo; not started).
@@ -78,4 +73,4 @@ Updated 2026-12-07. Short and current: what's released, verified, open, waiting.
 - QA's plan for other Mac models (support tiers, per-model sign-off): plan only.
 - Dark mode. Renaming the `carrel` command.
 - `nomodeset` on both installer routes or neither (USB only now): open question for QA.
-- Austin can delete the leftover branch `test/installer` on GitHub (the proxy refused).
+- Austin can delete the leftover branches `test/installer` and `hold/addon-2.3` on GitHub.
