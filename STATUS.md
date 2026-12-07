@@ -12,8 +12,10 @@ Updated 2026-12-07. Short and current: what's released, verified, open, waiting.
 ## Versions
 
 - `main`: **1.66** (official, on R2 `latest/`).
-- `test/next`: **1.79** (CI pending): Writer keeps every LibreOffice window on its screen,
-  and clears LibreOffice's lock files left by a crash (1.78, superseded, never released).
+- `test/next`: **1.80** (CI pending): Writer keeps every LibreOffice window on its screen and
+  clears lock files left by a crash; look add-on **2.4** (the tour's "new" now reaches the
+  page: 2.3's background part dropped it, so the tour never showed; a page still loading
+  isn't reloaded for nothing after an add-on update). 1.78 and 1.79 superseded, never released.
   1.77 (CI green, test release): look add-on **2.3** (signed by CI with the
   `PAPER_EXT_KEY` secret; `pack-paper.sh` refuses a key that doesn't make the add-on's id),
   the Writer/Word fix, `carrel-addon-ready`. Don't offer 1.73 (its add-on didn't start).
@@ -72,8 +74,9 @@ Updated 2026-12-07. Short and current: what's released, verified, open, waiting.
    of a start; otherwise at the next start, never under the writer. Both in 1.77: Austin
    checks that the first start after updating to 1.77 shows the new focus mode and ghost.
 4. **The first-run tour once in total**, not once per app: the panel keeps the mark
-   (`/api/tour`, `tour` in `/api/look`); the add-on side is in 2.3 (1.77).
-   `look-test.sh` passes with it locally.
+   (`/api/tour`, `tour` in `/api/look`). 2.3 (1.77) never showed it at all: `bg.js` left
+   `tour` out of its reply (`look-test.sh` fakes that reply, so only `look-real` caught it).
+   Fixed in 2.4 (1.80); `look-real` on real Docs is the check.
 5. **Hover highlights lag on Docs' home page** (Word's are fine). Waiting on Austin: does it
    go away with the panel's look set to Color? If so, it's the paper look's full-page
    filter on a page of thumbnails; give Docs' home page a lighter look.

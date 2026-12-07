@@ -42,7 +42,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     .then((d) => { freshen(d && d.addon); return d; })
     .then((d) => {
       if (msg === "paper?") return reply(d.look === "paper");   // a page still running 1.2's script
-      reply({ look: d.look, focus: !!d.focus, toolbar: toolbarShown.has(tab) });
+      reply({ look: d.look, focus: !!d.focus, toolbar: toolbarShown.has(tab), tour: d.tour });
     })
     .catch(() => reply(msg === "paper?" ? false : { look: "color", focus: false, toolbar: false }));
   return true; // reply comes later
@@ -59,18 +59,26 @@ const FRESH_PAGE_MS = 60000;
 const RUNNING = chrome.runtime.getManifest().version;     // this add-on's version
 
 // The app's open pages: how long ago each one opened, and which add-on's script runs in it.
-async function appPages() {
-  const tabs = await chrome.tabs.query({ url: PAGES });
-  return Promise.all(tabs.map(async (tab) => {
+// A page still loading is asked again (up to 5 s) until its script has started, so a page that
+// already runs this add-on isn't reloaded for nothing.
+async function pageState(tab) {
+  for (let i = 0; i < 20; i++) {
+    let age, look;
     try {
       const [r] = await chrome.scripting.executeScript({
         target: { tabId: tab.id }, injectImmediately: true, func: () => [performance.now(), window.__haintLook] });
-      const [age, look] = (r && r.result) || [];
-      return { tab, age: typeof age === "number" ? age : Infinity, look };
-    } catch (e) {
-      return { tab, age: tab.status === "loading" ? 0 : Infinity };
-    }
-  }));
+      [age, look] = (r && r.result) || [];
+    } catch (e) { /* not ready yet, or not a page we can reach */ }
+    const now = await chrome.tabs.get(tab.id).catch(() => null);
+    if (!now) return { tab, age: Infinity };
+    if (look || now.status !== "loading") return { tab, age: typeof age === "number" ? age : (now.status === "loading" ? 0 : Infinity), look };
+    await new Promise((done) => setTimeout(done, 250));
+  }
+  return { tab, age: 0 };
+}
+async function appPages() {
+  const tabs = await chrome.tabs.query({ url: PAGES });
+  return Promise.all(tabs.map(pageState));
 }
 
 // First install while the app is already open: attach the look to every page and frame
