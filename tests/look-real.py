@@ -110,8 +110,16 @@ with sync_playwright() as p:
           f'chrome {c["chrome"]}, toolbar {c["toolbar"]}')
     check("focus mode keeps the writing", bool(c["editor"]) and c["editor"][1] > 300, str(c["editor"]))
     check("the ghost button is there", c["button"])
+    # The first-run tour (a new profile: the first time focus mode is on): three cards over the ghost.
+    if page.query_selector(".haint-tour"):
+        for n in (1, 2, 3):
+            page.screenshot(path=str(OUT / f"docs-3a-tour-{n}.png"))
+            page.click(".haint-tour-next"); time.sleep(0.5)
+        check("the first-run tour shows once, three cards, and goes", not page.query_selector(".haint-tour"))
+    else:
+        check("the first-run tour shows the first time focus mode is on", False)
     if c["button"]:
-        check("in focus mode the ghost says Exit focus mode", c["label"] == "Exit focus mode", str(c["label"]))
+        check("the ghost says what its menu holds", c["label"] == "Toolbar, documents & apps", str(c["label"]))
         page.hover("button.haint-ghost"); time.sleep(0.6)
         page.screenshot(path=str(OUT / "docs-3b-ghost-hover.png"))
         op = page.evaluate("() => getComputedStyle(document.querySelector('.haint-ghost-label')).opacity")
@@ -119,14 +127,17 @@ with sync_playwright() as p:
         page.mouse.move(400, 400); time.sleep(0.6)
         op = page.evaluate("() => getComputedStyle(document.querySelector('.haint-ghost-label')).opacity")
         check("and the label goes away after", float(op) < 0.1, op)
-        page.click("button.haint-ghost"); time.sleep(12)
+        page.click("button.haint-ghost"); time.sleep(0.6)
+        page.screenshot(path=str(OUT / "docs-3c-menu.png"))
+        items = page.evaluate("() => [...document.querySelectorAll('.haint-menu .haint-menu-item')].map((b) => b.dataset.item)")
+        check("the ghost opens its menu: focus mode, all documents", items[:2] == ["focus", "home"], str(items))
+        page.click(".haint-menu [data-item=focus]"); time.sleep(12)
         d = page.evaluate(PROBE); page.screenshot(path=str(OUT / "docs-4-toolbar-back.png"))
         print(f"      4-toolbar-back: {json.dumps(d)}")
-        check("the ghost button brings the toolbar back", d["chrome"].startswith("shown"), d["chrome"])
-        check("with the toolbar back the ghost says Focus mode", d["label"] == "Focus mode", str(d["label"]))
-        page.hover("button.haint-ghost"); time.sleep(0.6)
-        page.screenshot(path=str(OUT / "docs-4b-ghost-hover.png"))
-        page.click("button.haint-ghost"); time.sleep(12)
+        check("the menu's Focus mode brings the toolbar back", d["chrome"].startswith("shown"), d["chrome"])
+        page.click("button.haint-ghost"); time.sleep(0.6)
+        page.screenshot(path=str(OUT / "docs-4b-menu-toolbar.png"))
+        page.click(".haint-menu [data-item=focus]"); time.sleep(12)
         e = page.evaluate(PROBE); page.screenshot(path=str(OUT / "docs-5-toolbar-away.png"))
         check("and takes it away again", e["chrome"] in ("hidden", "absent"), e["chrome"])
     shot("6-paper-focus", "paper", True, wait=8)
@@ -158,8 +169,8 @@ with sync_playwright() as p:
         if page.query_selector("button.haint-ghost"):
             page.hover("button.haint-ghost"); time.sleep(0.6)
             page.screenshot(path=str(OUT / "word-2b-ghost-hover.png"))
-            check("Word's ghost says Exit focus mode on hover",
-                  page.evaluate("() => document.querySelector('.haint-ghost-label').textContent") == "Exit focus mode")
+            check("Word's ghost says what its menu holds",
+                  page.evaluate("() => document.querySelector('.haint-ghost-label').textContent") == "Toolbar, home & apps")
             page.mouse.move(400, 400)
         info = frames_info(); (OUT / "word-structure-2.txt").write_text(info)
         check("the look reaches Word's page", "filter true" in info, "see word-structure-2.txt")

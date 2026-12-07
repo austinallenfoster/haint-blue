@@ -26,8 +26,12 @@ export CARREL_CONF
 : "${EXTRA_SITES:=}" "${EXTRA_BLOCKED:=}" "${EXTRA_PICTURE_HOSTS:=}"
 : "${ALLOWED_SITES:=}" "${BLOCKED_PATHS:=}" "${PICTURE_HOSTS:=}"
 
+# Sign-in sites the keyholder allowed (`carrel allow-signin`, or from the page Haint Blue shows
+# when a school's or company's own sign-in page is refused): one site name per line. Only plain
+# site names count (a hand edit can't put anything else in the browser lock).
+signin=$(grep -E '^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$' /etc/carrel/signin-sites 2>/dev/null | grep -F . | tr '\n' ' ' || true)
 mapfile -t apps < <(carrel_apps)
-sites="$EXTRA_SITES $ALLOWED_SITES" blocked="$EXTRA_BLOCKED $BLOCKED_PATHS" pictures="$EXTRA_PICTURE_HOSTS $PICTURE_HOSTS"
+sites="$EXTRA_SITES $ALLOWED_SITES $signin" blocked="$EXTRA_BLOCKED $BLOCKED_PATHS" pictures="$EXTRA_PICTURE_HOSTS $PICTURE_HOSTS"
 for app in "${apps[@]}"; do
   sites+=" $(carrel_app_get "$app" SITES)"
   blocked+=" $(carrel_app_get "$app" BLOCKED)"

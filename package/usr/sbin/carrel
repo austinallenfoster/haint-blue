@@ -13,6 +13,8 @@
 #    sudo carrel update-kernel   Install held-back kernel updates (every few months).
 #    sudo carrel apply           Re-apply /etc/carrel/carrel.conf after editing it.
 #    sudo carrel blocked         Pages the lock refused lately (to fine-tune an app's site list).
+#    sudo carrel allow-signin    Sign-in sites allowed for school or work accounts that sign in
+#                                on their own page; allow-signin SITE to allow one (--remove SITE).
 #    sudo carrel boot-report     How the last normal start went, on one screen (to photograph).
 #                                (--record: the next normal start is recorded in detail; --recorded: that detail.)
 #    sudo carrel curtain-test    The screen's backlight registers, then the screen off for
@@ -261,6 +263,51 @@ PY2
   echo "  To allow one: add it to EXTRA_SITES in $CONF, then: sudo carrel apply"
 }
 
+# =============================================================================
+#  allow-signin: a school's or company's own sign-in page (single sign-on). Google and
+#  Microsoft send those accounts to the organization's page, which the lock refuses; Haint
+#  Blue then shows a page that names it, where the keyholder can allow it with their password
+#  (the panel service runs this), or here.
+# =============================================================================
+SIGNIN_SITES=/etc/carrel/signin-sites
+signin_host() {   # the site's name from what was typed (a name or a whole address), or fail
+  local h=${1,,}
+  h=${h#*://}; h=${h%%/*}; h=${h%%\?*}; h=${h%%#*}; h=${h##*@}; h=${h%%:*}; h=${h%.}
+  [[ ${#h} -le 253 && $h =~ ^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]([a-z0-9-]{0,61}[a-z0-9])?$ ]] || return 1
+  echo "$h"
+}
+signin_sites() { grep -E '^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$' "$SIGNIN_SITES" 2>/dev/null | grep -F . || true; }
+cmd_allow_signin() {
+  need_root
+  local remove=0 h sites
+  [[ ${1:-} == --remove ]] && { remove=1; shift; }
+  if [[ -z ${1:-} ]]; then
+    say "Sign-in sites allowed (school or work accounts that sign in on their own page)"
+    sites=$(signin_sites)
+    if [[ -n $sites ]]; then sed 's/^/  /' <<<"$sites"; else echo "  None yet."; fi
+    echo
+    echo "  To allow one:     sudo carrel allow-signin login.example.edu"
+    echo "  To take one back: sudo carrel allow-signin --remove login.example.edu"
+    return 0
+  fi
+  h=$(signin_host "$1") || die "'$1' isn't a site's name (like login.example.edu)."
+  sites=$(signin_sites)
+  if (( remove )); then
+    grep -qxF "$h" <<<"$sites" || { ok "$h wasn't allowed."; return 0; }
+    sites=$(grep -vxF "$h" <<<"$sites" || true)
+  else
+    grep -qxF "$h" <<<"$sites" && { ok "$h is already allowed."; return 0; }
+    sites=$(printf '%s\n%s' "$sites" "$h" | grep . || true)
+  fi
+  local tmp; tmp=$(mktemp)
+  { echo "# Sign-in sites the keyholder allowed (sudo carrel allow-signin). One site per line."
+    [[ -n $sites ]] && echo "$sites"; } > "$tmp"
+  install -D -m 0644 "$tmp" "$SIGNIN_SITES"; rm -f "$tmp"
+  /usr/lib/carrel/carrel-apply
+  if (( remove )); then ok "$h is closed again."
+  else ok "$h is allowed for signing in (the browser picks it up in a few seconds)."; fi
+}
+
 # Re-applies Haint Blue's edit to GRUB's own file if a GRUB update replaced it.
 repair_config() {
   if password_file >/dev/null && ! grep -q -- '--unrestricted' /etc/grub.d/10_linux; then
@@ -457,10 +504,11 @@ case "${1:-}" in
   apply)          cmd_apply ;;
   finish)         cmd_finish ;;
   blocked)        cmd_blocked ;;
+  allow-signin)   shift; cmd_allow_signin "$@" ;;
   version)        version; echo ;;
   boot-report)    cmd_boot_report "${2:-}" ;;
   curtain-test)   need_root; /usr/lib/carrel/bin/carrel-curtain --show
                   echo "The screen goes dark for 3 seconds, then comes back."; sleep 2
                   /usr/lib/carrel/bin/carrel-curtain --blink 3 ;;
-  *) sed -n '2,20p' "${BASH_SOURCE[0]}"; exit 1 ;;
+  *) sed -n '2,22p' "${BASH_SOURCE[0]}"; exit 1 ;;
 esac

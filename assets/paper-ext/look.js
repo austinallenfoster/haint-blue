@@ -8,8 +8,10 @@
 // app has to be restyled. ("haint", the old default, is the paper look now.)
 // Focus mode: just the page, on a quiet gray desk. In Google Docs that's Docs' own minimal
 // editor (see docsGo); in Word the app's menus, toolbars and side panels are hidden. A small
-// ghost button at the bottom right brings them back. It only hides what it finds; if the
-// writing area would end up hidden, it leaves the app as it is.
+// ghost button at the bottom right opens a menu: focus mode on or off (the toolbar back), all
+// your documents (Docs' or Word's home), and the other writing apps. The first time focus
+// mode is on, a three-step tour shows the way around (once). It only hides what it finds; if
+// the writing area would end up hidden, it leaves the app as it is.
 // Nothing here is built from HTML text: Google's signed-in pages only accept elements made
 // one by one (their Trusted Types rule), and one string of HTML stopped the whole add-on.
 (() => {
@@ -108,9 +110,15 @@
               #application, #WACAppBase, #WACContainer { top: 0 !important; bottom: 0 !important; height: auto !important; }
               #WACScroller, #WACContainer, #WACAppBase, #application { background: ${DESK} !important; }` : ""}`;
 
-  // The ghost button: toolbar back, toolbar away. It lives in the page's top layer, so the
-  // look's filter doesn't gray it out.
-  let button = null, label = null;
+  // The ghost button and its menu. They live in the page's top layer, so the look's filter
+  // doesn't gray them out.
+  let button = null, label = null, menu = null, menuApps = null;
+  const APP_HERE = DOCS || DOCS_HOME ? "docs" : "word";
+  const HOME_URL = DOCS || DOCS_HOME
+    ? `https://docs.google.com/document/u/${(PATH.match(/^\/document\/u\/(\d+)\//) || [0, 0])[1]}/`
+    : "https://word.cloud.microsoft/";
+  // What the ghost's menu holds, said on hover (so people know where the way back is).
+  const GHOST_SAYS = DOCS_HOME ? "Focus mode & apps" : DOCS ? "Toolbar, documents & apps" : "Toolbar, home & apps";
   function makeButton() {
     button = document.createElement("button");
     button.type = "button";
@@ -126,9 +134,9 @@
     const path = document.createElementNS(SVGNS, "path");
     path.setAttribute("fill", HAINT); path.setAttribute("d", GHOST);
     svg.appendChild(path); button.appendChild(svg);
-    // A small label to its left on hover, so people know what the ghost does: "Focus mode"
-    // or "Exit focus mode". Drawn by the page rather than as a browser tooltip, which is slow
-    // to appear and easy to miss.
+    // A small label to its left on hover, so people know what the ghost holds (GHOST_SAYS).
+    // Drawn by the page rather than as a browser tooltip, which is slow to appear and easy
+    // to miss.
     label = document.createElement("span");
     label.className = "haint-ghost-label";
     label.setAttribute("aria-hidden", "true");
@@ -143,17 +151,19 @@
       label.style.opacity = on ? "1" : "0";
       label.style.transform = on ? "translate(0,-50%)" : "translate(4px,-50%)";
     };
-    button.addEventListener("mouseenter", () => hover(true));
+    button.addEventListener("mouseenter", () => hover(!menuOpen()));
     button.addEventListener("mouseleave", () => hover(false));
-    button.addEventListener("focus", () => hover(true));
+    button.addEventListener("focus", () => hover(!menuOpen()));
     button.addEventListener("blur", () => hover(false));
+    button.setAttribute("aria-haspopup", "menu");
+    button.setAttribute("aria-expanded", "false");
     button.addEventListener("click", (e) => {
       e.preventDefault(); e.stopPropagation();
-      toolbarShown = !toolbarShown;              // at once; the background part remembers it
-      asked();
-      if (DOCS || DOCS_HOME) { try { sessionStorage.setItem("haintToolbar", toolbarShown ? "1" : ""); } catch (err) { /* */ } }
-      apply(Object.assign({}, last, { toolbar: toolbarShown }));
-      send({ q: "toolbar", show: toolbarShown });
+      hover(false);
+      if (menuOpen()) closeMenu(false); else openMenu(e.detail === 0);
+    });
+    button.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); openMenu(true); }
     });
   }
   function showButton(on) {
@@ -161,7 +171,232 @@
       document.documentElement.appendChild(button);
       try { button.showPopover && button.showPopover(); } catch (e) { /* plain fixed button */ }
     }
-    if (!on && button.isConnected) button.remove();
+    if (!on && button.isConnected) { closeMenu(false); button.remove(); }
+  }
+  // Focus mode for this tab on or off (the toolbar back, or away again).
+  function toggleToolbar() {
+    toolbarShown = !toolbarShown;              // at once; the background part remembers it
+    asked();
+    if (DOCS || DOCS_HOME) { try { sessionStorage.setItem("haintToolbar", toolbarShown ? "1" : ""); } catch (err) { /* */ } }
+    apply(Object.assign({}, last, { toolbar: toolbarShown }));
+    send({ q: "toolbar", show: toolbarShown });
+  }
+
+  // The menu: a small ink card above the ghost.
+  const menuOpen = () => !!(menu && menu.isConnected);
+  function menuItem(text, role, act, hint) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "haint-menu-item";
+    b.setAttribute("role", role || "menuitem");
+    b.tabIndex = -1;
+    b.style.cssText = `display:flex;align-items:center;gap:10px;width:100%;margin:0;padding:8px 12px;border:0;border-radius:8px;
+      background:transparent;color:#f4f1ea;font:500 13.5px/1.25 system-ui,"DejaVu Sans",sans-serif;text-align:left;
+      letter-spacing:normal;text-transform:none;cursor:pointer;outline:none;`;
+    const t = document.createElement("span");
+    t.style.cssText = "flex:1;display:flex;flex-direction:column;gap:2px;";
+    const main = document.createElement("span");
+    main.textContent = text;
+    t.appendChild(main);
+    if (hint) {
+      const h = document.createElement("span");
+      h.className = "haint-menu-hint";
+      h.textContent = hint;
+      h.style.cssText = "font-weight:400;font-size:12px;color:#a8a397;";
+      t.appendChild(h);
+    }
+    b.appendChild(t);
+    const lit = (on) => { b.style.background = on ? "rgba(255,255,255,.09)" : "transparent"; };
+    b.addEventListener("mouseenter", () => { lit(true); b.focus({ preventScroll: true }); });
+    b.addEventListener("mouseleave", () => lit(false));
+    b.addEventListener("focus", () => lit(true));
+    b.addEventListener("blur", () => lit(false));
+    b.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); act(); });
+    return b;
+  }
+  function focusSwitch(on) {   // the small switch at the right of "Focus mode"
+    const sw = document.createElement("span");
+    sw.className = "haint-switch";
+    sw.setAttribute("aria-hidden", "true");
+    sw.style.cssText = `flex:none;width:30px;height:18px;border-radius:9px;position:relative;transition:background .15s;
+      background:${on ? HAINT : "rgba(255,255,255,.22)"};`;
+    const knob = document.createElement("span");
+    knob.style.cssText = `position:absolute;top:2px;left:${on ? 14 : 2}px;width:14px;height:14px;border-radius:7px;
+      background:#fff;transition:left .15s;box-shadow:0 1px 2px rgba(0,0,0,.25);`;
+    sw.appendChild(knob);
+    return sw;
+  }
+  function buildMenu() {
+    menu = document.createElement("div");
+    menu.className = "haint-menu";
+    menu.setAttribute("role", "menu");
+    menu.setAttribute("aria-label", "Haint Blue");
+    if ("popover" in menu) menu.setAttribute("popover", "manual");
+    menu.style.cssText = `position:fixed;inset:auto 18px 68px auto;margin:0;min-width:236px;max-width:300px;padding:6px;
+      border-radius:12px;border:1px solid rgba(255,255,255,.12);background:${INK};color:#f4f1ea;
+      box-shadow:0 8px 28px rgba(0,0,0,.28);z-index:2147483647;color-scheme:normal;overflow:visible;
+      opacity:0;transform:translateY(4px);transition:opacity .12s,transform .12s;`;
+    const on = !toolbarShown;
+    const focus = menuItem(DOCS_HOME ? "Open documents in focus mode" : "Focus mode", "menuitemcheckbox",
+      () => { closeMenu(false); toggleToolbar(); },
+      DOCS_HOME ? "Just the page, no menus" : on ? "Just the page" : DOCS ? "Menus and toolbar showing" : "Ribbon showing");
+    focus.setAttribute("aria-checked", String(on));
+    focus.dataset.item = "focus";
+    focus.appendChild(focusSwitch(on));
+    menu.appendChild(focus);
+    const atHome = DOCS_HOME || (WORD_TOP && HOST === "word.cloud.microsoft" && /^\/?$/.test(PATH));
+    if (!atHome) {
+      const home = menuItem(DOCS ? "All documents" : "Word home", "menuitem", () => { closeMenu(false); location.href = HOME_URL; },
+                            DOCS ? "Docs' home page" : "Your recent documents");
+      home.dataset.item = "home";
+      home.dataset.href = HOME_URL;
+      menu.appendChild(home);
+    }
+    menuApps = document.createElement("div");
+    menuApps.setAttribute("role", "group");
+    menu.appendChild(menuApps);
+    send({ q: "apps" }, (r) => {
+      const others = (r && Array.isArray(r.apps) ? r.apps : []).filter((a) => a && a.id && a.id !== APP_HERE);
+      if (!others.length || !menuApps) return;
+      const line = document.createElement("div");
+      line.setAttribute("role", "separator");
+      line.style.cssText = "height:1px;margin:6px 8px;background:rgba(255,255,255,.12);";
+      menuApps.appendChild(line);
+      for (const a of others) {
+        const it = menuItem("Switch to " + (a.label || a.id), "menuitem", () => { closeMenu(false); send({ q: "switch", app: a.id }); });
+        it.dataset.item = "switch-" + a.id;
+        menuApps.appendChild(it);
+      }
+    });
+    menu.addEventListener("keydown", (e) => {
+      const items = [...menu.querySelectorAll(".haint-menu-item")];
+      const i = items.indexOf(document.activeElement);
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        const n = items.length;
+        if (n) items[((i < 0 ? (e.key === "ArrowDown" ? -1 : 0) : i) + (e.key === "ArrowDown" ? 1 : n - 1)) % n].focus();
+      } else if (e.key === "Home" || e.key === "End") {
+        e.preventDefault(); if (items.length) items[e.key === "Home" ? 0 : items.length - 1].focus();
+      } else if (e.key === "Escape") {
+        e.preventDefault(); e.stopPropagation(); closeMenu(true);
+      } else if (e.key === "Tab") {
+        closeMenu(false);
+      }
+    });
+  }
+  function openMenu(byKeyboard) {
+    if (menuOpen()) return;
+    tourDone();                                   // the ghost found: no need to show it
+    buildMenu();
+    document.documentElement.appendChild(menu);
+    try { menu.showPopover && menu.showPopover(); } catch (e) { /* plain fixed menu */ }
+    requestAnimationFrame(() => { if (menu) { menu.style.opacity = "1"; menu.style.transform = "none"; } });
+    button.setAttribute("aria-expanded", "true");
+    if (byKeyboard) { const first = menu.querySelector(".haint-menu-item"); if (first) first.focus(); }
+    setTimeout(() => {
+      document.addEventListener("pointerdown", outside, true);
+      window.addEventListener("blur", closeOnBlur);
+    }, 0);
+  }
+  function closeMenu(refocus) {
+    if (!menu) return;
+    document.removeEventListener("pointerdown", outside, true);
+    window.removeEventListener("blur", closeOnBlur);
+    menu.remove();
+    menu = null; menuApps = null;
+    if (button) {
+      button.setAttribute("aria-expanded", "false");
+      if (refocus) button.focus();
+    }
+  }
+  function outside(e) { if (menu && !menu.contains(e.target) && e.target !== button && !button.contains(e.target)) closeMenu(false); }
+  function closeOnBlur() { closeMenu(false); }
+
+  // The first-run tour: three short cards above the ghost, the first time focus mode is on in
+  // a document (Docs or Word), once for this browser (the add-on's own storage). Opening the
+  // ghost's menu counts as having found the way, so it doesn't come back either.
+  let tour = null, tourState = "unknown", tourTimer = 0;
+  const STORE = (() => { try { return chrome.storage && chrome.storage.local; } catch (e) { return null; } })();
+  function tourDone() {
+    tourState = "done";
+    if (tour) { tour.remove(); tour = null; }
+    if (button) button.style.boxShadow = "0 2px 10px rgba(0,0,0,.18)";
+    try { STORE && STORE.set({ haintTour: "done" }); } catch (e) { /* */ }
+  }
+  function maybeTour() {
+    if (tourState !== "unknown" || !STORE || !TOP || !(DOCS || WORD_TOP) || tourTimer) return;
+    tourTimer = setTimeout(() => {
+      try {
+        STORE.get("haintTour", (r) => {
+          if (chrome.runtime.lastError || (r && r.haintTour === "done")) { tourState = "done"; return; }
+          if (tourState === "unknown" && focusOn && button && button.isConnected && !menuOpen()) startTour();
+          else tourTimer = 0;
+        });
+      } catch (e) { tourState = "done"; }
+    }, 1500);
+  }
+  function startTour() {
+    tourState = "showing";
+    const where = DOCS ? "Docs'" : "Word's";
+    const STEPS = [
+      ["Just your page", `Focus mode puts ${where} menus and toolbar away while you write. Everything still works: type, select, and use the shortcuts you know.`],
+      ["The ghost is your way back", `Click the ghost to bring the toolbar back, see all your documents, or switch to another app.`],
+      ["Turn it off any time", "Focus mode is a setting in the panel: click the ghost at the top left of the screen, then Focus mode."],
+    ];
+    tour = document.createElement("div");
+    tour.className = "haint-tour";
+    tour.setAttribute("role", "dialog");
+    tour.setAttribute("aria-label", "Focus mode tour");
+    if ("popover" in tour) tour.setAttribute("popover", "manual");
+    tour.style.cssText = `position:fixed;inset:auto 18px 70px auto;margin:0;width:300px;padding:16px 16px 12px;border-radius:14px;
+      border:1px solid rgba(255,255,255,.12);background:${INK};color:#f4f1ea;box-shadow:0 10px 32px rgba(0,0,0,.3);
+      font:400 13.5px/1.45 system-ui,"DejaVu Sans",sans-serif;letter-spacing:normal;text-transform:none;text-align:left;
+      z-index:2147483647;color-scheme:normal;overflow:visible;`;
+    const count = document.createElement("div");
+    count.className = "haint-tour-count";
+    count.style.cssText = `font-size:11.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:${HAINT};margin-bottom:6px;`;
+    const title = document.createElement("div");
+    title.className = "haint-tour-title";
+    title.style.cssText = "font-size:15.5px;font-weight:600;margin-bottom:6px;color:#fff;";
+    const body = document.createElement("div");
+    body.className = "haint-tour-body";
+    body.style.cssText = "color:#d9d4c8;";
+    const row = document.createElement("div");
+    row.style.cssText = "display:flex;justify-content:space-between;align-items:center;margin-top:14px;";
+    const skip = document.createElement("button");
+    const next = document.createElement("button");
+    for (const [b, primary] of [[skip, false], [next, true]]) {
+      b.type = "button";
+      b.style.cssText = `font:600 13px/1 system-ui,"DejaVu Sans",sans-serif;padding:8px 14px;border-radius:8px;cursor:pointer;margin:0;
+        letter-spacing:normal;text-transform:none;border:1px solid ${primary ? HAINT : "transparent"};
+        background:${primary ? HAINT : "transparent"};color:${primary ? INK : "#a8a397"};`;
+    }
+    skip.className = "haint-tour-skip"; skip.textContent = "Skip";
+    next.className = "haint-tour-next";
+    row.appendChild(skip); row.appendChild(next);
+    // A small tail pointing down at the ghost.
+    const tail = document.createElement("span");
+    tail.setAttribute("aria-hidden", "true");
+    tail.style.cssText = `position:absolute;right:13px;bottom:-7px;width:12px;height:12px;background:${INK};transform:rotate(45deg);
+      border-right:1px solid rgba(255,255,255,.12);border-bottom:1px solid rgba(255,255,255,.12);`;
+    tour.append(count, title, body, row, tail);
+    let step = 0;
+    const show = () => {
+      count.textContent = `${step + 1} of ${STEPS.length}`;
+      title.textContent = STEPS[step][0];
+      body.textContent = STEPS[step][1];
+      next.textContent = step === STEPS.length - 1 ? "Got it" : "Next";
+      skip.style.visibility = step === STEPS.length - 1 ? "hidden" : "visible";
+      tour.dataset.step = String(step + 1);
+      // Step 2 points at the ghost: a soft Haint Blue ring around it.
+      if (button) button.style.boxShadow = step === 1 ? `0 0 0 4px rgba(127,182,187,.55), 0 2px 10px rgba(0,0,0,.18)` : "0 2px 10px rgba(0,0,0,.18)";
+    };
+    next.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); if (++step >= STEPS.length) tourDone(); else show(); });
+    skip.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); tourDone(); });
+    tour.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.preventDefault(); tourDone(); } });
+    show();
+    document.documentElement.appendChild(tour);
+    try { tour.showPopover && tour.showPopover(); } catch (e) { /* plain fixed card */ }
   }
 
   const root = () => document.head || document.documentElement;
@@ -298,12 +533,17 @@
       if (!button) makeButton();
       const show = !!(s.focus && !broken && document.body);
       if (show) {
-        // The toolbar showing means focus mode is off for now.
-        const words = toolbarShown ? "Focus mode" : "Exit focus mode";
-        if (label.textContent !== words) label.textContent = words;
-        button.setAttribute("aria-label", words);
+        if (label.textContent !== GHOST_SAYS) label.textContent = GHOST_SAYS;
+        // (The toolbar showing means focus mode is off for now, in this tab.)
+        const state = toolbarShown ? "toolbar" : "focus";
+        if (button.dataset.state !== state) {
+          button.dataset.state = state;
+          button.setAttribute("aria-label", `Haint Blue: ${toolbarShown ? "focus mode off here" : "focus mode"}. ${GHOST_SAYS}`);
+        }
       }
       showButton(show);
+      if (show && focusOn) maybeTour();
+      if (!show && tour) { tour.remove(); tour = null; tourState = "unknown"; tourTimer = 0; }
     }
   }
 

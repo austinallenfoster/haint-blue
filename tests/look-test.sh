@@ -30,13 +30,13 @@ window.chrome = { runtime: { lastError: null, getURL: (p) => p,
   const veil = !!document.getElementById("haint-paper") && [...document.querySelectorAll("style")].some((s) => s.textContent.includes("url(#haint-paper)"));
   const button = !!document.querySelector("button.haint-ghost[aria-label]");
   const gray = false;
-  const lab = document.querySelector("button.haint-ghost .haint-ghost-label");
-  const label = lab ? lab.textContent.replace(/ /g, "_") : "none";
+  const g = document.querySelector("button.haint-ghost");
+  const label = g && g.isConnected ? g.dataset.state : "none";
   const min = new URLSearchParams(location.search).get("rm") === "minimal";
   const sc = document.querySelector(".kix-appview-editor");
   const pad = getComputedStyle(sc).paddingTop + "/" + sc.getBoundingClientRect().height;
   const grid = getComputedStyle(document.querySelector('[aria-label="Google apps"]')).display;
-  document.getElementById("out").textContent = "RESULT min=" + min + " chrome=" + c + " veil=" + veil + " button=" + button + " gray=" + gray + " label=" + label + " scroller=" + pad + " grid=" + grid;
+  document.getElementById("out").textContent = "RESULT min=" + min + " chrome=" + c + " veil=" + veil + " button=" + button + " gray=" + gray + " state=" + label + " scroller=" + pad + " grid=" + grid;
 }, 3500);</script></body></html>
 HTML
 }
@@ -46,16 +46,16 @@ run() {   # name, expected
     --virtual-time-budget=6000 --dump-dom "file://$T/$1.html" 2>/dev/null | grep -o 'RESULT min=[a-z]* chrome=[a-z][^<]*' | head -n 1 || true)
   if [[ $got == "RESULT $2" ]]; then echo "ok    $1: $2"; else echo "FAIL  $1: wanted '$2', got '$got'"; fail=1; fi
 }
-page paper-focus paper true false 600px;   run paper-focus "min=true chrome=none veil=true button=true gray=false label=Exit_focus_mode scroller=0px/300 grid=none"
-page old-haint haint true false 600px;     run old-haint "min=true chrome=none veil=true button=true gray=false label=Exit_focus_mode scroller=0px/300 grid=none"
-page paper-regular paper false false 600px; run paper-regular "min=false chrome=block veil=true button=false gray=false label=none scroller=0px/300 grid=none"
-page toolbar-back paper true true 600px;   run toolbar-back "min=false chrome=block veil=true button=true gray=false label=Focus_mode scroller=0px/300 grid=none"
-page color-focus color true false 600px;   run color-focus "min=true chrome=none veil=false button=true gray=false label=Exit_focus_mode scroller=0px/300 grid=none"
-page writing-hidden paper true false "40px !important"; run writing-hidden "min=true chrome=block veil=true button=false gray=false label=none scroller=0px/300 grid=none"
+page paper-focus paper true false 600px;   run paper-focus "min=true chrome=none veil=true button=true gray=false state=focus scroller=0px/300 grid=none"
+page old-haint haint true false 600px;     run old-haint "min=true chrome=none veil=true button=true gray=false state=focus scroller=0px/300 grid=none"
+page paper-regular paper false false 600px; run paper-regular "min=false chrome=block veil=true button=false gray=false state=none scroller=0px/300 grid=none"
+page toolbar-back paper true true 600px;   run toolbar-back "min=false chrome=block veil=true button=true gray=false state=toolbar scroller=0px/300 grid=none"
+page color-focus color true false 600px;   run color-focus "min=true chrome=none veil=false button=true gray=false state=focus scroller=0px/300 grid=none"
+page writing-hidden paper true false "40px !important"; run writing-hidden "min=true chrome=block veil=true button=false gray=false state=none scroller=0px/300 grid=none"
 # Docs' home page: the ghost is there too (it sets whether documents open in focus mode).
-page docs-home paper true false 600px /document/u/0/;   run docs-home "min=false chrome=block veil=true button=true gray=false label=Exit_focus_mode scroller=0px/300 grid=none"
-page docs-home-bars paper true true 600px /document/u/0/; run docs-home-bars "min=false chrome=block veil=true button=true gray=false label=Focus_mode scroller=0px/300 grid=none"
-page docs-home-off paper false false 600px /document/u/0/; run docs-home-off "min=false chrome=block veil=true button=false gray=false label=none scroller=0px/300 grid=none"
+page docs-home paper true false 600px /document/u/0/;   run docs-home "min=false chrome=block veil=true button=true gray=false state=focus scroller=0px/300 grid=none"
+page docs-home-bars paper true true 600px /document/u/0/; run docs-home-bars "min=false chrome=block veil=true button=true gray=false state=toolbar scroller=0px/300 grid=none"
+page docs-home-off paper false false 600px /document/u/0/; run docs-home-off "min=false chrome=block veil=true button=false gray=false state=none scroller=0px/300 grid=none"
 # Docs' focus mode is colours only: on a long document (50 pages, scrolled to page 30) with the
 # outline and comments open, in suggesting mode, zoomed to 125%, every box is where it is
 # without the add-on, the page still scrolls, and a click on a line lands on that line (1.66
@@ -126,14 +126,15 @@ window.chrome = { runtime: { lastError: null, getURL: (p) => p,
 <pre id="out"></pre>
 <script>
 function report() {   // (also when a toggle left the page where it was: it wasn't applied)
-  const lab = document.querySelector("button.haint-ghost .haint-ghost-label");
-  document.getElementById("out").textContent = "TOGGLES " + JSON.parse(sessionStorage.getItem("testLog")).join("") + " label=" + (lab ? lab.textContent.replace(/ /g, "_") : "none");
+  const g = document.querySelector("button.haint-ghost");
+  document.getElementById("out").textContent = "TOGGLES " + JSON.parse(sessionStorage.getItem("testLog")).join("") + " state=" + (g && g.isConnected ? g.dataset.state : "none");
 }
 setTimeout(() => {
   const n = +(sessionStorage.getItem("testClicks") || 0), b = document.querySelector("button.haint-ghost");
   if (!$2 && n < 6 && (b || "$3" === "panel")) {   // (with focus off there's no ghost: the panel turns it on)
     sessionStorage.setItem("testClicks", n + 1);
-    if ("$3" === "panel") sessionStorage.setItem("testFocus", sessionStorage.getItem("testFocus") === "0" ? "1" : "0"); else b.click();
+    if ("$3" === "panel") sessionStorage.setItem("testFocus", sessionStorage.getItem("testFocus") === "0" ? "1" : "0");
+    else { b.click(); document.querySelector(".haint-menu [data-item=focus]").click(); }   // the ghost's menu: Focus mode
     setTimeout(report, 5000); return;
   }
   report();
@@ -143,12 +144,123 @@ HTML
 toggles() {   # name, expected
   local got
   got=$(timeout 90 "$CHROME" --headless=new --no-sandbox --disable-gpu --allow-file-access-from-files \
-    --virtual-time-budget=40000 --dump-dom "file://$T/$1.html" 2>/dev/null | grep -oE 'TOGGLES [EM]+ label=[A-Za-z_]+' | head -n 1 || true)
+    --virtual-time-budget=40000 --dump-dom "file://$T/$1.html" 2>/dev/null | grep -oE 'TOGGLES [EM]+ state=[a-z]+' | head -n 1 || true)
   if [[ $got == "TOGGLES $2" ]]; then echo "ok    $1: $2"; else echo "FAIL  $1: wanted '$2', got '$got'"; fail=1; fi
 }
-toggle_page toggled-6x false ghost; toggles toggled-6x "EMEMEMEM label=Exit_focus_mode"
-toggle_page panel-6x false panel;   toggles panel-6x "EMEMEMEM label=Exit_focus_mode"
-toggle_page docs-refuses true ghost; toggles docs-refuses "EMEMEME label=none"
+toggle_page toggled-6x false ghost; toggles toggled-6x "EMEMEMEM state=focus"
+toggle_page panel-6x false panel;   toggles panel-6x "EMEMEMEM state=focus"
+toggle_page docs-refuses true ghost; toggles docs-refuses "EMEMEME state=none"
+# The ghost's menu: Focus mode (a switch, on), all documents (Docs' home, this account's),
+# the other writing apps; switching asks the panel; Escape closes it; the hover label says
+# what's in it. On Docs' home page: no "All documents". Keys: the arrows move through it.
+menu_page() {   # name, path
+  cat > "$T/$1.html" <<HTML
+<!doctype html><html><head>
+<meta http-equiv="Content-Security-Policy" content="require-trusted-types-for 'script'">
+<script>
+window.__haintHost = "docs.google.com"; window.__haintPath = "$2";
+window.__sent = [];
+window.chrome = { runtime: { lastError: null, getURL: (p) => p,
+  sendMessage: (m, cb) => { window.__sent.push(m.q + (m.app ? ":" + m.app : ""));
+    cb(m.q === "look" ? { look: "paper", focus: true, toolbar: false }
+      : m.q === "apps" ? { apps: [{ id: "docs", label: "Docs" }, { id: "word", label: "Word" }, { id: "writer", label: "Writer" }] } : { ok: true }); } } };
+</script><script src="$PWD/assets/paper-ext/look.js"></script></head>
+<body><div id="docs-editor-container"><div id="docs-editor" style="height:600px"><div class="kix-appview-editor" style="height:300px">the page</div></div></div>
+<pre id="out"></pre>
+<script>setTimeout(() => {
+  const g = document.querySelector("button.haint-ghost");
+  g.click();
+  const m = document.querySelector(".haint-menu");
+  const items = [...m.querySelectorAll(".haint-menu-item")].map((b) => b.dataset.item).join(",");
+  const f = m.querySelector("[data-item=focus]"), home = m.querySelector("[data-item=home]");
+  const expanded = g.getAttribute("aria-expanded");
+  g.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+  m.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+  const second = document.activeElement && document.activeElement.dataset.item;
+  m.querySelector("[data-item=switch-word]").click();
+  const closed = !document.querySelector(".haint-menu");
+  g.click();
+  document.querySelector(".haint-menu").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  const esc = !document.querySelector(".haint-menu") && g.getAttribute("aria-expanded") === "false";
+  const says = g.querySelector(".haint-ghost-label").textContent.replace(/&/g, "and").replace(/ /g, "_");
+  document.getElementById("out").textContent = "MENU items=" + items + " checked=" + f.getAttribute("aria-checked") + " expanded=" + expanded
+    + " home=" + (home ? home.dataset.href : "none") + " second=" + second + " sent=" + window.__sent.filter((x) => x.startsWith("switch")).join("+")
+    + " closed=" + closed + " esc=" + esc + " says=" + says;
+}, 2500);</script></body></html>
+HTML
+}
+menu_run() {   # name, expected
+  local got
+  got=$("$CHROME" --headless=new --no-sandbox --disable-gpu --allow-file-access-from-files \
+    --virtual-time-budget=6000 --dump-dom "file://$T/$1.html?rm=minimal" 2>/dev/null | grep -oE 'MENU items=[a-z,-]+ [^<]*' | head -n 1 || true)
+  if [[ $got == "MENU $2" ]]; then echo "ok    $1: $2"; else echo "FAIL  $1: wanted '$2', got '$got'"; fail=1; fi
+}
+menu_page menu-doc /document/u/1/d/test/view
+menu_run menu-doc "items=focus,home,switch-word,switch-writer checked=true expanded=true home=https://docs.google.com/document/u/1/ second=home sent=switch:word closed=true esc=true says=Toolbar,_documents_and_apps"
+menu_page menu-home /document/u/0/
+menu_run menu-home "items=focus,switch-word,switch-writer checked=true expanded=true home=none second=switch-word sent=switch:word closed=true esc=true says=Focus_mode_and_apps"
+
+# The first-run tour: the first time focus mode is on in a document, three cards over the
+# ghost (the second rings it), then never again (the add-on's storage); not at all once it's
+# done, or when there's no storage.
+tour_page() {   # name, done already (true/false)
+  cat > "$T/$1.html" <<HTML
+<!doctype html><html><head>
+<meta http-equiv="Content-Security-Policy" content="require-trusted-types-for 'script'">
+<script>
+window.__haintHost = "docs.google.com"; window.__haintPath = "/document/d/test/view";
+const store = $2 ? { haintTour: "done" } : {};
+window.chrome = { runtime: { lastError: null, getURL: (p) => p,
+  sendMessage: (m, cb) => cb(m.q === "look" ? { look: "paper", focus: true, toolbar: false } : { ok: true }) },
+  storage: { local: { get: (k, cb) => cb({ [k]: store[k] }), set: (o) => Object.assign(store, o) } } };
+window.__store = store;
+</script><script src="$PWD/assets/paper-ext/look.js"></script></head>
+<body><div id="docs-editor-container"><div id="docs-editor" style="height:600px"><div class="kix-appview-editor" style="height:300px">the page</div></div></div>
+<pre id="out"></pre>
+<script>setTimeout(() => {
+  const t = document.querySelector(".haint-tour"), g = document.querySelector("button.haint-ghost");
+  if (!t) { document.getElementById("out").textContent = "TOUR none store=" + (window.__store.haintTour || "-"); return; }
+  const seen = [t.dataset.step + ":" + t.querySelector(".haint-tour-title").textContent.replace(/ /g, "_")];
+  t.querySelector(".haint-tour-next").click();
+  const ring = g.style.boxShadow.includes("127, 182, 187");
+  seen.push(t.dataset.step + ":" + t.querySelector(".haint-tour-title").textContent.replace(/ /g, "_"));
+  t.querySelector(".haint-tour-next").click();
+  seen.push(t.dataset.step + ":" + t.querySelector(".haint-tour-next").textContent.replace(/ /g, "_"));
+  t.querySelector(".haint-tour-next").click();
+  document.getElementById("out").textContent = "TOUR " + seen.join(",") + " ring=" + ring + " gone=" + !document.querySelector(".haint-tour") + " store=" + window.__store.haintTour;
+}, 4000);</script></body></html>
+HTML
+}
+tour_run() {   # name, expected
+  local got
+  got=$("$CHROME" --headless=new --no-sandbox --disable-gpu --allow-file-access-from-files \
+    --virtual-time-budget=7000 --dump-dom "file://$T/$1.html?rm=minimal" 2>/dev/null | grep -oE 'TOUR [a-z0-9:_,A-Z]+ [^<]*' | head -n 1 || true)
+  if [[ $got == "TOUR $2" ]]; then echo "ok    $1: $2"; else echo "FAIL  $1: wanted '$2', got '$got'"; fail=1; fi
+}
+tour_page tour-first false; tour_run tour-first "1:Just_your_page,2:The_ghost_is_your_way_back,3:Got_it ring=true gone=true store=done"
+tour_page tour-done true;   tour_run tour-done "none store=done"
+
+# The sign-in rule's choice: which refused pages are a school's or company's own sign-in.
+if command -v node >/dev/null; then
+  if node -e '
+const { signinHop } = require(process.argv[1]);
+const cases = [
+  ["https://login.school.edu/idp/SSO?SAMLRequest=abc", "", null, "login.school.edu"],
+  ["https://school.okta.com/app/google/sso/saml", "https://accounts.google.com/v3/signin/x", null, "school.okta.com"],
+  ["https://adfs.company.com/adfs/ls/?wa=wsignin1.0&wtrealm=x", "https://login.microsoftonline.com/common/x", null, "adfs.company.com"],
+  ["https://api-1.duosecurity.com/oauth/v1/authorize?client_id=a&redirect_uri=b", "https://school.okta.com/x", ["school.okta.com"], "api-1.duosecurity.com"],
+  ["https://example.com/page", "https://docs.google.com/document/d/x/edit", null, null],
+  ["https://support.google.com/accounts/answer/1", "https://accounts.google.com/signin", null, null],
+  ["https://go.microsoft.com/fwlink/?linkid=1", "https://login.microsoftonline.com/x", null, null],
+  ["http://192.168.1.1/login?SAMLRequest=a", "", null, null],
+  ["https://news.example.com/?client_id=a", "", null, null],
+];
+let bad = 0;
+for (const [u, f, a, want] of cases) if (signinHop(u, f, a) !== want) { bad++; console.error("  " + u + " -> " + signinHop(u, f, a)); }
+process.exit(bad ? 1 : 0);' "$PWD/assets/paper-ext/signin-hop.js"; then
+    echo "ok    sign-in hops: an organization's sign-in from Google's or Microsoft's (or with its request); not help links, not other sites"
+  else echo "FAIL  sign-in hops"; fail=1; fi
+fi
 # The add-on's sign-in rule: Google's last sign-in hop to an account page (SetOSID; the lock
 # allows that one address) goes to Docs' home page instead, before it loads. (Without a network
 # the browser shows Docs' address in its error page; with one, Docs' sign-in, which names it.)

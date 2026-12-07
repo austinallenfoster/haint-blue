@@ -2,7 +2,7 @@ name: Look on the real apps
 on:
   push:
     branches: ["test/**"]
-    paths: ["assets/paper-ext/**", "tests/look-real.py", ".github/workflows/look-real.yml"]
+    paths: ["assets/paper-ext/**", "tests/look-real.py", "tests/signin-e2e.py", ".github/workflows/look-real.yml"]
   workflow_dispatch:
 permissions:
   contents: write
@@ -14,6 +14,11 @@ jobs:
       - uses: actions/checkout@v4
       - run: pip install playwright pillow && python3 -m playwright install --with-deps chromium
       - run: xvfb-run -a python3 tests/look-real.py look-real 2>&1 | tee look-real.log; exit ${PIPESTATUS[0]}
+        shell: bash
+      # A school's or company's own sign-in, refused by a real browser lock (a managed policy,
+      # written with sudo and removed after): the add-on's page, the keyholder's password,
+      # then the sign-in opens.
+      - run: python3 tests/signin-e2e.py 2>&1 | tee -a look-real.log; exit ${PIPESTATUS[0]}
         shell: bash
       - if: always()
         name: Keep the pictures (branch look-results)

@@ -625,6 +625,66 @@ def clear_blocked():
 
 
 
+# ---- sign-in sites: a school's or company's own sign-in page (single sign-on), which the
+# lock refuses until the keyholder allows it. The look add-on shows a page that names it
+# (signin.html); the keyholder's password there runs `carrel allow-signin`. Before a keyholder
+# is set there's no password to ask for, so the owner can allow it themselves.
+SIGNIN_SITES = os.environ.get("CARREL_SIGNIN_SITES", "/etc/carrel/signin-sites")
+SITE_NAME = re.compile(r"(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]([a-z0-9-]{0,61}[a-z0-9])?")
+
+
+def signin_sites():
+    try:
+        with open(SIGNIN_SITES) as fh:
+            return [l.strip() for l in fh if SITE_NAME.fullmatch(l.strip())]
+    except OSError:
+        return []
+
+
+def signin_status():
+    return {"sites": signin_sites(), "locked": locked(), "wait": password_wait()}
+
+
+def allow_signin(host, password):
+    host = str(host).strip().lower().rstrip(".")
+    if not SITE_NAME.fullmatch(host):
+        return {"ok": False, "error": "That isn't a site's name."}
+    if host in signin_sites():
+        return {"ok": True, "host": host}
+    if locked():
+        wait = password_wait()
+        if wait:
+            return {"ok": False, "error": f"Too many wrong passwords. Try again in {max(1, wait // 60)} minute(s)."}
+        ok = password_ok(admin_user() or "keeper", str(password))
+        _note_try(ok)
+        if not ok:
+            return {"ok": False, "error": "That's not the keyholder's password."}
+    rc, _out, err = run([CARREL, "allow-signin", host], timeout=60)
+    if rc != 0:
+        return {"ok": False, "error": "Couldn't allow it: " + (err.strip().splitlines() or ["unknown error"])[-1]}
+    print(f"carrel-panel: sign-in site allowed: {host}", file=sys.stderr, flush=True)
+    return {"ok": True, "host": host}
+
+
+def switch_app(name):
+    """Shows a writing app (the ghost button's menu in Docs and Word): carrel-switch, in the
+    writer's session."""
+    import pwd
+    if not any(a["id"] == name for a in apps()):
+        return {"ok": False, "error": "That app isn't on this Haint Blue."}
+    try:
+        user = pwd.getpwnam(read_conf().get("WRITER_USER", "writer"))
+    except KeyError:
+        return {"ok": False, "error": "No writer."}
+    runtime = f"/run/user/{user.pw_uid}"
+    socks = sorted(glob.glob(f"{runtime}/sway-ipc.{user.pw_uid}.*.sock"), key=os.path.getmtime)
+    if not socks:
+        return {"ok": False, "error": "Couldn't find the Haint Blue screen."}
+    rc, _out, err = run(["runuser", "-u", user.pw_name, "--", "env", f"XDG_RUNTIME_DIR={runtime}",
+                         f"SWAYSOCK={socks[-1]}", "/usr/lib/carrel/bin/carrel-switch", name], timeout=10)
+    return {"ok": rc == 0} if rc == 0 else {"ok": False, "error": err.strip() or "Couldn't switch."}
+
+
 def run(args, timeout=45):
     try:
         p = subprocess.run(args, capture_output=True, text=True, timeout=timeout)
@@ -1235,6 +1295,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, update_status())
         if url.path == "/api/blocked":
             return self.send(200, {"blocked": read_blocked()})
+        if url.path == "/api/signin":
+            return self.send(200, signin_status())
         if url.path == "/api/networks":
             rescan = parse_qs(url.query).get("rescan") == ["1"]
             return self.send(200, networks(rescan))
@@ -1278,6 +1340,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, note_blocked(body.get("url", ""), body.get("frame")))
         if path == "/api/blocked/clear":
             return self.send(200, clear_blocked())
+        if path == "/api/signin/allow":
+            return self.send(200, allow_signin(body.get("host", ""), body.get("password", "")))
+        if path == "/api/switch":
+            return self.send(200, switch_app(str(body.get("app", ""))))
         if path == "/api/touchpad":
             return self.send(200, set_touchpad(body))
         if path == "/api/sound":
