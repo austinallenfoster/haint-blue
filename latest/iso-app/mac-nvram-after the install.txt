@@ -1,6 +1,3 @@
-start entries: 0000 UiApp; 0001 UEFI QEMU HARDDISK QM00013 ; 0002 EFI Internal Shell; 0081 Mac OS X -> a6f7eead-d4c9-47f0-9790-07c68cd143cc
-BootOrder: 0081,0001,0000,0002
-WRONG start entries for erased macOS or the installer's partition still there: 0081
-WRONG BootOrder still starts the old entries: 0081,0001,0000,0002
-WRONG startup disk (efi-boot-device) isn't Haint Blue's EFI partition 6253a54b-587a-4e77-a9ee-7975fc018c80: ''
-WRONG startup chime not muted (SystemAudioVolume missing)
+start entries: 
+BootOrder: 
+OK: no start entries for erased partitions; the startup disk is Haint Blue's EFI partition (77a169a8-1732-47e1-994a-369a9cc4140f); chime muted

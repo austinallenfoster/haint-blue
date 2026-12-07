@@ -9,3 +9,7 @@ carrel: removing /dev/sda2 (partition 2)
 carrel: after: BYT;;/dev/sda:20480MiB:scsi:512:512:gpt:ATA QEMU HARDDISK:;;3:15561MiB:20479MiB:4918MiB:fat32:CARRELINST:msftdata;;
 carrel: installing Haint Blue into the new system
 carrel: Haint Blue installed
+carrel: the firmware's memory: 25 variables
+carrel: carrel-startup-disk: cleared 3 of macOS's firmware entries: Boot0000, Boot0001, Boot0002; startup chime muted
+carrel: carrel-startup-disk: removed start entries for partitions that are gone or going (the installer's): 0081 (and from BootOrder)
+carrel: carrel-startup-disk: startup disk set to /dev/sda1 (partition 1, 77a169a8-1732-47e1-994a-369a9cc4140f; the full path, from where Linux finds the disk)
