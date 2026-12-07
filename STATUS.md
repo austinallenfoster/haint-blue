@@ -12,12 +12,10 @@ Updated 2026-12-07. Short and current: what's released, verified, open, waiting.
 ## Versions
 
 - `main`: **1.66** (official, on R2 `latest/`).
-- `test/next`: **1.76** (CI pending, second run): 1.75's Writer/Word fix (1.75's CI stopped at
-  its first job: the add-on check counted the add-on folder's `CLAUDE.md`; fixed) and
-  `carrel-addon-ready`. The first 1.76 run passed everything but one new VM check, which was
-  the test's own bug (`pipefail`; see `tests/CLAUDE.md`): Writer opened from the ghost
-  menu's switch in both VMs. Look add-on **2.2**. Don't offer 1.73 (its add-on didn't start) or
-  1.75 (never released).
+- `test/next`: **1.76**, CI green, test release out (`sudo carrel update --test`): 1.75's
+  Writer/Word fix (1.75 itself never shipped: its CI stopped at the add-on check, which
+  counted the add-on folder's `CLAUDE.md`; fixed) and `carrel-addon-ready`. Look add-on
+  **2.2**. Don't offer 1.73 (its add-on didn't start).
 - `hold/addon-2.3` (no CI on this branch name): look add-on **2.3** (updates switch in at
   once, the tour once in total) as 1.77, waiting only for signing (see Open, item 2).
 
@@ -29,8 +27,9 @@ Updated 2026-12-07. Short and current: what's released, verified, open, waiting.
 - On both Airs (1.74, once the new add-on runs): focus mode clicks land where clicked,
   scrolling works; the ghost's menu (Home in Docs and Word, switching between them, focus
   off) works.
-- In CI (1.76, first run): in both VMs (fresh, and updated from the 1.4 script), Writer
-  opens on its own screen from the ghost menu's switch (the panel's `/api/switch`).
+- In CI (1.76): in both VMs (fresh, and updated from the 1.4 script), Writer opens on its
+  own screen from the ghost menu's switch (the panel's `/api/switch`), and `carrel-app`
+  started outside the session refuses.
 - In CI (1.74): the pretend-Mac install removes the seeded "Mac OS X" entries (0080, 0081),
   sets the startup disk and mutes the chime; the first start keeps it that way.
 - Locally, in a real browser (Chrome for Testing 153, headless) under a real force-install
@@ -39,8 +38,8 @@ Updated 2026-12-07. Short and current: what's released, verified, open, waiting.
 
 ## Open, in this order
 
-1. **Next:** wait for 1.76's CI, then Austin tries Word and Writer on both Airs (open each
-   from the ghost menu; long-press power-off, start again, open each).
+1. **Next:** Austin tries 1.76's Word and Writer on both Airs (open each from the ghost
+   menu; long-press power-off, start again, open each). Not yet on real hardware.
 2. **The first start after an update runs the old add-on.** Cause (verified locally):
    Chromium doesn't switch to a new add-on while the old one is in use, and an open app page
    always uses it; the update waits for the next start (so Austin saw it on the second
