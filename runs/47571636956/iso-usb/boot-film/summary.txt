@@ -1,5 +1,0 @@
-1255 frames in 28.57 s (43.9 a second)
-  firmware    0.02s –    4.38s  (170 frames)
-  paper       4.41s –   13.53s  (392 frames)
-  app        13.56s –   28.57s  (693 frames)
-RESULT: the logo screen from its first frame until the app

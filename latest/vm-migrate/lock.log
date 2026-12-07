@@ -14,6 +14,8 @@ Keyholder ready? Type YES to continue: YES
   New boot password: 
   Again: 
 Generating grub configuration file ...
+Found linux image: /boot/vmlinuz-6.12.121+deb13-amd64
+Found initrd image: /boot/initrd.img-6.12.121+deb13-amd64
 Found linux image: /boot/vmlinuz-6.12.118+deb13-amd64
 Found initrd image: /boot/initrd.img-6.12.118+deb13-amd64
 Adding boot menu entry for UEFI Firmware Settings ...
