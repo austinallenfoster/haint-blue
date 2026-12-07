@@ -1,6 +1,7 @@
 [Unit]
 Description=Haint Blue: make this Mac start straight from Haint Blue's disk (no search at power-on)
-After=local-fs.target boot-efi.mount
+# After the Mac app's installer partition is deleted (first start), so its start entry goes now.
+After=local-fs.target boot-efi.mount carrel-installer-cleanup.service
 ConditionPathIsDirectory=/sys/firmware/efi/efivars
 ConditionPathIsMountPoint=/boot/efi
 

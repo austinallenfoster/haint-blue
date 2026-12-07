@@ -131,11 +131,28 @@ with tempfile.TemporaryDirectory() as d:
     put("BootFFFF", glob_, entry("", esp_id))
     put("Boot0001", glob_, entry("Firmware menu", None))
     put("BootOrder", glob_, struct.pack("<3H", 0x0080, 0x0001, 0x0081))
+    put("BootCurrent", glob_, struct.pack("<H", 0x0081))
     nothing = m["prune_entries"](False, set()) == [] and os.path.exists(os.path.join(vars_dir, f"Boot0080-{glob_}"))
+    # This start's own entry stays even if its partition isn't listed (lsblk missed it).
     gone = m["prune_entries"](False, {esp_id})
+    # The end of a Mac-app install: the installer partition is there, started from, and leaving.
+    gone2 = m["prune_entries"](False, {esp_id, old_installer}, leaving=old_installer)
     left = sorted(f[:-37] for f in os.listdir(vars_dir) if f.startswith("Boot"))
     order = open(os.path.join(vars_dir, f"BootOrder-{glob_}"), "rb").read()[4:]
-    prune_ok = (nothing and gone == ["0080", "0081"] and left == ["Boot0001", "BootFFFF", "BootOrder"]
+    prune_ok = (nothing and gone == ["0080"] and gone2 == ["0081"]
+                and left == ["Boot0001", "BootCurrent", "BootFFFF", "BootOrder"]
                 and struct.unpack("<1H", order) == (0x0001,))
-    print(("ok    " if prune_ok else "FAIL  ") + f"start entries for partitions that are gone removed: {gone}; left {left}")
+    print(("ok    " if prune_ok else "FAIL  ") + f"start entries for partitions that are gone removed ({gone}; this start's "
+          f"kept until it's the installer's, leaving: {gone2}); left {left}")
+    class R:
+        def __init__(self, out): self.stdout, self.returncode = out, 0
+    m["subprocess"].run = lambda *a, **k: R(f"DEVNAME=/dev/sda3\nLABEL=CARRELINST\nTYPE=vfat\nPARTUUID={old_installer}\n")
+    found = m["installer_partition"]() == old_installer
+    m["subprocess"].run = lambda *a, **k: R(f"DEVNAME=/dev/sdb1\nLABEL=CARRELINST\nTYPE=ext4\nPARTUUID={old_installer}\n")
+    not_fat = m["installer_partition"]() is None
+    m["subprocess"].run = lambda *a, **k: R("")
+    none_there = m["installer_partition"]() is None
+    inst_ok = found and not_fat and none_there
+    print(("ok    " if inst_ok else "FAIL  ") + "the Mac app's installer partition found by its label (FAT only)")
+    prune_ok = prune_ok and inst_ok
     sys.exit(0 if prune_ok and chime_ok and got == want and good and full_ok and other is None and none_ok and clear_ok and linux_ok else 1)

@@ -56,6 +56,53 @@ page writing-hidden paper true false "40px !important"; run writing-hidden "min=
 page docs-home paper true false 600px /document/u/0/;   run docs-home "min=false chrome=block veil=true button=true gray=false label=Exit_focus_mode scroller=0px/300 grid=none"
 page docs-home-bars paper true true 600px /document/u/0/; run docs-home-bars "min=false chrome=block veil=true button=true gray=false label=Focus_mode scroller=0px/300 grid=none"
 page docs-home-off paper false false 600px /document/u/0/; run docs-home-off "min=false chrome=block veil=true button=false gray=false label=none scroller=0px/300 grid=none"
+# Docs' focus mode is colours only: on a long document (50 pages, scrolled to page 30) with the
+# outline and comments open, in suggesting mode, zoomed to 125%, every box is where it is
+# without the add-on, the page still scrolls, and a click on a line lands on that line (1.66
+# moved the page under Docs, and clicks selected the line below).
+layout_page() {   # name, with the add-on (true/false)
+  local addon=""
+  [[ $2 == true ]] && addon="<script src=\"$PWD/assets/paper-ext/look.js\"></script>"
+  cat > "$T/$1.html" <<HTML
+<!doctype html><html><head>
+<meta http-equiv="Content-Security-Policy" content="require-trusted-types-for 'script'">
+<script>
+window.__haintHost = "docs.google.com"; window.__haintPath = "/document/d/test/view";
+try { sessionStorage.setItem("haintToolbar", ""); } catch (e) {}
+window.chrome = { runtime: { lastError: null, getURL: (p) => p,
+  sendMessage: (m, cb) => cb(m.q === "look" ? { look: "paper", focus: true, toolbar: false } : { ok: true }) } };
+</script>$addon
+<style>body { margin: 0; } #docs-editor-container { display: flex; }
+.navigation-widget { width: 220px; flex: none; } .docos-stream-view { width: 260px; flex: none; }
+.kix-appview-editor { height: 300px; overflow: auto; flex: 1; } .kix-page { zoom: 1.25; height: 1056px; margin: 12px auto; width: 816px; }
+.kix-lineview { height: 20px; }</style></head>
+<body class="docs-suggest-mode"><div id="docs-editor-container"><div id="docs-editor" style="display:contents">
+<div class="navigation-widget">outline</div><div class="kix-appview-editor" id="sc"></div><div class="docos-stream-view">comments</div></div></div>
+<pre id="out"></pre>
+<script>
+const sc = document.getElementById("sc");
+for (let p = 0; p < 50; p++) { const pg = document.createElement("div"); pg.className = "kix-page";
+  for (let l = 0; l < 40; l++) { const ln = document.createElement("div"); ln.className = "kix-lineview"; ln.id = "l" + p + "-" + l; ln.textContent = "line " + l; pg.appendChild(ln); }
+  sc.appendChild(pg); }
+setTimeout(() => {
+  sc.scrollTop += document.getElementById("l30-0").getBoundingClientRect().top - sc.getBoundingClientRect().top - 40;
+  const boxes = ["docs-editor-container", "sc", "l30-0", "l30-5", "l49-39"].map((id) => { const r = document.getElementById(id).getBoundingClientRect(); return id + ":" + [r.x, r.y, r.width, r.height].map(Math.round).join(","); });
+  for (const c of [".navigation-widget", ".docos-stream-view"]) { const r = document.querySelector(c).getBoundingClientRect(); boxes.push(c + ":" + [r.x, r.y, r.width, r.height].map(Math.round).join(",")); }
+  const t = document.getElementById("l30-5").getBoundingClientRect();
+  const hit = document.elementFromPoint(t.x + 20, t.y + t.height / 2);
+  document.getElementById("out").textContent = "LAYOUT " + boxes.join(" ") + " scrolled=" + (sc.scrollTop > 0) + " hit=" + (hit && hit.id);
+}, 3500);</script></body></html>
+HTML
+}
+layout() {   # name
+  "$CHROME" --headless=new --no-sandbox --disable-gpu --allow-file-access-from-files --window-size=1280,800 \
+    --virtual-time-budget=6000 --dump-dom "file://$T/$1.html?rm=minimal" 2>/dev/null | grep -o 'LAYOUT [^<]*' | head -n 1 || true
+}
+layout_page layout-plain false; layout_page layout-focus true
+want=$(layout layout-plain); got=$(layout layout-focus)
+if [[ -n $want && $got == "$want" && $got == *"scrolled=true hit=l30-5" ]]; then
+  echo "ok    focus mode on a long document with the outline and comments, suggesting, 125%: layout unchanged, scrolls, clicks land"
+else echo "FAIL  focus mode changed Docs' layout: without the add-on '$want', with it '$got'"; fail=1; fi
 # The add-on's sign-in rule: Google's last sign-in hop to an account page (SetOSID; the lock
 # allows that one address) goes to Docs' home page instead, before it loads. (Without a network
 # the browser shows Docs' address in its error page; with one, Docs' sign-in, which names it.)

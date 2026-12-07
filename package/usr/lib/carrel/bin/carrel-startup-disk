@@ -39,7 +39,10 @@ are removed, with their place in BootOrder (a 2017 13" Air installed from the Ma
 the firmware's own and as the installer's start, came first in BootOrder; the firmware tried
 them for 30 seconds at every power-on, then searched). Entries with no partition in them (the
 firmware's own menus), and ones for partitions that are there, are left.
-    carrel-startup-disk [--dry-run] [--clear-macos]
+The installer, at its end, adds --forget-installer: the Mac app's installer partition
+(CARRELINST) is deleted at the first start, so its entries go now (they would make the second
+start search).
+    carrel-startup-disk [--dry-run] [--clear-macos] [--forget-installer]
 """
 import os
 import re
@@ -295,11 +298,30 @@ def option_partition(opt):
     return None
 
 
-def prune_entries(dry, present=None):
-    """Start entries for partitions no disk has any more go, with their place in BootOrder."""
+def installer_partition():
+    """The Mac app's installer partition (CARRELINST, FAT), by its partition id, or None."""
+    try:
+        out = subprocess.run(["blkid", "-t", "LABEL=CARRELINST", "-o", "export"],
+                             capture_output=True, text=True, timeout=20).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    info = dict(l.split("=", 1) for l in out.splitlines() if "=" in l)
+    try:
+        return uuid.UUID(info["PARTUUID"]) if info.get("TYPE") == "vfat" else None
+    except (KeyError, ValueError):
+        return None
+
+
+def prune_entries(dry, present=None, leaving=None):
+    """Start entries for partitions no disk has any more go, with their place in BootOrder.
+    `leaving`: a partition that is about to go (the Mac app's installer partition, at the end of
+    the install, deleted at the first start): its entries go too, even the one started from.
+    Otherwise the entry this start came from (BootCurrent) always stays."""
     present = present_partitions() if present is None else present
     if not present:
         return []
+    cur = read_global("BootCurrent")
+    current = "%04X" % struct.unpack("<H", cur[:2])[0] if cur and len(cur) >= 2 else None
     gone = []
     for f in sorted(os.listdir(VARS)):
         name, guid = f[:-37], f[-36:].lower()
@@ -307,7 +329,9 @@ def prune_entries(dry, present=None):
                 or not all(c in "0123456789ABCDEF" for c in name[4:]):
             continue
         part = option_partition(read_global(name))
-        if part is None or part in present:
+        if part is None:
+            continue
+        if part != leaving and (part in present or name[4:] == current):
             continue
         if dry or remove_var(f):
             gone.append(name[4:])
@@ -324,8 +348,8 @@ def prune_entries(dry, present=None):
                         remove_var(f"BootOrder-{GLOBAL}")
                 except OSError:
                     pass
-        say(("would remove" if dry else "removed") + " start entries for partitions that are gone: "
-            + ", ".join(gone) + " (and from BootOrder)")
+        say(("would remove" if dry else "removed") + " start entries for partitions that are gone"
+            + (" or going (the installer's)" if leaving else "") + ": " + ", ".join(gone) + " (and from BootOrder)")
     return gone
 
 
@@ -408,7 +432,7 @@ def main():
     if "--clear-macos" in sys.argv or not os.path.exists(CLEARED):
         clear_macos(dry)
     keep_chime_muted(dry)
-    prune_entries(dry)
+    prune_entries(dry, leaving=installer_partition() if "--forget-installer" in sys.argv else None)
     dev = esp()
     if not dev:
         say("no boot partition mounted at /boot/efi"); return 0
