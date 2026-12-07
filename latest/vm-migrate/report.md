@@ -1,19 +1,19 @@
-## VM test: migrate (2026-12-06 20:53Z, package carrel_1.67_all.deb)
+## VM test: migrate (2026-12-07 00:50Z, package carrel_1.68_all.deb)
 
 - ✅ Debian 13 machine up
 - ✅ Haint Blue 1.4 installed
 - ✅ Startup stays on paper after the boot screen (no dark moment caught)
 - ✅ 1.4 running before the update
 - ✅ Keyholder lock set
-- ✅ Haint Blue 1.67 package installed
+- ✅ Haint Blue 1.68 package installed
 - ✅ Broadcom's driver (installed everywhere by 1.4) removed: no Broadcom chip here
 - ✅ Startup stays on paper after the boot screen (no dark moment caught)
 - ✅ First start asks which app to open (panel showing)
 - ✅ Chose Docs for power-on
 - ✅ Paper look on the sign-in page (0 red pixels)
-- ✅ carrel-splash.service puts the startup picture up in a real start (the driver's card after 0 ms, its screen after 0 ms)
-- ✅ Haint Blue's sway installed, and apt keeps it (1.10.1-2+carrel1.67)
-- ✅ Haint Blue's wlroots installed, and apt keeps it (0.18.2-3+carrel1.67)
+- ✅ carrel-splash.service puts the startup picture up in a real start (the driver's card after 0 ms, its screen after 1 ms)
+- ✅ Haint Blue's sway installed, and apt keeps it (1.10.1-2+carrel1.68)
+- ✅ Haint Blue's wlroots installed, and apt keeps it (0.18.2-3+carrel1.68)
 - ✅ Sway starts with the boot screen's picture
 - ✅ Sway's startup cover is there to lift
 - ✅ carrel boot-report shows the startup's steps
@@ -58,16 +58,16 @@
 - ✅ Dark text console (light on the panel's grey)
 - ✅ Kernel updates held
 - ✅ writer has no admin rights
-- ✅ carrel version reports 1.67
+- ✅ carrel version reports 1.68
 - ✅ Shutting down: the logo page back over the screen, untinted
 - ✅ Shutting down: the warm tint stays off
 - ✅ Startup progress on the logo: the bar, the ghost and the step's line
 - ✅ A sound card and its volume ({"card": "Intel", "level": 7, "muted": false, "changed": 0})
 - ✅ Volume up key: two steps (6 to 8 of 16)
-- ✅ The top bar shows the volume for a moment (292 then 175 bright pixels)
+- ✅ The top bar shows the volume for a moment (293 then 168 bright pixels)
 - ✅ Mute key: sound off, and the speaker with a slash stays in the bar
 - ✅ The start sound plays
-- ✅ The sounds reach the speakers (569344 to 1601536 bytes recorded)
+- ✅ The sounds reach the speakers (573440 to 1609728 bytes recorded)
 - ✅ Sounds off in the panel: none play
 - ✅ The backlight curtain is in the startup image (its script and its program)
 - ✅ The curtain left QEMU's screen alone (not Intel graphics: nothing to do)
@@ -96,15 +96,3 @@
 - ✅ Writer's documents copied to the USB stick (read back from the stick)
 - ✅ USB stick let go after the copy
 - ✅ Panel from the ghost opens at the left, under the bar
-- ✅ Panel from the wifi opens at the right, under the bar
-- ✅ Old 1.4 files removed
-- ✅ carrel command is the package's
-- ✅ Keyholder boot password kept; normal boot still password-free
-- ✅ Admin account record kept
-- ✅ Browser profile (Google sign-in) kept
-- ✅ Saved Wi-Fi networks kept
-- ✅ Updates tab finds a newer Haint Blue
-- ✅ Update started with one click, no password ("locked": true)
-- ✅ Update ran from the panel and finished
-
-**RESULT: PASSED**

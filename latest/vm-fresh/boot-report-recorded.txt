@@ -1,16 +1,16 @@
-Haint Blue 1.67 · Ubuntu 24.04 PC v2 (i440FX + PIIX, arch_caps fix, 1996) · kernel 6.12.118+deb13-amd64 · virtio-pci
+Haint Blue 1.68 · Ubuntu 24.04 PC v2 (i440FX + PIIX, arch_caps fix, 1996) · kernel 6.12.118+deb13-amd64 · virtio-pci
 Sway and the screen (recorded start):
-  522.24 sway began
-  522.36 00:00:00.121 [DEBUG] Current CRTC: 36
-  522.36 00:00:00.122 [INFO] 1280x800 @ 74.994 Hz (preferred)
-  522.37 00:00:00.123 [DEBUG] Connector Virtual-1 (connected, needs CRTC): CRTC 36 (no change)
-  522.37 00:00:00.123 [INFO] connector Virtual-1: Requesting modeset
-  522.37 00:00:00.123 [DEBUG] mode: 1280x800@74994mHz (preferred)
-  522.38 00:00:00.135 [INFO] Startup background: /boot/grub/carrel/menu.png
-  522.38 00:00:00.135 [INFO] Startup cover: up to 90 seconds
-  522.38 00:00:00.135 [INFO] Startup picture: its first frame on Virtual-1 will be the cue (/run/user/1001/carrel-startup-shown)
-  522.42 00:00:00.181 [INFO] Startup picture on screen (presented): /run/user/1001/carrel-startup-shown
-  526.89 00:00:04.652 [INFO] Startup cover lifted (startup_cover off)
+  525.78 sway began
+  525.90 00:00:00.114 [DEBUG] Current CRTC: 36
+  525.90 00:00:00.114 [INFO] 1280x800 @ 74.994 Hz (preferred)
+  525.90 00:00:00.114 [DEBUG] Connector Virtual-1 (connected, needs CRTC): CRTC 36 (no change)
+  525.90 00:00:00.114 [INFO] connector Virtual-1: Requesting modeset
+  525.90 00:00:00.114 [DEBUG] mode: 1280x800@74994mHz (preferred)
+  525.90 00:00:00.121 [INFO] Startup background: /boot/grub/carrel/menu.png
+  525.90 00:00:00.121 [INFO] Startup cover: up to 90 seconds
+  525.90 00:00:00.121 [INFO] Startup picture: its first frame on Virtual-1 will be the cue (/run/user/1001/carrel-startup-shown)
+  525.95 00:00:00.166 [INFO] Startup picture on screen (presented): /run/user/1001/carrel-startup-shown
+  530.19 00:00:04.404 [INFO] Startup cover lifted (startup_cover off)
 The graphics driver (recorded start):
 Taking over the firmware's screen (recorded start):
   2.29 kernel: Command line: BOOT_IMAGE=/boot/vmlinuz-6.12.118+deb13-amd64 root=UUID=b1088dec-0364-4f31-a97f-82da2e5da011 ro console=tty0 console=ttyS0,
@@ -24,13 +24,13 @@ Taking over the firmware's screen (recorded start):
 What the Haint Blue screen waited for (this start):
   The time when unit became active or started is printed after the "@" character.
   The time the unit took to start is printed after the "+" character.
-  greetd.service +26ms
-  └─plymouth-quit.service @2.457s +111ms
-    └─systemd-user-sessions.service @2.419s +24ms
-      └─network.target @2.387s
-        └─NetworkManager.service @2.199s +185ms
-          └─dbus.service @2.134s +49ms
-            └─basic.target @2.104s
-              └─sockets.target @2.103s
-                └─uuidd.socket @2.103s
-                  └─sysinit.target @2.099s
+  greetd.service +27ms
+  └─plymouth-quit.service @2.504s +95ms
+    └─systemd-user-sessions.service @2.481s +16ms
+      └─network.target @2.446s
+        └─NetworkManager.service @2.280s +165ms
+          └─dbus.service @2.224s +46ms
+            └─basic.target @2.203s
+              └─sockets.target @2.201s
+                └─uuidd.socket @2.200s
+                  └─sysinit.target @2.177s
