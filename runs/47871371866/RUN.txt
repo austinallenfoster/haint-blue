@@ -1,4 +1,0 @@
-run 47871371866
-ref test/next
-commit 5122761ba8a3f31aae7659352d5e4d69997060e1
-result vm skipped, installer image skipped
