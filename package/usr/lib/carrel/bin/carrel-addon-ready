@@ -1,0 +1,63 @@
+#!/bin/bash
+# Before a browser app opens its window: if Haint Blue now ships a newer look add-on than this
+# browser profile has, fetch it first, in a hidden browser on the same profile with nothing
+# open.   carrel-addon-ready PROFILE_DIR
+# Chromium doesn't switch to a new add-on while the old one is in use, and the app's pages
+# always use it: the first start after an update ran the old add-on (1.66's focus mode, with
+# its misplaced clicks) until the start after that. With no page open, it switches at once,
+# or at the very start of the real browser, before the app's page opens.
+# Only when an older add-on is there: a new profile gets it as usual at its first start. On
+# other starts this only compares two version numbers. If the add-on can't be fetched within
+# about 20 seconds (no panel), the app opens anyway, as before.
+set -u
+dir=${1:?profile folder}
+xml=${CARREL_ADDON_XML:-/usr/lib/carrel/paper-update.xml}
+browser=${CARREL_BROWSER:-chromium}
+port=${CARREL_PANEL_PORT:-8099}
+log() { logger -t carrel-app "$*" 2>/dev/null || echo "carrel-addon-ready: $*" >&2; }
+
+id=$(grep -o "appid='[a-p]*'" "$xml" 2>/dev/null | head -1 | cut -d"'" -f2)
+shipped=$(grep -o "<updatecheck [^>]*version='[0-9.]*'" "$xml" 2> /dev/null | grep -o "version='[0-9.]*'" | head -1 | cut -d"'" -f2)
+[[ -n $id && -n $shipped ]] || exit 0
+ext="$dir/Default/Extensions/$id"
+[[ -d $ext ]] || exit 0
+have=$(find "$ext" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sed 's/_[0-9]*$//' | sort -V | tail -1)
+[[ -n $have && $have != "$shipped" ]] || exit 0
+[[ $(printf '%s\n%s\n' "$have" "$shipped" | sort -V | tail -1) == "$shipped" ]] || exit 0
+
+log "the look add-on $shipped is new (this profile has $have): fetching it before the app opens"
+start=$SECONDS
+# The panel serves it: give it a few seconds to come up at power-on.
+for ((i = 0; i < ${CARREL_PANEL_TRIES:-20}; i++)); do
+  (exec 3<> "/dev/tcp/127.0.0.1/$port") 2> /dev/null && break
+  sleep 0.5
+done
+# The same profile settings as the app itself (a different password store would leave the
+# browser unable to read the app's saved sign-in).
+"$browser" --headless=new --user-data-dir="$dir" --password-store=basic \
+  --no-first-run --no-default-browser-check about:blank > /dev/null 2>&1 9>&- &
+pid=$!
+got=""
+for ((i = 0; i < 60; i++)); do
+  if compgen -G "$ext/${shipped}_*" > /dev/null; then got=1; break; fi
+  kill -0 "$pid" 2> /dev/null || break
+  sleep 0.25
+done
+[[ -n $got ]] && sleep 1.5          # let it finish putting the add-on in place
+# Closed as on a normal quit, so the app's next start isn't treated as after a crash.
+kill -TERM "$pid" 2> /dev/null
+for ((i = 0; i < 40; i++)); do
+  kill -0 "$pid" 2> /dev/null || break
+  sleep 0.25
+done
+if kill -0 "$pid" 2> /dev/null; then
+  kill -KILL "$pid" 2> /dev/null
+  log "the hidden browser didn't close; stopped it"
+fi
+wait "$pid" 2> /dev/null
+if [[ -n $got ]]; then
+  log "the look add-on $shipped is in place ($((SECONDS - start)) s)"
+else
+  log "couldn't fetch the look add-on $shipped within $((SECONDS - start)) s: the app opens with $have; the next start brings $shipped"
+fi
+exit 0

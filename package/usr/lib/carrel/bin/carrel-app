@@ -28,7 +28,10 @@ args=()
 if [[ -n $profile && $profile != chromium ]]; then
   args+=("--user-data-dir=$HOME/.config/$profile")
 fi
+dir=$HOME/.config/${profile:-chromium}
 while true; do
+  # A newer look add-on from a Haint Blue update: in place before the window opens.
+  /usr/lib/carrel/bin/carrel-addon-ready "$dir" 9>&-
   chromium --ozone-platform=wayland --password-store=basic \
     --no-first-run --no-default-browser-check --start-maximized \
     "${args[@]}" --app="$url" 9>&-

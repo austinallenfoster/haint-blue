@@ -55,6 +55,7 @@ STATE_DIR = os.environ.get("CARREL_STATE_DIR", "/var/lib/carrel")
 PAPER_FILE = os.path.join(STATE_DIR, "paper-mode")   # before 1.12: "on" = the paper look
 LOOK_FILE = os.path.join(STATE_DIR, "look")           # paper or color
 FOCUS_FILE = os.path.join(STATE_DIR, "focus")         # on: Docs and Word show just the page
+TOUR_FILE = os.path.join(STATE_DIR, "tour-seen")      # the focus-mode tour was shown (once, any app)
 LOOKS = ("paper", "color")
 ALLOWED_HOSTS = {f"127.0.0.1:{PORT}", f"localhost:{PORT}"}
 APPS_DIR = os.environ.get("CARREL_APPS_DIR", os.path.join(LIB_DIR, "apps"))
@@ -824,7 +825,19 @@ def look_status():
     look = _read_state(LOOK_FILE, "paper")
     if look not in LOOKS:
         look = "paper"
-    return {"look": look, "focus": _read_state(FOCUS_FILE, "on") == "on", "looks": list(LOOKS)}
+    return {"look": look, "focus": _read_state(FOCUS_FILE, "on") == "on", "looks": list(LOOKS),
+            "addon": addon_version(), "tour": "seen" if os.path.exists(TOUR_FILE) else "new"}
+
+
+def addon_version():
+    """The look add-on this Haint Blue ships (paper-update.xml), so the add-on running in the
+    browser can tell it's out of date right after an update and fetch the new one at once."""
+    try:
+        with open(os.path.join(LIB_DIR, "paper-update.xml")) as fh:
+            m = re.search(r"<updatecheck [^>]*version='([0-9.]+)'", fh.read())   # (not <?xml version)
+        return m.group(1) if m else None
+    except OSError:
+        return None
 
 
 def set_look(body):
@@ -1285,6 +1298,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, set_paper(bool(body.get("on"))))
         if path == "/api/look":
             return self.send(200, set_look(body))
+        if path == "/api/tour":                # the focus-mode tour was shown: not again, in any app
+            _write_state(TOUR_FILE, "seen")
+            return self.send(200, {"ok": True})
         if path == "/api/bt/power":
             return self.send(200, BT.power(bool(body.get("on"))))
         if path == "/api/bt/scan":

@@ -8,8 +8,10 @@ update URL (`http://127.0.0.1:8099/paper-update.xml`). `@@PORT@@` in the sources
   Macs would keep the old add-on.
 - Signing: `paper-ext.pem` (id `ehcgponipmpiacffpejjhfacobbbnkoi`) is never in the repo or
   read by tools. CI signs with the `PAPER_EXT_KEY` secret; without it, the committed
-  `package/usr/lib/carrel/paper.crx` ships, so on a machine with the key run
-  `tools/pack-paper.sh /path/to/paper-ext.pem` and commit `paper.crx` and `paper-update.xml`.
+  `package/usr/lib/carrel/paper.crx` ships, and CI fails if it doesn't match the sources:
+  Austin runs `tools/pack-paper.sh /path/to/paper-ext.pem` on his machine and commits
+  `paper.crx` and `paper-update.xml`. Claude's tools never use the key (the auto-mode guard
+  refuses it, rightly): an add-on change waits for the secret or for Austin.
 - Every script must parse: `node --check` (static checks it; 1.73 shipped a bg.js that
   didn't, and the add-on did nothing).
 - Docs and Word run in separate browser profiles, so `chrome.storage` is per app.

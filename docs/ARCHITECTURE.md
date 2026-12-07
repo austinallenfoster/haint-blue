@@ -57,7 +57,9 @@ Mac firmware → GRUB → kernel → initramfs → real root → greetd → sway
   **Invariant: it runs only inside the sway session** (it refuses without
   `WAYLAND_DISPLAY`). Started anywhere else, it can't reach the screen but would hold the
   lock, and the app would never open again (1.71–1.74's ghost menu did exactly this).
-  Anything outside the session asks sway to run it: `swaymsg exec …`.
+  Anything outside the session asks sway to run it: `swaymsg exec …`. Before each browser
+  window opens, `carrel-addon-ready` fetches a newer look add-on into that profile in a
+  hidden browser (see 5).
 - Apps are defined in `package/usr/lib/carrel/apps/*.conf` (`URL`, `PROFILE`, `SITES`,
   `BLOCKED`, `PICTURE_HOSTS`, `TYPE`, `WINDOW`). Docs uses the default Chromium profile
   (`~/.config/chromium`), Word its own (`~/.config/carrel-word`): browser state, including
@@ -94,8 +96,17 @@ An MV3 Chromium extension, force-installed by policy, signed with `paper-ext.pem
 paper look and focus mode (Docs: its minimal editor at `/view?rm=minimal`, entered with
 `docsGo` and guarded against redirect loops; Word: its bars hidden), the ghost button's
 menu and the first-run tour. `bg.js` relays to the panel (look settings, apps, switching,
-the blocked-pages log). `signin-rules.json` sends Google's post-sign-in page to Docs.
-Chromium applies an add-on update only on its next launch.
+the blocked-pages log). `signin-rules.json` sends Google's
+post-sign-in page to Docs.
+
+Updates: Chromium doesn't switch to a new add-on while the old one is in use, and an open
+app page always uses it (it asks for the look every 2 s), so a downloaded update waits for
+the browser's next start, where it goes in before any page opens. And a page keeps the
+script it started with: a newer one can't take it over (`look.js` stops at its
+injected-twice check). So `carrel-addon-ready`, run by `carrel-app` before the window opens,
+fetches a newer shipped add-on in a hidden browser on the profile: the first start after an
+update then runs only the new one. The panel's `/api/look` also says which add-on ships
+(`addon`) and whether the focus-mode tour was shown in any app (`tour`).
 
 ### 6. Install
 

@@ -59,7 +59,7 @@ jobs:
         run: |
           base=$BEFORE
           git cat-file -e "$base^{commit}" 2>/dev/null || base=$(git rev-parse HEAD~1)
-          if ! git diff --quiet "$base" HEAD -- assets/paper-ext; then
+          if ! git diff --quiet "$base" HEAD -- assets/paper-ext ':(exclude)assets/paper-ext/CLAUDE.md'; then
             old=$(git show "$base:assets/paper-ext/manifest.json" | python3 -I -c 'import json,sys; print(json.load(sys.stdin)["version"])')
             new=$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' assets/paper-ext/manifest.json)
             if [ "$old" = "$new" ]; then

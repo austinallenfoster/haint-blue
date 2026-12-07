@@ -13,7 +13,7 @@ check() { if "$@"; then echo "  ok: $*"; else echo "  FAILED: $*"; fail=1; fi; }
 step "Shell scripts (bash -n, shellcheck)"
 shell_files=(carrel-setup.sh tools/build-deb.sh tests/*.sh "$P"/usr/sbin/carrel "$P"/usr/lib/carrel/carrel-apply
   "$P"/usr/lib/carrel/migrate-from-script "$P"/usr/lib/carrel/installer-cleanup tools/build-iso.sh tools/build-sources.sh tools/build-macapp.sh macapp/carrel-mac-helper "$P"/DEBIAN/postinst "$P"/DEBIAN/prerm "$P"/DEBIAN/postrm
-  "$P"/usr/lib/carrel/apps.sh "$P"/usr/lib/carrel/bin/carrel-{session,start,switch,app,panel,watch,paper,backlight} "$P"/usr/share/initramfs-tools/scripts/init-top/carrel-curtain "$P"/usr/lib/systemd/system-sleep/carrel-wifi
+  "$P"/usr/lib/carrel/apps.sh "$P"/usr/lib/carrel/bin/carrel-{session,start,switch,app,addon-ready,panel,watch,paper,backlight} "$P"/usr/share/initramfs-tools/scripts/init-top/carrel-curtain "$P"/usr/lib/systemd/system-sleep/carrel-wifi
   "$P"/etc/grub.d/{06_carrel_screen,09_carrel,42_carrel_maintenance})
 for f in "${shell_files[@]}"; do
   case $(head -n 1 "$f") in *bash*) check bash -n "$f" ;; *) check sh -n "$f" ;; esac
@@ -71,6 +71,33 @@ addon_parses() {
   local f; for f in assets/paper-ext/*.js; do node --check "$f" || return 1; done
 }
 check addon_parses
+# The shipped add-on's version, as the panel and carrel-addon-ready read it (1.76's first try
+# read <?xml version='1.0'?> instead, so neither would have done anything), and
+# carrel-addon-ready fetching it only for a profile with an older one.
+addon_version_read() {
+  local xml="$P/usr/lib/carrel/paper-update.xml" want id t ok=0
+  want=$(python3 -I -c 'import sys, xml.etree.ElementTree as E
+print(E.parse(sys.argv[1]).getroot().find(".//{*}updatecheck").get("version"))' "$xml")
+  [[ $(CARREL_LIB_DIR="$P/usr/lib/carrel" CARREL_STATE_DIR=$(mktemp -d) python3 -I -B -c 'import importlib.util as u, sys
+s = u.spec_from_file_location("panel", sys.argv[1]); m = u.module_from_spec(s); s.loader.exec_module(m)
+print(m.look_status()["addon"])' "$P/usr/lib/carrel/panel-server.py") == "$want" ]] || { echo "the panel doesn't report add-on $want"; return 1; }
+  id=$(grep -o "appid='[a-p]*'" "$xml" | cut -d"'" -f2)
+  t=$(mktemp -d)
+  mkdir -p "$t/prof/Default/Extensions/$id/0.1_0"
+  printf '#!/bin/sh
+echo "$@" > "%s/called"
+' "$t" > "$t/browser" && chmod +x "$t/browser"
+  ready() { CARREL_ADDON_XML=$xml CARREL_BROWSER=$t/browser CARREL_PANEL_TRIES=0 "$P"/usr/lib/carrel/bin/carrel-addon-ready "$t/prof" 2>/dev/null; }
+  ready
+  grep -q -- "--user-data-dir=$t/prof" "$t/called" 2>/dev/null || { echo "carrel-addon-ready didn't fetch $want for a profile with 0.1"; ok=1; }
+  rm -f "$t/called"
+  mv "$t/prof/Default/Extensions/$id/0.1_0" "$t/prof/Default/Extensions/$id/${want}_0"
+  ready
+  [[ ! -e $t/called ]] || { echo "carrel-addon-ready ran a browser though the profile has $want"; ok=1; }
+  rm -rf "$t"
+  return $ok
+}
+check addon_version_read
 # Claude's notes (CLAUDE.md in package/ and assets/paper-ext/) stay out of what ships.
 no_notes_shipped() {
   local deb; deb=$(ls -t dist/carrel_*_all.deb 2>/dev/null | head -n 1)
