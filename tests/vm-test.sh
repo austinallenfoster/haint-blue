@@ -310,9 +310,12 @@ check_writer() {
     pass "Writer is one of the apps (local)"; else flunk "Writer not among the apps"; fi
   # Started from outside the session (as the panel service once did): it must refuse, and
   # not keep the app from opening later.
-  local uid; uid=$(vm "id -u writer")
-  if vm "sudo -u writer env XDG_RUNTIME_DIR=/run/user/$uid timeout 10 /usr/lib/carrel/bin/carrel-app writer" 2>&1 | grep -q 'not inside the Haint Blue session'; then
-    pass "An app started outside the session refuses (and holds nothing)"; else flunk "carrel-app started outside the session didn't refuse"; fi
+  # (Its output read first: it exits 1, which under pipefail would fail a pipe into grep.)
+  local uid out; uid=$(vm "id -u writer")
+  out=$(vm "sudo -u writer env XDG_RUNTIME_DIR=/run/user/$uid timeout 10 /usr/lib/carrel/bin/carrel-app writer" 2>&1)
+  if grep -q 'not inside the Haint Blue session' <<<"$out"; then
+    pass "An app started outside the session refuses (and holds nothing)"
+  else flunk "carrel-app started outside the session didn't refuse (it said: ${out:0:200})"; fi
   # Opened the way the ghost button's menu does (the panel's /api/switch), not yet running:
   # 1.71 to 1.74 started it outside the session, where it never showed and blocked every
   # later way of opening it.

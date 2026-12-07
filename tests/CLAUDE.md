@@ -14,3 +14,6 @@
   check, so say which kind of test verified a change.
 - A new bug gets a test that fails without the fix (check that it does) before it's
   called fixed.
+- `vm-test.sh` and `iso-test.sh` run with `pipefail`: `vm "cmd" | grep -q …` fails whenever
+  `cmd` exits non-zero, even if grep matches. For a command expected to fail (a refusal),
+  read its output first (`out=$(vm "cmd" 2>&1)`), then grep that (1.76's first run).
