@@ -44,8 +44,9 @@ check wifi_case broadcom 0x8086:0x060000 0x14e4:0x028000        # MacBook Air: B
 check wifi_case none 0x14e4:0x020000 0x14e4:0x088000 0x8086:0x030000   # Broadcom Ethernet and card reader only
 check wifi_case none 0x1af4:0x010000                             # a virtual machine
 check tests/look-test.sh   # the look add-on on a Docs-shaped page (skips without a browser)
-# The signed add-on the package ships must be the add-on in assets/paper-ext (re-sign it with
-# tools/pack-paper.sh after any change there, and raise its version).
+# The signed add-on the package ships must be the add-on in assets/paper-ext. CI signs it with
+# the PAPER_EXT_KEY secret before this runs; on a machine without the key, a changed add-on
+# is only noted here (raise its version; CI signs it).
 crx_stale() {
   local f
   for f in look.js bg.js manifest.json; do
@@ -58,7 +59,11 @@ crx_stale() {
     fi
   done
 }
-check crx_stale
+if [[ -n ${CI:-} ]]; then
+  check crx_stale
+elif ! crx_stale >/dev/null; then
+  echo "  note: the add-on in assets/paper-ext differs from the signed paper.crx; CI signs it (or run tools/pack-paper.sh with the key)"
+fi
 # Every script of the add-on parses (1.73's first push had a stray line in bg.js: its
 # background part didn't start, so no look and no blocked-pages log, caught only by the VM).
 addon_parses() {

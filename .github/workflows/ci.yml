@@ -29,6 +29,32 @@ jobs:
           fetch-depth: 0   # the settings test reads the 1.5 settings file from history
       - name: Tools
         run: tests/ci-apt.sh shellcheck sway libpng-dev fontconfig grub-common
+      # The look add-on, signed here with the PAPER_EXT_KEY secret (its id comes from that key;
+      # the key is never in the repo). Without the secret (a fork), the committed paper.crx.
+      # Any change to the add-on must raise its version, or installed Macs keep the old one.
+      - name: Sign the look add-on
+        env:
+          PAPER_EXT_KEY: ${{ secrets.PAPER_EXT_KEY }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          base=$BEFORE
+          git cat-file -e "$base^{commit}" 2>/dev/null || base=$(git rev-parse HEAD~1)
+          if ! git diff --quiet "$base" HEAD -- assets/paper-ext; then
+            old=$(git show "$base:assets/paper-ext/manifest.json" | python3 -I -c 'import json,sys; print(json.load(sys.stdin)["version"])')
+            new=$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' assets/paper-ext/manifest.json)
+            if [ "$old" = "$new" ]; then
+              echo "::error::assets/paper-ext changed but its version is still $new: raise it in manifest.json"; exit 1
+            fi
+          fi
+          if [ -n "$PAPER_EXT_KEY" ]; then
+            umask 077
+            printf '%s\n' "$PAPER_EXT_KEY" > "$RUNNER_TEMP/paper-ext.pem"
+            tools/pack-paper.sh "$RUNNER_TEMP/paper-ext.pem"
+            rm -f "$RUNNER_TEMP/paper-ext.pem"
+            echo "CARREL_ADDON_SIGNED=1" >> "$GITHUB_ENV"
+          else
+            echo "No PAPER_EXT_KEY secret: the committed add-on (package/usr/lib/carrel/paper.crx) goes in the package"
+          fi
       - name: Static checks and package build
         run: tests/static.sh
       - uses: actions/upload-artifact@v4
