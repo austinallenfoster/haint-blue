@@ -12,10 +12,10 @@ Updated 2026-12-07. Short and current: what's released, verified, open, waiting.
 ## Versions
 
 - `main`: **1.66** (official, on R2 `latest/`).
-- `test/next`: **1.77** (CI pending): look add-on **2.3**, signed by CI with the
-  `PAPER_EXT_KEY` secret (Austin added it 2026-12-07; `pack-paper.sh` refuses a key that
-  doesn't make the add-on's id). 1.76 (CI green, test release): the Writer/Word fix and
-  `carrel-addon-ready`. Don't offer 1.73 (its add-on didn't start).
+- `test/next`: **1.77**, CI green, test release out: look add-on **2.3** (signed by CI with
+  the `PAPER_EXT_KEY` secret, added 2026-12-07; `pack-paper.sh` refuses a key that doesn't
+  make the add-on's id), plus 1.76's Writer/Word fix and `carrel-addon-ready`. Don't offer
+  1.73 (its add-on didn't start).
 
 ## Verified
 
@@ -25,6 +25,7 @@ Updated 2026-12-07. Short and current: what's released, verified, open, waiting.
 - On both Airs (1.74, once the new add-on runs): focus mode clicks land where clicked,
   scrolling works; the ghost's menu (Home in Docs and Word, switching between them, focus
   off) works.
+- In CI (1.77): both VMs install add-on 2.3 for Docs and Word.
 - In CI (1.76): in both VMs (fresh, and updated from the 1.4 script), Writer opens on its
   own screen from the ghost menu's switch (the panel's `/api/switch`), and `carrel-app`
   started outside the session refuses.
@@ -36,7 +37,9 @@ Updated 2026-12-07. Short and current: what's released, verified, open, waiting.
 
 ## Open, in this order
 
-1. **Next:** Austin tries 1.76's Word and Writer on both Airs (open each from the ghost
+1. **Next:** confirm `look-real.yml` passes (its stand-in panel now says the tour is new; the
+   update test gives `carrel-addon-ready` a `--no-sandbox` browser, as CI has no sandbox: its
+   first 1.77 run failed on both, test-only). Austin tries 1.77's Word and Writer on both Airs (open each from the ghost
    menu; long-press power-off, start again, open each). Not yet on real hardware.
 2. **The first start after an update runs the old add-on.** Cause (verified locally):
    Chromium doesn't switch to a new add-on while the old one is in use, and an open app page

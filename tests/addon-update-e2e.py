@@ -200,9 +200,15 @@ def main():
         real = (ROOT / "package/usr/lib/carrel/paper-update.xml").read_text()    # its exact form
         xml.write_text(re.sub(r"appid='[a-p]+'", f"appid='{eid}'",
                               re.sub(r"(<updatecheck [^>]*version=')[0-9.]+'", rf"\g<1>{shipped['v']}'", real)))
+        # The browser as this machine can run it: a CI runner (a normal user on a recent Ubuntu)
+        # has no usable sandbox, so its launches here all add --no-sandbox; on a Mac, Haint Blue's
+        # browser runs sandboxed, and carrel-addon-ready doesn't turn that off.
+        wrapper = work / "browser"
+        wrapper.write_text(f'#!/bin/sh\nexec "{chrome}" --no-sandbox "$@"\n')
+        wrapper.chmod(0o755)
         t0 = time.time()
         r = subprocess.run([str(ROOT / "package/usr/lib/carrel/bin/carrel-addon-ready"), str(work / prof)],
-                           env={**os.environ, "CARREL_ADDON_XML": str(xml), "CARREL_BROWSER": chrome},
+                           env={**os.environ, "CARREL_ADDON_XML": str(xml), "CARREL_BROWSER": str(wrapper)},
                            capture_output=True, text=True, timeout=60)
         return time.time() - t0, r.stderr.strip()
 

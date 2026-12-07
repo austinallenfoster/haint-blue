@@ -19,7 +19,7 @@ DOCS = [   # public documents, viewable without signing in; the first that opens
     "https://docs.google.com/document/d/1DoJiBjxGtsBeeVYHzMWyUZ0xJZFJ497uSK1H-xyS1tY/edit",
     "https://docs.google.com/document/d/16YimkR6cN_tbN8iLC7P6AZiRipdjpseotKZK-pbUDZ0/edit",
 ]
-state = {"look": "color", "focus": False}
+state = {"look": "color", "focus": False, "tour": "new"}   # (tour: shown in no app yet, as the panel says)
 WORD_PROBE = r"""() => {
   const w = document.querySelector("#WACViewPanel, #PageContentContainer, #WACViewPanel_EditingElement, [role='document']");
   const r = w ? w.getBoundingClientRect() : null;
@@ -42,6 +42,8 @@ class Panel(http.server.BaseHTTPRequestHandler):
         self.send_response(200); self.send_header("Content-Type", "application/json")
         self.send_header("Access-Control-Allow-Origin", "*"); self.end_headers(); self.wfile.write(body)
     def do_POST(self):
+        if self.path.startswith("/api/tour"):
+            state["tour"] = "seen"
         self.send_response(200); self.end_headers(); self.wfile.write(b"{}")
     def log_message(self, *a): pass
 
