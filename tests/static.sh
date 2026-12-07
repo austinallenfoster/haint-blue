@@ -29,6 +29,7 @@ check tests/allow-signin-test.sh   # the keyholder allows a school's or company'
 check python3 -I tests/signin-panel-test.py  # the panel: the keyholder's password allows a sign-in site; app switching
 check python3 -I tests/writer-tabs-test.py   # Writer's tabs and the start screen after the last ✕
 check python3 -I tests/startup-disk-test.py  # the Mac startup disk: the partition id, from the table
+check python3 -I -m py_compile tests/mac-nvram.py   # the installer test's pretend Mac: its firmware memory, seeded and read back
 check python3 -I tests/curtain-test.py       # the backlight curtain: which register, what it leaves alone
 # No unit waits at startup in a oneshot (a target waits for the oneshots it wants).
 check sh -c "! grep -lE '^ExecStart=(/usr)?/bin/sleep' package/usr/lib/systemd/system/*.service"

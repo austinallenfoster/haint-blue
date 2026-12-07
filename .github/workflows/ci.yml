@@ -172,6 +172,7 @@ jobs:
       - name: Tools and KVM access
         run: |
           tests/ci-apt.sh qemu-system-x86 qemu-utils ovmf socat imagemagick dosfstools mtools e2fsprogs python3-pil
+          pip install --user --break-system-packages virt-firmware   # the Mac's firmware memory (tests/mac-nvram.py)
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - name: Boot menu hands off to Linux on plain paper (on screen)

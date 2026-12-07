@@ -20,6 +20,7 @@ ISO=$PWD/dist/carrel-os-$V.iso
 PAYLOAD=$PWD/dist/carrel-mac-payload-$V.tar.gz
 OUT=${OUT:-$PWD/iso-results/$SCENARIO}
 WORK=${WORK:-$PWD/iso-work/$SCENARIO}
+PATH=$HOME/.local/bin:$PATH   # virt-fw-vars (pip install --user virt-firmware)
 OVMF_CODE=${OVMF_CODE:-/usr/share/OVMF/OVMF_CODE_4M.fd}
 OVMF_VARS=${OVMF_VARS:-/usr/share/OVMF/OVMF_VARS_4M.fd}
 DISK=$WORK/disk.raw
@@ -70,6 +71,21 @@ EOF
 fi
 sfdisk -d "$DISK" > "$OUT/partitions-before.txt"
 cp "$OVMF_VARS" "$WORK/vars.fd"
+# The Mac app's way, on a "Mac": the virtual machine says it's a 2017 13" Air (so Haint Blue's
+# Mac-only parts run), and its firmware memory starts as that Air's did (its efibootmgr):
+# "Mac OS X" start entries for macOS, first in line, and for the Mac app's installer partition.
+# carrel-startup-disk then works on real UEFI variable storage; tests/mac-nvram.py reads it
+# back after the install and after the first start. (Needs virt-fw-vars: pip install virt-firmware.)
+MAC=()
+if [[ $SCENARIO == app ]]; then
+  if command -v virt-fw-vars >/dev/null; then
+    MAC=(-smbios "type=1,manufacturer=Apple Inc.,product=MacBookAir7,,2,family=MacBook Air")
+    python3 -I tests/mac-nvram.py seed "$DISK" "$WORK/mac-vars.json" "$WORK/mac-state.json" | tee -a "$OUT/log.txt"
+    virt-fw-vars --inplace "$WORK/vars.fd" --set-json "$WORK/mac-vars.json" >/dev/null 2>&1 || flunk "Couldn't seed the Mac's firmware memory"
+  else
+    warn "No virt-fw-vars: the Mac's firmware memory isn't checked"
+  fi
+fi
 
 boot() {   # phase, extra qemu args...
   local phase=$1; shift
@@ -79,7 +95,7 @@ boot() {   # phase, extra qemu args...
     -device ahci,id=ahci -drive "id=disk,file=$DISK,format=raw,if=none" -device ide-hd,drive=disk,bus=ahci.0,bootindex=1 \
     -nic none -device virtio-vga -display none -no-reboot \
     -monitor "unix:$WORK/mon.sock,server,nowait" -serial "file:$OUT/serial-$phase.log" \
-    -pidfile "$WORK/qemu.pid" -daemonize "$@"
+    "${MAC[@]}" -pidfile "$WORK/qemu.pid" -daemonize "$@"
   sleep 2
 }
 wait_off() {   # seconds, shot prefix; screenshots every minute while it runs
@@ -169,6 +185,19 @@ elif grep -aq 'carrel: install screen on' "$OUT/serial-install.log"; then
 fi
 cat "$OUT/installer-carrel-serial.txt" >> "$OUT/log.txt"
 
+# --- the Mac's firmware memory after the install --------------------------------------------
+mac_nvram() {   # when
+  python3 -I tests/mac-nvram.py check "$WORK/vars.fd" "$DISK" "$WORK/mac-state.json" > "$OUT/mac-nvram-$1.txt" 2>&1
+  local rc=$?
+  sed 's/^/  /' "$OUT/mac-nvram-$1.txt" >> "$OUT/log.txt"
+  if (( rc == 0 )); then pass "The Mac's firmware memory $1: no start entries for erased partitions, the startup disk set, the chime muted"
+  else flunk "The Mac's firmware memory $1: $(grep '^WRONG' "$OUT/mac-nvram-$1.txt" | head -n 2 | sed 's/^WRONG //' | tr '\n' ';')"; fi
+}
+if (( ${#MAC[@]} )); then
+  grep -a 'carrel: carrel-startup-disk' "$OUT/serial-install.log" | tr -d '\r' | sed 's/^/  /' | tee -a "$OUT/log.txt" > "$OUT/startup-disk-install.txt"
+  mac_nvram "after the install"
+fi
+
 # --- look at the installed disk from outside ----------------------------------------------
 sfdisk -d "$DISK" > "$OUT/partitions-installed.txt" 2>&1
 cat "$OUT/partitions-installed.txt" >> "$OUT/log.txt"
@@ -247,11 +276,12 @@ if [[ -n $s0 && -n $z0 ]]; then
   if [[ -n $jdir ]]; then
     mkdir -p "$WORK/journal"
     debugfs -R "rdump /var/log/journal/$jdir $WORK/journal" "$WORK/root.img" >/dev/null 2>&1
-    journalctl -D "$WORK/journal/$jdir" --no-pager -o short-monotonic -u carrel-installer-cleanup -u greetd -u carrel-panel > "$OUT/journal-first-start.txt" 2>&1
+    journalctl -D "$WORK/journal/$jdir" --no-pager -o short-monotonic -u carrel-installer-cleanup -u carrel-startup-disk -u greetd -u carrel-panel > "$OUT/journal-first-start.txt" 2>&1
     journalctl -D "$WORK/journal/$jdir" --no-pager -p warning > "$OUT/journal-first-start-warnings.txt" 2>&1
   fi
   rm -rf "$WORK/root.img" "$WORK/journal"
 fi
+(( ${#MAC[@]} )) && mac_nvram "after the first start"
 if [[ $SCENARIO == app ]]; then
   if grep -q 'name="CARRELINST"' "$OUT/partitions-after-first-start.txt"; then flunk "Installer partition still there after first start"; else pass "Installer partition removed on first start"; fi
   last_sector=$(( $(stat -c %s "$DISK") / 512 - 34 ))
