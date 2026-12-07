@@ -1,4 +1,4 @@
-## VM test: fresh (2026-12-07 03:51Z, package carrel_1.71_all.deb)
+## VM test: fresh (2026-12-07 04:03Z, package carrel_1.71_all.deb)
 
 - ✅ Debian 13 machine up
 - ✅ Haint Blue 1.71 package installed
@@ -61,10 +61,10 @@
 - ✅ Startup progress on the logo: the bar, the ghost and the step's line
 - ✅ A sound card and its volume ({"card": "Intel", "level": 7, "muted": false, "changed": 0})
 - ✅ Volume up key: two steps (6 to 8 of 16)
-- ✅ The top bar shows the volume for a moment (290 then 173 bright pixels)
+- ✅ The top bar shows the volume for a moment (286 then 169 bright pixels)
 - ✅ Mute key: sound off, and the speaker with a slash stays in the bar
 - ✅ The start sound plays
-- ✅ The sounds reach the speakers (573440 to 1605632 bytes recorded)
+- ✅ The sounds reach the speakers (573440 to 1601536 bytes recorded)
 - ✅ Sounds off in the panel: none play
 - ✅ The backlight curtain is in the startup image (its script and its program)
 - ✅ The curtain left QEMU's screen alone (not Intel graphics: nothing to do)
@@ -88,3 +88,32 @@
 - ✅ Only LibreOffice Writer installed (no Calc, Impress, Draw, Base, Math)
 - ✅ Writing folder with Backups
 - ✅ Writer set up for the paper look and focus mode
+- ✅ Macros and add-ons switched off for Writer
+- ✅ Panel finds the USB stick
+- ✅ Writer's documents copied to the USB stick (read back from the stick)
+- ✅ USB stick let go after the copy
+- ✅ Panel from the ghost opens at the left, under the bar
+- ✅ Panel from the wifi opens at the right, under the bar
+- ✅ Time zone set from the panel
+- ✅ Health check runs from the panel
+- ✅ Panel refuses an empty keyholder password
+- ✅ Keyholder lock set from the panel
+- ✅ Panel won't lock twice
+- ✅ Normal boot stays password-free after locking
+- ✅ Maintenance terminal refused with a wrong password
+- ✅ Maintenance terminal opens from the panel, signed in as keeper
+- ✅ The maintenance terminal sees the system's own /tmp and /var/tmp (not the panel's sandbox)
+- ✅ The maintenance terminal stays open when the panel restarts (as in an update)
+- ✅ The boot menu's sign-in is keeper
+- ✅ Updates tab finds a newer Haint Blue
+- ✅ Update started with one click, no password ("locked": true)
+- ✅ Update ran from the panel and finished
+- ✅ --record puts the recording settings in the next start
+- ✅ After a recorded start the boot menu is back to normal
+- ✅ A recorded start shows what sway does with the screen
+- ✅ The graphics driver's notes stop by themselves
+- ✅ carrel-splash runs from the installed system (its service on, its picture on the disk, nothing in the startup image)
+- ✅ carrel-splash draws the startup picture on the screen (paper #F6F4EF, the logo in the middle)
+- ✅ carrel-splash leaves nothing running (the picture stays on the screen)
+
+**RESULT: PASSED**
