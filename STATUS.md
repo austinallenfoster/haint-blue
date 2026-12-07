@@ -12,10 +12,10 @@ Updated 2026-12-07. Short and current: what's released, verified, open, waiting.
 ## Versions
 
 - `main`: **1.66** (official, on R2 `latest/`).
-- `test/next`: **1.80** (CI pending): Writer keeps every LibreOffice window on its screen and
-  clears lock files left by a crash; look add-on **2.4** (the tour's "new" now reaches the
-  page: 2.3's background part dropped it, so the tour never showed; a page still loading
-  isn't reloaded for nothing after an add-on update). 1.78 and 1.79 superseded, never released.
+- `test/next`: **1.80**, CI green, test release out: Writer keeps every LibreOffice window on
+  its screen and clears lock files left by a crash; look add-on **2.4** (the tour's "new"
+  reaches the page: 2.3's background part dropped it; a page still loading isn't reloaded for
+  nothing after an add-on update). 1.78 and 1.79 superseded, never released.
   1.77 (CI green, test release): look add-on **2.3** (signed by CI with the
   `PAPER_EXT_KEY` secret; `pack-paper.sh` refuses a key that doesn't make the add-on's id),
   the Writer/Word fix, `carrel-addon-ready`. Don't offer 1.73 (its add-on didn't start).
@@ -31,6 +31,10 @@ Updated 2026-12-07. Short and current: what's released, verified, open, waiting.
 - On both Airs (1.77): Word opens from the ghost menu and after a long-press power-off; the
   first start after the update ran add-on 2.3 (no click offset); the tour didn't come back.
   Writer opens on the 2017.
+- In CI (1.80, `look-real`): on real Google Docs the first-run tour shows once, three cards,
+  and goes; the add-on update test (from main's add-on, Playwright's Chromium) passes all
+  cases: the first start after the upgrade runs only the new add-on, with no reload.
+- In CI (1.80): both VMs and both installer routes pass; the Writer lab passes (1.79).
 - In CI (1.77): both VMs install add-on 2.3 for Docs and Word.
 - In CI (1.76): in both VMs (fresh, and updated from the 1.4 script), Writer opens on its
   own screen from the ghost menu's switch (the panel's `/api/switch`), and `carrel-app`
@@ -43,13 +47,11 @@ Updated 2026-12-07. Short and current: what's released, verified, open, waiting.
 
 ## Open, in this order
 
-1. **Next:** GitHub Actions failed to start every run for the repo from about 13:25 on
-   2026-12-07 ("An unexpected error has occurred", GitHub's side; a hand-started
-   `look-real` run sat queued). If 1.78's run didn't start, start it:
-   `gh workflow run ci.yml --ref test/next` (and `look-real.yml`, to confirm its two test
-   fixes: the stand-in panel says the tour is new; the update test's hidden browser runs
-   without a sandbox, as CI's must). If only `ci.yml` fails at startup once GitHub works,
-   put its `paths-ignore` back on one line.
+1. **Next:** Austin updates both Airs to 1.80: Writer opens on the 11" (after "Recover
+   Selected" on `test 1.docx`); the crash check (testing step): with a document open,
+   `sudo -u writer pkill -9 soffice.bin`, switch to Docs at once, then back to Writer: the
+   recovery window should be there. (GitHub Actions failed to start runs from about 13:25 to
+   14:00 on 2026-12-07, GitHub's side; it recovered.)
 2. **Writer never comes up on the 11" (1.77)**, after its earlier crash: LibreOffice was
    running (`soffice.bin … test 1.docx`) with no window. No lock file was left; killing it
    brought up LibreOffice's recovery window over the panel, not on Writer's screen: that
