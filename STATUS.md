@@ -12,7 +12,7 @@ Updated 2026-12-07. Short and current: what's released, verified, open, waiting.
 ## Versions
 
 - `main`: **1.66** (official, on R2 `latest/`).
-- `test/next`: **1.81** (CI pending): Writer's recovery window opens on Writer's screen
+- `test/next`: **1.81**, CI green (main, `look-real`, Writer lab), test release out: Writer's recovery window opens on Writer's screen
   (`writer.conf` `WINDOW` covers its app id, `soffice`); nothing moves windows (1.80's moving
   flickered); 1.78's lock clearing removed (LibreOffice takes over its own leftover locks).
   Look add-on **2.5**: a new add-on switches in only within a minute of the browser's start
@@ -41,6 +41,10 @@ Updated 2026-12-07. Short and current: what's released, verified, open, waiting.
   started outside the session refuses.
 - In CI (1.74): the pretend-Mac install removes the seeded "Mac OS X" entries (0080, 0081),
   sets the startup disk and mutes the chime; the first start keeps it that way.
+- In CI (1.81): Writer lab (Debian 13, sway headless): after a crash with another screen
+  showing, the recovery window (`soffice`) opens on Writer's screen and stays, and the other
+  screen keeps showing. `look-real`: the mid-session update case passes (no reload); the tour
+  shows once on real Docs. Main CI: both VMs, both installer routes.
 - Locally (sway 1.9 headless, LibreOffice 24.2 with gtk3): after a crash, LibreOffice's
   recovery window is app id `soffice`, floating, on whatever screen shows; with 1.81's rule
   it opens on Writer's screen and stays (16 samples, same window); the lab's crash case fails
@@ -53,11 +57,10 @@ Updated 2026-12-07. Short and current: what's released, verified, open, waiting.
 
 ## Open, in this order
 
-1. **Next:** 1.81's CI (main, `look-real`, Writer lab: its crash case is the CI check of the
-   recovery window). Then Austin on the 11" (testing step): with a document open in Writer,
+1. **Next:** Austin on the 11" (testing step): with a document open in Writer,
    `sudo -u writer pkill -9 soffice.bin`, switch to Docs at once, then back to Writer: the
    recovery window waits there, still, and Docs is left alone. Also: the first start after
-   updating to 1.81 shows add-on 2.5 without a reload.
+   updating to 1.81 shows add-on 2.5 without a reload. Then QA on 1.81.
 2. **The first-run tour once in total**: the panel keeps the mark (`/api/tour`, `tour` in
    `/api/look`); 2.3 never showed it (`bg.js` dropped `tour`), fixed in 2.4; on real Docs in
    `look-real` since 1.80; `tests/addon-bg-test.js` now checks the replies offline. Not yet
