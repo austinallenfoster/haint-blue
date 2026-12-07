@@ -244,7 +244,7 @@ tour_run() {   # name, expected
 }
 tour_page tour-first new empty;   tour_run tour-first "1:Just_your_page,2:The_ghost_is_your_way_back,3:Got_it ring=true gone=true told=yes"
 tour_page tour-seen seen empty;   tour_run tour-seen "none told=no"
-tour_page tour-before new done;   tour_run tour-before "none told=yes"
+tour_page tour-before new "done";   tour_run tour-before "none told=yes"
 
 # The add-on's sign-in rule: Google's last sign-in hop to an account page (SetOSID; the lock
 # allows that one address) goes to Docs' home page instead, before it loads. (Without a network
