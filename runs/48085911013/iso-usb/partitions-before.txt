@@ -1,0 +1,10 @@
+label: gpt
+label-id: 1B0132A9-A11B-4FB7-85D4-DE350B879AD7
+device: /home/runner/work/haint-blue/haint-blue/iso-work/usb/disk.raw
+unit: sectors
+first-lba: 2048
+last-lba: 41943006
+sector-size: 512
+
+/home/runner/work/haint-blue/haint-blue/iso-work/usb/disk.raw1 : start=        2048, size=      409600, type=C12A7328-F81F-11D2-BA4B-00A0C93EC93B, uuid=A73765FE-6571-4E78-94F5-AEF3A2FAE7B6, name="EFI"
+/home/runner/work/haint-blue/haint-blue/iso-work/usb/disk.raw2 : start=      411648, size=    41529344, type=7C3457EF-0000-11AA-AA11-00306543ECAC, uuid=5D4A8E9C-4BB5-4214-821C-C8352FE2D9B4, name="Macintosh HD"
