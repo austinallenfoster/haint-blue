@@ -12,8 +12,7 @@ Updated 2026-12-07. Short and current: what's released, verified, open, waiting.
 ## Versions
 
 - `main`: **1.66** (official, on R2 `latest/`).
-- `test/next`: **1.81.2** (CI pending; test release out about 10 min after the push, still
-  being tested until green): Shut down, Restart and the update's Restart now save Writer and
+- `test/next`: **1.81.2**, CI green (main, Writer lab), test release out: Shut down, Restart and the update's Restart now save Writer and
   close LibreOffice first (QA on 1.81.1: they stopped it like a crash); the panel says
   "Saving Writer, then …" when Writer is an app. `python3-uno` is a new dependency.
   1.81.1 (CI green, test release): no lock questions after a power cut. 1.81: Writer's
@@ -40,6 +39,10 @@ Updated 2026-12-07. Short and current: what's released, verified, open, waiting.
   started outside the session refuses.
 - In CI (1.74): the pretend-Mac install removes the seeded "Mac OS X" entries (0080, 0081),
   sets the startup disk and mutes the chime; the first start keeps it that way.
+- In CI (1.81.2): in both VMs, typed into a named and an untitled Writer document (unsaved),
+  then the panel's Restart (through logind): after the restart both are saved (the untitled
+  one into Writing) and no recovery is pending. Writer lab: the close saves both, LibreOffice
+  exits 0, no recovery window next time; the control (SIGTERM alone) brings it.
 - On the 11" (1.81.1): a Writer crash with Docs showing: nothing flashed, the recovery window
   waited on Writer's screen (sway's rule caught it: no "off Writer" log line). A power cut
   brought no lock question.
@@ -72,21 +75,17 @@ Updated 2026-12-07. Short and current: what's released, verified, open, waiting.
 
 ## Open, in this order
 
-1. **Next:** 1.81.2's CI, second run. The first: Writer lab green; the migrate VM passed
-   `check_writer_saved_at_restart` (typed into a named and an untitled document, the panel's
-   Restart through logind: both saved, no recovery pending); the fresh VM hung for an hour on
-   that check's first step (typing into Writer through its pipe, before any restart),
-   cancelled at Austin's request. The step is now bounded, prints each stage, and keeps a
-   picture, Writer's windows and log if it stalls. If it stalls on a fresh install, the
-   shutdown close may too (capped at 15 s; recovery catches it): find out why first.
-   Then: the Writer lab's save-before-shutdown case, and the VMs'
-   `check_writer_saved_at_restart` (the panel's Restart through logind: the only real test of
-   the delay lock; nothing here runs systemd). Then Austin on the 11" (testing step): type a
-   sentence in Writer without saving, Restart from the panel: after the restart the sentence
-   is in the document and no recovery window comes up; the same with Shut down, and with an
-   untitled document (it lands in Writing as "Untitled <date> <time>"). Then QA on 1.81.2.
-   Note: logind reads InhibitDelayMaxSec=20s at its next start; until the first restart
-   after updating, the default 5 s applies (the close takes about a second).
+1. **Next:** Austin on the 11" (testing step): type a sentence in Writer without saving,
+   Restart from the panel: after the restart the sentence is in the document and no recovery
+   window comes up; the same with Shut down, and with an untitled document (it lands in
+   Writing as "Untitled <date> <time>"). Then QA on 1.81.2. Note: logind reads
+   InhibitDelayMaxSec=20s at its next start; until the first restart after updating, the
+   default 5 s applies (the close takes about a second).
+   - Watch: 1.81.2's first CI run hung for an hour on the fresh VM while the test typed into
+     Writer through its pipe (before any restart; not reproduced in the second run). The step
+     is now bounded and leaves its stage, a picture, Writer's windows and log. If it recurs,
+     find out why: the shutdown close talks to LibreOffice the same way (capped at 15 s, and
+     recovery catches it).
 2. **The first-run tour once in total**: the panel keeps the mark (`/api/tour`, `tour` in
    `/api/look`); 2.3 never showed it (`bg.js` dropped `tour`), fixed in 2.4; on real Docs in
    `look-real` since 1.80; `tests/addon-bg-test.js` now checks the replies offline. Not yet
