@@ -12,8 +12,11 @@ Updated 2026-12-08. Short and current: what's released, verified, open, waiting.
 ## Versions
 
 - `main`: **1.66** (official, on R2 `latest/`).
-- `test/next`: **1.81.7** (CI pending; out ~10 min after the push, still being tested until
-  green): QA's review of 1.81.2–1.81.6. Writer's ghost rebuilt to match the Docs/Word ghost
+- `test/next`: **1.81.8** (CI pending; out ~10 min after the push, still being tested until
+  green): Writer's ghost's label on Debian 13's sway (a popup there: sway 1.10 clips a
+  window's subsurfaces to its size). 1.81.7 (test release; main CI and look-real green; Writer lab: the
+  label didn't show, and its tab and toolbar checks met a recovery window the dark picture
+  left): QA's review of 1.81.2–1.81.6. Writer's ghost rebuilt to match the Docs/Word ghost
   (rows, hints, switch, card, instant label, second click closes, focus back only if the
   ghost has it); Dark shows all of Writer's text light; Dark in Word fills what its frame
   doesn't cover (add-on 2.7); the shutdown close bounded by a thread (15 s even with
@@ -37,6 +40,14 @@ Updated 2026-12-08. Short and current: what's released, verified, open, waiting.
 
 ## Verified
 
+- In CI (1.81.7): both VMs: the panel stays open, then closes on a switch (now checked open
+  just before it); "LibreOffice closed cleanly" read with the recovery pattern that can match;
+  both installer routes. look-real, on the real apps: Dark on Docs (the page's middle 13% bright, 99%
+  in Color) and on Word's viewer (19%, no white: 0.0% of the screen near white). Writer lab
+  (Debian 13, LibreOffice 26.8.3): text set in black shows light in Dark; the ghost's card
+  opens on a real click and a second click closes it; Format > Character and Save As open at
+  the shutdown: saved, LibreOffice exits by itself in 1 s; the VM test's new recovery pattern
+  finds nothing after a clean close and finds the document after SIGTERM.
 - Locally (1.81.7; sway 1.9 headless, LibreOffice 24.2, GTK 3.24 on Python 3.12, a wlrctl
   virtual pointer): Writer's ghost hovered (the label beside it, at once), clicked (the card:
   Focus mode with its switch and hint, All documents, the other apps from a stand-in
@@ -125,7 +136,7 @@ Updated 2026-12-08. Short and current: what's released, verified, open, waiting.
 
 ## Open, in this order
 
-1. **Next:** 1.81.7's CI (Writer lab: the ghost hovered and clicked for real, pictures of the
+1. **Next:** 1.81.8's CI (Writer lab: the ghost hovered and clicked for real, pictures of the
    label and card; Dark text set in black shows light; Format > Character and Save As open at
    the shutdown; the VM test's recovery pattern both ways. look-real: Dark on Docs and Word).
    Austin: bind the Worker's `LIMITS` KV and paste the new `worker.js` (it refuses reports

@@ -47,9 +47,11 @@ mirror the installed system.
   `python3-gi-cairo`. It matches the add-on's ghost row for row (look.js makeButton,
   buildMenu, menuItem, focusSwitch): change both together. Keep its window 40 px: a bigger one
   takes clicks near the corner from the page, even with an input region (QA, sway 1.9). Its
-  hover label is a subsurface (a temporary window with the ghost as parent, placed with
-  `move`, its top level with the ghost's: GDK doesn't map one above and left of its parent);
-  an xdg_popup without a grab didn't show on sway 1.9. The menu is a Gtk.Menu styled as the
+  hover label is a window of its own with the ghost as parent: a popup (`move_to_rect`) on
+  sway 1.10+ (Debian 13's), which clips a window's subsurfaces to its size; a subsurface on
+  1.9 (placed with `move`, its top level with the ghost's: GDK doesn't map one above and left
+  of its parent), where a popup without a grab didn't show. CI's Writer lab runs Debian 13's
+  sway; this workspace has 1.9. The menu is a Gtk.Menu styled as the
   card. After a pick, the typing goes back to the page only if the ghost still has the focus.
   Without sway's rules for it loaded (an update before its restart) it doesn't start.
 - The brightness keys run `bin/carrel-brightness`, which tells the bar (a tick, as for the

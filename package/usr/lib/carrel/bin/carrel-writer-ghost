@@ -75,6 +75,7 @@ box.haint-label {{ margin: {SHADOW_Y}px {SHADOW}px {SHADOW_Y + 4}px; padding: 6p
 box.haint-label label {{ font: 500 12.5px {FONT}; color: #f4f1ea; }}
 """.encode()
 LOG = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "carrel-writer.log")
+POPUP_LABEL = True                          # main() sets it from sway's version
 
 
 def log(msg):
@@ -258,11 +259,20 @@ def menu_row(main, hint=None, switch=None):
     return item
 
 
+def sway_version():
+    try:
+        v = json.loads(swaymsg("-t", "get_version"))
+        return (int(v["major"]), int(v["minor"]))
+    except (ValueError, KeyError, TypeError):
+        return (1, 10)
+
+
 class Label(Gtk.Window):
-    """The ink label beside the ghost on hover, at once (not GTK's tooltip, which waits). As
-    GTK's own tooltips are on Wayland: a subsurface of the ghost window, drawn just outside it
-    (a temporary window with the ghost as parent, no grab, placed with move: GDK then maps it
-    as a subsurface; an xdg_popup without a grab didn't show on sway 1.9), taking no clicks."""
+    """The ink label beside the ghost on hover, at once (not GTK's tooltip, which waits),
+    taking no clicks. Outside the ghost's 40 px window, so it's a window of its own with the
+    ghost as parent: on sway 1.10 and later (Debian 13's) a popup placed beside it
+    (move_to_rect), since sway clips a window's subsurfaces to its size; on sway 1.9 a
+    subsurface (placed with move), since a popup without a grab didn't show there."""
 
     def __init__(self, ghost):
         super().__init__(type=Gtk.WindowType.POPUP)
@@ -297,6 +307,18 @@ class Label(Gtk.Window):
         if self.get_visible():
             return
         self.get_child().show_all()
+        if POPUP_LABEL:
+            self.realize()
+            rect = Gdk.Rectangle()
+            rect.x, rect.y, rect.width, rect.height = 0, 0, SIZE, SIZE
+            # Its right edge GAP px left of the ghost, centered on it (the window has SHADOW px
+            # beside the label, SHADOW_Y above it and 4 px more below).
+            self.get_window().move_to_rect(rect, Gdk.Gravity.WEST, Gdk.Gravity.EAST,
+                                           Gdk.AnchorHints.FLIP_X | Gdk.AnchorHints.SLIDE_Y,
+                                           -GAP + SHADOW, 2)
+            self.show()
+            self.no_clicks()
+            return
         size = self.get_preferred_size()[1]
         # Beside the ghost, centered on it, the label's right edge GAP px to its left (the
         # window has SHADOW px around the label); in the ghost window's own coordinates.
@@ -476,6 +498,8 @@ def main():
     if not sway_has_rules():
         log("sway's rules for the ghost aren't loaded yet (an update waiting for its restart): no ghost")
         return 0
+    global POPUP_LABEL
+    POPUP_LABEL = sway_version() >= (1, 10)
     GLib.set_prgname(APP_ID)
     css = Gtk.CssProvider()
     css.load_from_data(CSS)

@@ -118,6 +118,10 @@ lit=$(convert "$OUT/regular-dark.png" -crop 760x150+300+220 -colorspace Gray -th
 under=$(convert "$OUT/regular-dark.png" -crop 200x200+620+450 -colorspace Gray -threshold 60% -format '%[fx:int(1000*mean)]' info: 2>/dev/null || echo 1000)
 if (( lit >= 5 && under < 2 )); then ok "Dark: text set in black shows light ($lit per thousand lit in its line, $under below)"
 else bad "Dark: text set in black doesn't show light ($lit per thousand lit in its line, $under below)"; fi
+# The pictures stopped LibreOffice with SIGTERM: whatever it listed for recovery goes, so the
+# next start opens documents, not the recovery window.
+rm -rf "$H/.config/carrel-writer/user/backup"
+sed -i '/oor:path="\/org.openoffice.Office.Recovery/d' "$H/.config/carrel-writer/user/registrymodifications.xcu"
 # Documents as tabs, under sway with Haint Blue's own window settings and carrel-writer itself.
 XR=/tmp/xdg-writer; mkdir -p "$XR"; chown writer "$XR"; chmod 700 "$XR"
 { echo 'output * bg #f6f4ef solid_color'; echo 'output HEADLESS-1 resolution 1366x768'
