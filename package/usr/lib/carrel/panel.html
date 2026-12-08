@@ -31,6 +31,7 @@
            border-radius:6px; padding:4px 10px; cursor:pointer; }
   button.primary { background:var(--acc); border-color:var(--acc); color:var(--bg); }
   button:disabled { opacity:.5; cursor:default; }
+  textarea { font:inherit; width:100%; box-sizing:border-box; min-height:110px; resize:vertical; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:transparent; color:var(--fg); }
   input { font:inherit; flex:1; min-width:0; padding:5px 8px; border:1px solid var(--line); border-radius:6px; background:transparent; color:var(--fg); }
   .form { margin-top:8px; display:flex; gap:6px; }
   .msg { min-height:22px; color:var(--mut); font-size:13px; padding:6px 18px 0; }
@@ -127,6 +128,7 @@
     <li><button data-go="trackpad"><span class="lbl">Trackpad</span><span class="val" id="rv-trackpad"></span><span class="chev">›</span></button></li>
     <li><button data-go="updates"><span class="lbl">Updates</span><span class="val" id="rv-updates"></span><span class="chev">›</span></button></li>
     <li><button data-go="keyholder"><span class="lbl">Keyholder</span><span class="val" id="rv-keyholder"></span><span class="chev">›</span></button></li>
+    <li><button data-go="report"><span class="lbl">Report a problem</span><span class="val" id="rv-report"></span><span class="chev">›</span></button></li>
   </ul>
 </div>
 <div id="tab-wifi">
@@ -149,11 +151,11 @@
 <div id="tab-settings" hidden>
   <section id="looksec">
     <h2><span>How the writing apps look</span></h2>
-    <div class="seg" id="lookseg"><button data-look="paper">Paper</button><button data-look="color">Color</button></div>
+    <div class="seg" id="lookseg"><button data-look="paper">Paper</button><button data-look="color">Color</button><button data-look="dark">Dark</button></div>
     <p class="meta wrap" id="lookhint"></p>
     <h2><span>Focus mode</span></h2>
     <div class="seg" id="focusseg"><button data-focus="true">On: just the page</button><button data-focus="false">Off: the apps as usual</button></div>
-    <p class="meta wrap">In focus mode, the little ghost at the bottom right of Docs and Word opens a small menu: the toolbar back, all your documents, and your other apps. In Writer, View › Toolbars brings the toolbar back. <kbd>⌘</kbd><kbd>⌥</kbd><kbd>E</kbd> switches the look. Writer picks up a change the next time it opens.</p>
+    <p class="meta wrap">In focus mode, the little ghost at the bottom right of Docs and Word opens a small menu: the toolbar back, all your documents, and your other apps. Writer has the same ghost. <kbd>⌘</kbd><kbd>⌥</kbd><kbd>E</kbd> switches between Paper and Color. Writer picks up a change of look the next time it opens.</p>
   </section>
   <section id="clocksec">
     <h2><span>Time zone</span></h2>
@@ -261,6 +263,16 @@
     <pre class="log" id="updlog"></pre>
   </section>
   <section><p class="meta wrap">Haint Blue is made from Debian and other open-source software. <a href="/notices">Open source notices</a></p></section>
+</div>
+<div id="tab-report" hidden>
+  <section>
+    <h2><span>What happened?</span></h2>
+    <textarea id="reporttext" maxlength="4000" placeholder="What you were doing, and what went wrong (or what you'd like Haint Blue to do)."></textarea>
+    <p class="meta wrap">Sent with Haint Blue's version, this Mac's model and Haint Blue's own recent logs. Nothing
+      you've written in Docs, Word or Writer is sent. If you're offline, it waits here and goes once you're back on Wi-Fi.</p>
+    <div class="form" style="justify-content:flex-end"><button class="primary" id="reportgo">Send report</button></div>
+  </section>
+  <section id="reportwaitsec" hidden><div class="status" id="reportwait"></div></section>
 </div>
 <div id="tab-shortcuts" hidden>
   <section>
@@ -463,7 +475,7 @@ async function refreshNetworks(rescan) {
 // ---- tabs (the top bar opens the panel on the right one: #wifi, #bluetooth, #settings,
 // #apps, #keyholder, #shortcuts; #trackpad and #updates are older names). #welcome is the
 // first start: three steps (Wi-Fi, time zone, writing app) instead of the tabs.
-const TABS = ["home", "wifi", "bluetooth", "settings", "apps", "updates", "keyholder", "shortcuts"];
+const TABS = ["home", "wifi", "bluetooth", "settings", "apps", "updates", "keyholder", "report", "shortcuts"];
 // Pages: a tab, its title, and (for the three settings pages) which section of it shows.
 const PAGES = {
   home: { tab: "home", title: "" },
@@ -475,6 +487,7 @@ const PAGES = {
   apps: { tab: "apps", title: "Writing apps" },
   updates: { tab: "updates", title: "Updates" },
   keyholder: { tab: "keyholder", title: "Keyholder" },
+  report: { tab: "report", title: "Report a problem" },
   shortcuts: { tab: "shortcuts", title: "Keyboard shortcuts" },
 };
 const ALIASES = { settings: "home" };
@@ -510,7 +523,36 @@ function showTab(name) {
   if (tab === "settings") { refreshTouchpad(); refreshSound(); refreshTimezone(); refreshLook(); }
   if (tab === "keyholder") refreshKeyholder();
   if (tab === "updates") refreshUpdate(true);
+  if (tab === "report") refreshReport();
 }
+// ---- Report a problem: kept on the Mac, then sent (with the version, the Mac's model and
+// Haint Blue's logs) whenever it's online.
+function waitingText(n) { return n === 1 ? "1 report is waiting to send. It goes once this Mac is online." :
+                                          n + " reports are waiting to send. They go once this Mac is online."; }
+async function refreshReport() {
+  try {
+    const r = await api("/api/report");
+    $("reportwaitsec").hidden = !r.waiting;
+    $("reportwait").textContent = waitingText(r.waiting);
+    $("rv-report").textContent = r.waiting ? r.waiting + " waiting" : "";
+  } catch (e) { /* the page still works; the count fills in next time */ }
+}
+$("reportgo").onclick = async () => {
+  const text = $("reporttext").value.trim();
+  if (!text) { msg("Write a few words about what happened first.", true); $("reporttext").focus(); return; }
+  $("reportgo").disabled = true; msg("Sending…");
+  try {
+    const r = await api("/api/report", { text });
+    if (!r.ok) { msg(r.error || "Couldn't save the report. Try again.", true); return; }
+    $("reporttext").value = "";
+    msg(r.sent ? "Sent. Thank you." : "Saved. It goes once this Mac is online. Thank you.");
+    refreshReport();
+  } catch (e) {
+    msg("Couldn't save the report. Try again.", true);
+  } finally {
+    $("reportgo").disabled = false;
+  }
+};
 $("back").onclick = () => { if (location.hash === "#home") showTab("home"); else location.hash = "home"; };
 document.querySelectorAll("[data-go]").forEach((b) => (b.onclick = () => { location.hash = b.dataset.go; }));
 // Home: each tile and row shows where things stand right now.
@@ -523,6 +565,7 @@ async function refreshHome() {
     get("/api/look", (lk) => homeLook(lk)), get("/api/timezone", (tz) => homeTime(tz)),
     get("/api/touchpad", (tp) => homeTrackpad(tp)), get("/api/apps", (ap) => homeApps(ap)),
     get("/api/keyholder", (kh) => homeKeyholder(kh)), get("/api/bt", (b) => homeBT(b)),
+    get("/api/report", (r) => { $("rv-report").textContent = r.waiting ? r.waiting + " waiting" : ""; }),
   ]);
 }
 function homeUpdate(up) {
@@ -553,7 +596,7 @@ function homeBT(b) {
 }
 $("t-focus").onclick = async () => { const l = await api("/api/look").catch(() => ({})); await setLook({ focus: !l.focus }); refreshHome(); };
 $("t-look").onclick = async () => {
-  const order = ["paper", "color"];
+  const order = ["paper", "color", "dark"];
   const l = await api("/api/look").catch(() => ({}));
   await setLook({ look: order[(order.indexOf(l.look) + 1) % order.length] });
   refreshHome();
@@ -919,8 +962,9 @@ confirmButton("restart", "Restart", "Click again to restart", "Restarting…", "
 const LOOK_HINTS = {
   paper: "Grayscale like e-ink, with Haint Blue wherever the app uses color, on a warm screen.",
   color: "Docs and Word in their usual colors.",
+  dark: "Light words on a dark page in Docs, Word and Writer, on a warm screen: easy on the eyes at night.",
 };
-const LOOK_NAMES = { haint: "Paper", paper: "Paper", color: "Color" };
+const LOOK_NAMES = { haint: "Paper", paper: "Paper", color: "Color", dark: "Dark" };
 function showLook(l) {
   document.querySelectorAll("#lookseg button").forEach((b) => b.classList.toggle("on", b.dataset.look === l.look));
   document.querySelectorAll("#focusseg button").forEach((b) => b.classList.toggle("on", b.dataset.focus === String(l.focus)));
@@ -938,7 +982,7 @@ async function setLook(change) {
 document.querySelectorAll("#lookseg button").forEach((b) => (b.onclick = () => setLook({ look: b.dataset.look })));
 document.querySelectorAll("#focusseg button").forEach((b) => (b.onclick = () => setLook({ focus: b.dataset.focus === "true" })));
 $("paper").onclick = async () => {
-  const order = ["paper", "color"];
+  const order = ["paper", "color", "dark"];
   let l = {};
   try { l = await api("/api/look"); } catch (e) {}
   await setLook({ look: order[(order.indexOf(l.look) + 1) % order.length] });

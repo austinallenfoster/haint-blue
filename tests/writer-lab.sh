@@ -34,7 +34,7 @@ m[\"write_settings\"](\"$1\", \"$2\" == \"on\")'"
 Xvfb :99 -screen 0 1440x900x24 >/dev/null 2>&1 &
 sleep 2
 picture() {   # name
-  su writer -c "cd $H && DISPLAY=:99 SAL_USE_VCLPLUGIN=gtk3 GDK_BACKEND=x11 dbus-launch soffice -env:UserInstallation=$PROFILE --nologo --writer" >"$OUT/$1.log" 2>&1 &
+  su writer -c "cd $H && ${GTK_THEME:+GTK_THEME=$GTK_THEME }DISPLAY=:99 SAL_USE_VCLPLUGIN=gtk3 GDK_BACKEND=x11 dbus-launch soffice -env:UserInstallation=$PROFILE --nologo --writer" >"$OUT/$1.log" 2>&1 &
   sleep 30
   DISPLAY=:99 import -window root "$OUT/$1.png" 2>/dev/null
   pkill -u writer -f soffice.bin; sleep 3; pkill -9 -u writer -f soffice.bin; sleep 1
@@ -43,6 +43,8 @@ picture() {   # name
 }
 settings paper on;  picture focus-paper
 settings color off; picture regular-color
+# Dark last: the settings read back below are the dark look's (LibreOffice's own dark appearance).
+settings dark off;  GTK_THEME=Adwaita:dark picture regular-dark
 cp "$H/.config/carrel-writer/user/registrymodifications.xcu" "$OUT/" 2>/dev/null
 
 # The effective settings, read through LibreOffice itself (a separate headless copy).
@@ -73,7 +75,8 @@ checks = [
   ("/org.openoffice.Setup/Office/Factories/org.openoffice.Setup:Factory['com.sun.star.text.TextDocument']", "ooSetupFactoryDefaultFilter", "MS Word 2007 XML"),
   ("/org.openoffice.Office.Common/Misc", "ShowTipOfTheDay", False),
   ("/org.openoffice.Office.Common/Misc", "UseDocumentOOoLockFile", False),
-  ("/org.openoffice.Office.Common/Misc", "SymbolStyle", "colibre"),
+  ("/org.openoffice.Office.Common/Misc", "SymbolStyle", ("colibre_dark", "sifr_dark", "colibre")),
+  ("/org.openoffice.Office.Common/Misc", "ApplicationAppearance", 2),
   ("/org.openoffice.Office.Writer/Layout/Window", "HorizontalRuler", True),
   ("/org.openoffice.Office.Paths/Paths/org.openoffice.Office.Paths:NamedPath['Work']", "WritePath", "file:///home/writer/Writing"),
   ("/org.openoffice.Office.Paths/Paths/org.openoffice.Office.Paths:NamedPath['Backup']", "WritePath", "file:///home/writer/Writing/Backups"),
@@ -81,7 +84,7 @@ checks = [
 bad = 0
 for path, prop, want in checks:
     got = get(path, prop)
-    good = got == want
+    good = got in want if isinstance(want, tuple) else got == want
     bad += not good
     print(("ok    " if good else "FAIL  ") + f"{path.split('/')[-1]}/{prop} = {got!r}" + ("" if good else f" (wanted {want!r})"))
 sys.exit(1 if bad else 0)
@@ -89,7 +92,7 @@ PY
 [[ ${PIPESTATUS[0]} == 0 ]] && ok "Writer's settings hold" || bad "Some Writer settings don't hold (settings.txt)"
 pkill -u writer -f soffice.bin
 # The pictures show Writer (a window, not an empty screen).
-for p in focus-paper regular-color; do
+for p in focus-paper regular-color regular-dark; do
   n=$(convert "$OUT/$p.png" -format '%k' info: 2>/dev/null || echo 0)
   if (( n > 50 )); then ok "$p: Writer drew a window ($n colors)"; else bad "$p: empty screen"; fi
 done

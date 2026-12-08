@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-07. Short and current: what's released, verified, open, waiting.
+Updated 2026-12-08. Short and current: what's released, verified, open, waiting.
 
 **Before finishing any task, update this file:**
 - [ ] Versions: what's on `test/next` and `main`, and whether CI is green.
@@ -12,8 +12,10 @@ Updated 2026-12-07. Short and current: what's released, verified, open, waiting.
 ## Versions
 
 - `main`: **1.66** (official, on R2 `latest/`).
-- `test/next`: **1.81.3** (CI pending; the test release is out ~10 min after the push, still
-  being tested until green): 2.0's first batch: the panel closes when you click away or switch
+- `test/next`: **1.81.4** (CI pending; out ~10 min after the push, still being tested until
+  green): Dark, a third look (Docs, Word, Writer; the warm tint stays on); "Report a problem"
+  in the panel (kept on the Mac, sent when online; add-on 2.6).
+  1.81.3 (CI green, test release): 2.0's first batch: the panel closes when you click away or switch
   apps; the keyholder's terminal follows across apps until `exit`; a brightness meter in the
   bar (the sun and the volume's meter); Writer's ghost bottom right, with Focus mode switching
   live. New dependency: `python3-gi-cairo`.
@@ -22,6 +24,17 @@ Updated 2026-12-07. Short and current: what's released, verified, open, waiting.
   together as 2.0 after testing the small things.
 
 ## Verified
+
+- Locally (1.81.4): the add-on's dark look in headless Chrome (`look-test.sh`, a dark case);
+  Writer's dark look by screenshot (LibreOffice 24.2: dark menus, bars and page, light text);
+  the panel's Report a problem page and three looks rendered; reports kept, sent when online,
+  oldest first, refused ones set aside (`report-test.py`); the report service with a stand-in
+  GitHub (`tools/report-worker/test.mjs`: an issue each, no mentions, 10 a day per Mac).
+
+- In CI (1.81.3): both VMs (the panel closes on a switch to another app's screen; the
+  keyholder's terminal is sticky) and both installer routes; Writer lab: the ghost's place
+  and its live Focus mode switch. (The USB installer job sat ~50 min in its tool-install step,
+  on GitHub's side, then passed.)
 
 - On the 2017 13" Air (1.74): starts in about 3 s, no long Apple logo (stale "Mac OS X"
   start entries removed). Startup splash, backlight and installer screen good since
@@ -84,15 +97,17 @@ Updated 2026-12-07. Short and current: what's released, verified, open, waiting.
 
 ## Open, in this order
 
-1. **Next:** 1.81.3's CI (main: VM checks for the panel closing and the sticky terminal;
-   Writer lab: the ghost's place and live switch). Then Austin on the Macs: the panel closes
+1. **Next:** 1.81.4's CI (Writer lab: LibreOffice's dark appearance reads back as 2 on
+   Debian 13's LibreOffice, and a picture). Austin finishes the report service
+   (`tools/report-worker/README.md`; its address, haint-blue-reports.foster-austin.workers.dev,
+   is in `package/usr/lib/carrel/report-url`): then send a test report from a Mac and see the
+   issue arrive. Then Austin on the Macs: Dark in all three apps (Writer's after it reopens); a
+   report, online and offline (it goes once back on Wi-Fi). And 1.81.3's: the panel closes
    on a click outside it and on ⌘-Tab; the terminal follows across apps; the brightness keys
    show the sun and a meter; Writer's ghost bottom right (in focus mode), its Focus mode
-   switch live, and lifted over the status bar while it shows. Then QA on 1.81.2 and 1.81.3.
-2. **2.0, still to build:** dark mode (a third look in the panel, all three apps); the
-   "Report a problem" button (panel, queued on the Mac, sent to a Cloudflare Worker that files
-   issues in a private GitHub repo; Austin sets up the repo, a token for issues only, and
-   the Worker; version, Mac model and recent Haint Blue logs attached); waking from sleep
+   switch live, and lifted over the status bar while it shows. The report service is set up
+  (Worker deployed with `REPO` and `GITHUB_TOKEN`; no `LIMITS` binding yet). Then QA on 1.81.2 to 1.81.4.
+2. **2.0, still to build:** waking from sleep
    (lid open, trackpad click): waiting on Austin's photo of `/proc/acpi/wakeup`,
    `/sys/power/mem_sleep` and the USB wakeup flags (lid sleeps, opening doesn't wake, a key
    does; s2idle, not deep).

@@ -4,6 +4,8 @@
 //          selections, its blue buttons), which comes out in Haint Blue; the screen also
 //          goes warm (carrel-paper)
 //   color  as the app comes
+//   dark   light words on a dark page: the page's colors turned over, with their hues kept
+//          (blue stays blue), at a dark gray rather than black; the screen goes warm too
 // The look is a color filter over the page (and Word's editor frame), so nothing inside the
 // app has to be restyled. ("haint", the old default, is the paper look now.)
 // Focus mode: just the page, on a quiet gray desk. In Google Docs that's Docs' own minimal
@@ -75,7 +77,7 @@
   svgEl("feComposite", { in: "both", in2: "SourceGraphic", operator: "in" }, flt);
 
   const lookStyle = document.createElement("style");
-  const LOOKS = { paper: "url(#haint-paper)" };
+  const LOOKS = { paper: "url(#haint-paper)", dark: "invert(0.88) hue-rotate(180deg)" };
   // Where the filter goes. A page that holds the app in a big frame (Word, both its outer
   // page and the Office page around the editor) can't color that frame through its own
   // filter (the frame is laid out outside it), so the page filters everything but the frame,
@@ -512,7 +514,7 @@
       if (minimal && onEdit) { docsGo(true); if (!broken) return; }
       if (!minimal && docsMinimal()) { docsGo(false); if (!broken) return; }
     }
-    const look = s.look === "color" ? "color" : "paper";
+    const look = s.look === "color" || s.look === "dark" ? s.look : "paper";
     if (TOP || WORD_FRAME) {
       put(filters, look === "paper", document.documentElement);
       const css = lookCss(look);

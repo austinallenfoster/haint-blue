@@ -34,6 +34,8 @@ check python3 -I tests/curtain-test.py       # the backlight curtain: which regi
 check sh -c "! grep -lE '^ExecStart=(/usr)?/bin/sleep' package/usr/lib/systemd/system/*.service"
 check python3 -I tests/backlight-test.py     # the curtain lifted: noted at startup, faded up in the session, the safety net
 check python3 -I tests/sound-test.py         # the volume keys, the bar's speaker, the start and shut-down sounds
+check python3 -I tests/report-test.py        # Report a problem: kept on the Mac, sent when online, oldest first
+check node tools/report-worker/test.mjs      # the report service: an issue per report, limits, no mentions
 # Broadcom's Wi-Fi driver only for a Broadcom Wi-Fi chip (not Broadcom's Ethernet or card reader).
 wifi_case() {   # expected, then vendor:class pairs of a pretend machine
   local want=$1 root d i=0; shift

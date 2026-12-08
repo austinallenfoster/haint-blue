@@ -1,0 +1,137 @@
+#!/usr/bin/env python3
+"""Report a problem (the panel's /api/report): a report is kept on the Mac first, then sent to
+the report service (tools/report-worker) whenever the Mac is online, oldest first. Offline, or
+"too many today" (429), it waits; a report the service will never take (400, 413) is set aside
+so it doesn't hold up the rest. Sent with the version, the Mac's model and Haint Blue's logs.
+The service itself: node tools/report-worker/test.mjs."""
+import importlib.machinery
+import importlib.util
+import io
+import json
+import os
+import sys
+import tempfile
+import urllib.error
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+tmp = Path(tempfile.mkdtemp())
+(tmp / "lib").mkdir()
+(tmp / "state").mkdir()
+os.environ["CARREL_LIB_DIR"] = str(tmp / "lib")
+os.environ["CARREL_STATE_DIR"] = str(tmp / "state")
+src = ROOT / "package/usr/lib/carrel/panel-server.py"
+loader = importlib.machinery.SourceFileLoader("panel_server", str(src))
+p = importlib.util.module_from_spec(importlib.util.spec_from_loader("panel_server", loader))
+loader.exec_module(p)
+
+fail = 0
+
+
+def check(ok, what):
+    global fail
+    print(("ok    " if ok else "FAIL  ") + what)
+    fail |= not ok
+
+
+ran = []
+
+
+def fake_run(args, timeout=45):
+    ran.append(args)
+    if args[0] == "dpkg-query":
+        return 0, "1.81.4", ""
+    if args[0] == "journalctl":
+        return 0, "2026-12-08T09:00:00-0600 mac carrel-app[1]: started docs\n", ""
+    return 0, "", ""
+
+
+p.run = fake_run
+p.mac_model = lambda: "MacBookAir7,2"
+
+answers = []          # what the service answers, one per request: a status, or "offline"
+sent = []
+
+
+class Reply(io.BytesIO):
+    status = 200
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+
+def fake_urlopen(req, timeout=0):
+    a = answers.pop(0) if answers else "offline"
+    if a == "offline":
+        raise urllib.error.URLError("no network")
+    if a != 200:
+        raise urllib.error.HTTPError(req.full_url, a, "no", {}, io.BytesIO(b"{}"))
+    sent.append(json.loads(req.data))
+    check(req.headers.get("X-haint-blue") == "1", "the request says it's from Haint Blue")
+    return Reply(b'{"ok": true}')
+
+
+p.urllib.request.urlopen = fake_urlopen
+reports = tmp / "state/reports"
+waiting = lambda: sorted(x.name for x in reports.glob("*.json")) if reports.exists() else []
+
+# Nothing written: nothing kept.
+r = p.save_report({"text": "   "})
+check(not r["ok"] and not waiting(), "an empty report is refused, nothing kept")
+
+# No service set (no report-url in the package): kept on the Mac.
+r = p.save_report({"text": "Writer froze when I closed the lid"})
+check(r["ok"] and not r["sent"] and r["queued"] == 1 and len(waiting()) == 1, "with no service, the report waits on the Mac")
+kept = json.loads((reports / waiting()[0]).read_text())
+check(kept["version"] == "1.81.4" and kept["model"] == "MacBookAir7,2" and "started docs" in kept["logs"],
+      "it carries the version, the Mac's model and Haint Blue's logs")
+check(any(a[0] == "journalctl" and "-u" in a for a in ran) and any(a[0] == "journalctl" and "-t" in a for a in ran),
+      "the logs: Haint Blue's services and its own programs")
+check(oct(reports.stat().st_mode & 0o777) == "0o700", "the reports folder is the panel's alone")
+
+(tmp / "lib/report-url").write_text("https://reports.example.workers.dev\n")
+
+# Offline: still waits.
+r = p.save_report({"text": "Second problem"})
+check(r["ok"] and not r["sent"] and r["queued"] == 2, "offline, both wait")
+
+# Online: both go, oldest first.
+answers[:] = [200, 200]
+check(p.send_reports() and not waiting(), "back online, both are sent")
+check([s["text"] for s in sent] == ["Writer froze when I closed the lid", "Second problem"], "oldest first")
+
+# Sent straight away when online.
+answers[:] = [200]
+r = p.save_report({"text": "Third"})
+check(r["sent"] and r["queued"] == 0, "online, a new report goes at once")
+
+# Too many today: waits for later.
+answers[:] = [429]
+r = p.save_report({"text": "Fourth"})
+check(not r["sent"] and len(waiting()) == 1, "429: the report waits")
+
+# One the service will never take is set aside, and the next still goes.
+bad = reports / waiting()[0]
+answers[:] = [400]
+r = p.save_report({"text": "Fifth"})
+answers[:] = [200]
+check(p.send_reports() and not waiting(), "a refused report doesn't hold up the next")
+check(bad.with_suffix(".rejected").exists(), "the refused one is set aside, not lost")
+
+# Long words are cut to what the service takes.
+answers[:] = [200]
+p.save_report({"text": "x" * 9000})
+check(len(sent[-1]["text"]) == 4000, "a report's words: at most 4000 characters")
+
+# No https address: never sent anywhere.
+(tmp / "lib/report-url").write_text("http://reports.example\n")
+check(p.report_url() == "", "only an https address is used")
+
+# The panel's page asks the panel for the count.
+html = (ROOT / "package/usr/lib/carrel/panel.html").read_text()
+check('data-go="report"' in html and 'id="tab-report"' in html and '"/api/report"' in html, "the panel has the page and its row")
+
+sys.exit(fail)

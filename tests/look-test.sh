@@ -28,6 +28,7 @@ window.chrome = { runtime: { lastError: null, getURL: (p) => p,
 <script>setTimeout(() => {
   const c = getComputedStyle(document.getElementById("docs-chrome")).display;
   const veil = !!document.getElementById("haint-paper") && [...document.querySelectorAll("style")].some((s) => s.textContent.includes("url(#haint-paper)"));
+  const dark = [...document.querySelectorAll("style")].some((s) => /filter: invert\(0\.88\) hue-rotate\(180deg\)/.test(s.textContent));
   const button = !!document.querySelector("button.haint-ghost[aria-label]");
   const gray = false;
   const g = document.querySelector("button.haint-ghost");
@@ -36,7 +37,7 @@ window.chrome = { runtime: { lastError: null, getURL: (p) => p,
   const sc = document.querySelector(".kix-appview-editor");
   const pad = getComputedStyle(sc).paddingTop + "/" + sc.getBoundingClientRect().height;
   const grid = getComputedStyle(document.querySelector('[aria-label="Google apps"]')).display;
-  document.getElementById("out").textContent = "RESULT min=" + min + " chrome=" + c + " veil=" + veil + " button=" + button + " gray=" + gray + " state=" + label + " scroller=" + pad + " grid=" + grid;
+  document.getElementById("out").textContent = "RESULT min=" + min + " chrome=" + c + " veil=" + veil + (dark ? " dark=true" : "") + " button=" + button + " gray=" + gray + " state=" + label + " scroller=" + pad + " grid=" + grid;
 }, 3500);</script></body></html>
 HTML
 }
@@ -51,6 +52,7 @@ page old-haint haint true false 600px;     run old-haint "min=true chrome=none v
 page paper-regular paper false false 600px; run paper-regular "min=false chrome=block veil=true button=false gray=false state=none scroller=0px/300 grid=none"
 page toolbar-back paper true true 600px;   run toolbar-back "min=false chrome=block veil=true button=true gray=false state=toolbar scroller=0px/300 grid=none"
 page color-focus color true false 600px;   run color-focus "min=true chrome=none veil=false button=true gray=false state=focus scroller=0px/300 grid=none"
+page dark-focus dark true false 600px;     run dark-focus "min=true chrome=none veil=false dark=true button=true gray=false state=focus scroller=0px/300 grid=none"
 page writing-hidden paper true false "40px !important"; run writing-hidden "min=true chrome=block veil=true button=false gray=false state=none scroller=0px/300 grid=none"
 # Docs' home page: the ghost is there too (it sets whether documents open in focus mode).
 page docs-home paper true false 600px /document/u/0/;   run docs-home "min=false chrome=block veil=true button=true gray=false state=focus scroller=0px/300 grid=none"

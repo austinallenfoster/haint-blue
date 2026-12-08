@@ -44,3 +44,13 @@ mirror the installed system.
   `python3-gi-cairo`.
 - The brightness keys run `bin/carrel-brightness`, which tells the bar (a tick, as for the
   volume): the sun (U+E006 in the icon font, `tools/icon-font`) with the volume's meter.
+- The looks: Paper, Color and Dark (`/var/lib/carrel/look`). Dark is a filter in the add-on
+  (Docs and Word), LibreOffice's own dark appearance with GTK's dark theme for Writer (it
+  takes effect the next time Writer opens), and a dark strip for Writer's tabs. The warm
+  screen tint (`bin/carrel-paper`) is on with Paper and Dark, off with Color (Austin: less
+  blue light at night).
+- Report a problem: `panel-server.py` keeps each report in `/var/lib/carrel/reports` (0700),
+  then sends it to the address in `report-url` (this folder; `https://` only) whenever the Mac
+  is online, oldest first, every 15 minutes. The service is `tools/report-worker` (a
+  Cloudflare Worker that files a GitHub issue). Without `report-url`, reports only wait: 2.0
+  must not ship without it. Reports carry Haint Blue's own logs, never what's written.

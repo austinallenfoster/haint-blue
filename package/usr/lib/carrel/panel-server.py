@@ -17,6 +17,8 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
+import urllib.error
+import urllib.request
 
 PORT = int(os.environ.get("CARREL_PANEL_PORT", "8099"))
 HTML_PATH = os.environ.get("CARREL_PANEL_HTML", "/usr/lib/carrel/panel.html")
@@ -53,10 +55,10 @@ RUN_DIR = os.environ.get("CARREL_RUN_DIR", "/run/carrel")
 PORTAL_FLAG = os.path.join(RUN_DIR, "portal-request")
 STATE_DIR = os.environ.get("CARREL_STATE_DIR", "/var/lib/carrel")
 PAPER_FILE = os.path.join(STATE_DIR, "paper-mode")   # before 1.12: "on" = the paper look
-LOOK_FILE = os.path.join(STATE_DIR, "look")           # paper or color
+LOOK_FILE = os.path.join(STATE_DIR, "look")           # paper, color or dark
 FOCUS_FILE = os.path.join(STATE_DIR, "focus")         # on: Docs and Word show just the page
 TOUR_FILE = os.path.join(STATE_DIR, "tour-seen")      # the focus-mode tour was shown (once, any app)
-LOOKS = ("paper", "color")
+LOOKS = ("paper", "color", "dark")
 ALLOWED_HOSTS = {f"127.0.0.1:{PORT}", f"localhost:{PORT}"}
 APPS_DIR = os.environ.get("CARREL_APPS_DIR", os.path.join(LIB_DIR, "apps"))
 DEFAULT_APP_FILE = os.path.join(STATE_DIR, "default-app")
@@ -161,6 +163,120 @@ update_info = {"available": "", "fingerprint": "", "checked": 0, "error": ""}
 def installed_version():
     rc, out, _ = run(["dpkg-query", "-W", "-f", "${Version}", "carrel"], timeout=10)
     return out.strip() if rc == 0 else "unknown"
+
+
+# ---- Reports ("Report a problem"): kept on the Mac first, then sent whenever it's online, to
+# Haint Blue's report service (a small Cloudflare Worker that files each one as an issue in a
+# private GitHub repo: tools/report-worker). Its address is REPORT_URL_FILE (in the package);
+# without one, reports wait on the Mac. Sent with the version, the Mac's model and Haint
+# Blue's recent logs; never anything written in the apps.
+REPORT_DIR = os.path.join(STATE_DIR, "reports")
+REPORT_URL_FILE = os.path.join(LIB_DIR, "report-url")
+report_lock = threading.Lock()
+
+
+def report_url():
+    try:
+        with open(REPORT_URL_FILE) as fh:
+            url = fh.read().strip()
+        return url if url.startswith("https://") else ""
+    except OSError:
+        return ""
+
+
+def report_logs():
+    """Haint Blue's own recent logs: its services and programs this start, what has failed,
+    and Writer's log (file names at most, never what's in them). At most about 48 KB."""
+    import pwd
+    parts, lines = [], []
+    base = ["journalctl", "-b", "--no-pager", "-q", "-o", "short-iso", "-n", "250"]
+    for match in (["-u", "carrel*", "-u", "greetd"],             # its services
+                  ["-t", "carrel-app", "-t", "carrel-start", "-t", "carrel-paper", "-t", "carrel-backlight"]):
+        rc, out, _ = run(base + match, timeout=20)
+        if rc == 0:
+            lines += out.splitlines()
+    parts.append("== journal (Haint Blue, this start) ==\n" + ("\n".join(sorted(set(lines))) or "(nothing)"))
+    rc, out, _ = run(["systemctl", "--failed", "--no-legend", "--no-pager"], timeout=10)
+    parts.append("== failed services ==\n" + (out.strip() or "(none)"))
+    try:
+        user = pwd.getpwnam(read_conf().get("WRITER_USER", "writer"))
+        with open(f"/run/user/{user.pw_uid}/carrel-writer.log", errors="replace") as fh:
+            parts.append("== Writer ==\n" + "".join(fh.readlines()[-150:]))
+    except (OSError, KeyError):
+        pass
+    text = "\n\n".join(parts)
+    return text[-48000:]
+
+
+def mac_model():
+    try:
+        with open("/sys/class/dmi/id/product_name") as fh:
+            return fh.read().strip()
+    except OSError:
+        return "unknown"
+
+
+def queued_reports():
+    try:
+        return sorted(glob.glob(os.path.join(REPORT_DIR, "*.json")))
+    except OSError:
+        return []
+
+
+def save_report(body):
+    text = str(body.get("text") or "").strip()
+    if not text:
+        return {"ok": False, "error": "Write a few words first."}
+    os.makedirs(REPORT_DIR, mode=0o700, exist_ok=True)
+    made = time.strftime("%Y-%m-%dT%H:%M:%S%z")
+    report = {"id": f"{time.time_ns()}-{random.randrange(16**6):06x}", "text": text[:4000],   # sorts oldest first
+              "version": installed_version(), "model": mac_model(), "made": made, "logs": report_logs()}
+    path = os.path.join(REPORT_DIR, report["id"] + ".json")
+    with open(path + ".new", "w") as fh:
+        json.dump(report, fh)
+    os.replace(path + ".new", path)
+    sent = send_reports()
+    return {"ok": True, "sent": sent and not os.path.exists(path), "queued": len(queued_reports())}
+
+
+def send_reports():
+    """Sends what's waiting, oldest first; stops at the first that doesn't go (offline). True
+    if everything went."""
+    url = report_url()
+    if not url:
+        return False
+    with report_lock:
+        for path in queued_reports():
+            try:
+                with open(path) as fh:
+                    data = fh.read().encode()
+                req = urllib.request.Request(url, data=data, method="POST", headers={
+                    "Content-Type": "application/json", "X-Haint-Blue": "1",
+                    "User-Agent": f"Haint Blue {installed_version()}"})
+                with urllib.request.urlopen(req, timeout=20) as r:
+                    ok = 200 <= r.status < 300 and json.load(r).get("ok")
+            except urllib.error.HTTPError as exc:
+                if exc.code in (400, 413):     # the service will never take this one: set it aside
+                    os.replace(path, path[:-5] + ".rejected")
+                    continue
+                ok = False                     # 429 (too many today) and the rest: try again later
+            except (OSError, ValueError):
+                ok = False
+            if not ok:
+                return False
+            os.remove(path)
+    return True
+
+
+def report_sender():
+    """Every 15 minutes, what's waiting goes out (once the Mac is online again)."""
+    while True:
+        time.sleep(900)
+        if queued_reports():
+            try:
+                send_reports()
+            except Exception:                 # never let the sender die
+                pass
 
 
 def check_update():
@@ -1245,6 +1361,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, {"on": paper_on()})
         if url.path == "/api/look":
             return self.send(200, look_status())
+        if url.path == "/api/report":
+            return self.send(200, {"waiting": len(queued_reports()), "service": bool(report_url())})
         if url.path == "/api/connectivity":
             args = ["nmcli", "networking", "connectivity"]
             if parse_qs(url.query).get("check") == ["1"]:
@@ -1282,7 +1400,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.trusted(api=True):
             return self.send(403, {"error": "forbidden"})
         try:
-            length = max(0, min(int(self.headers.get("Content-Length") or 0), 4096))
+            length = max(0, min(int(self.headers.get("Content-Length") or 0), 16384))   # a report's words
             body = json.loads(self.rfile.read(length) or b"{}")
             if not isinstance(body, dict):
                 raise ValueError
@@ -1298,6 +1416,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, set_paper(bool(body.get("on"))))
         if path == "/api/look":
             return self.send(200, set_look(body))
+        if path == "/api/report":              # "Report a problem"
+            return self.send(200, save_report(body))
         if path == "/api/tour":                # the focus-mode tour was shown: not again, in any app
             _write_state(TOUR_FILE, "seen")
             return self.send(200, {"ok": True})
@@ -1439,4 +1559,5 @@ class Server(ThreadingHTTPServer):
 
 if __name__ == "__main__":
     threading.Thread(target=update_checker, daemon=True).start()
+    threading.Thread(target=report_sender, daemon=True).start()
     Server(("127.0.0.1", PORT), Handler).serve_forever()

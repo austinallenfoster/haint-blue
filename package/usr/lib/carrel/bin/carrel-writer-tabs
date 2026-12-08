@@ -34,6 +34,23 @@ button.close { background: transparent; border: none; box-shadow: none; padding:
 button.close:hover { background: #dcd8cf; color: #1d1c1a; }
 """
 
+# The dark look: the strip in Writer's dark (its menus and bars, GTK's dark theme).
+DARK_CSS = b"""
+window { background: #303030; }
+eventbox.tab { color: #b5b0a7; }
+eventbox.tab:hover { background: #3a3a3a; }
+eventbox.tab.active { background: #242424; color: #f4f1ea; }
+button.close { color: #9b968d; }
+button.close:hover { background: #454545; color: #f4f1ea; }
+"""
+
+
+def dark_look():
+    try:
+        return open("/var/lib/carrel/look").read().strip() == "dark"
+    except OSError:
+        return False
+
 
 def tab_name(title):
     return EXTENSIONS.sub("", TITLE_TAIL.sub("", title or "")).strip() or "Untitled"
@@ -82,7 +99,7 @@ class TabBar(Gtk.Window):
         self.set_default_size(width, HEIGHT)
         self.set_size_request(width, HEIGHT)
         style = Gtk.CssProvider()
-        style.load_from_data(CSS)
+        style.load_from_data(CSS + (DARK_CSS if dark_look() else b""))
         Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), style, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
         self.box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
         self.box.get_style_context().add_class("tabs")

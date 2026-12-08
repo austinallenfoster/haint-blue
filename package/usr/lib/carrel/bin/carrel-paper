@@ -1,8 +1,9 @@
 #!/bin/bash
 # Haint Blue's looks for Docs and Word: Paper (the default: grayscale with Haint Blue
 # accents, and a warm screen) or Color. The browser add-on draws them; this keeps the warm screen
-# tint (gammastep) in step with the Paper look.
-#   carrel-paper toggle   the other look: Paper or Color (Cmd+Option+E)
+# tint (gammastep) in step with the look: warm with Paper and Dark (less blue light at night),
+# none with Color.
+#   carrel-paper toggle   the other look: Paper or Color (Cmd+Option+E; from Dark, Paper)
 #   carrel-paper apply    match the screen tint to the saved look
 #   carrel-paper reveal   lift the startup logo; with Paper, in the same frame the tint arrives
 #   carrel-paper down     shutting down: the logo back, in the same frame the tint leaves
@@ -14,12 +15,12 @@ SHOWN=$RUN/carrel-shown          # the startup logo has lifted (carrel-start, or
 GOING_DOWN=$RUN/carrel-going-down
 PORT=${CARREL_PANEL_PORT:-8099}   # fixed: the browser add-on is built to talk to this port
 
-look() { local l; l=$(cat "$LOOK" 2>/dev/null); case $l in color) echo color ;; *) echo paper ;; esac; }
+look() { local l; l=$(cat "$LOOK" 2>/dev/null); case $l in color|dark) echo "$l" ;; *) echo paper ;; esac; }
 
 tinted() { pgrep -u "$(id -u)" -x gammastep >/dev/null; }
 
 apply() {
-  if [[ $(look) == paper ]]; then
+  if [[ $(look) != color ]]; then
     [[ -e $SHOWN && ! -e $GOING_DOWN ]] || return 0
     if command -v gammastep >/dev/null && ! tinted; then
       # Same warm temperature day and night, no fading: a constant paper tone.
@@ -32,7 +33,7 @@ apply() {
 
 reveal() {
   touch "$SHOWN"
-  if [[ $(look) == paper ]] && command -v gammastep >/dev/null && ! tinted; then
+  if [[ $(look) != color ]] && command -v gammastep >/dev/null && ! tinted; then
     # A sway without the "gamma" form says no: then the logo just lifts.
     swaymsg startup_cover off gamma >/dev/null 2>&1 || swaymsg startup_cover off >/dev/null 2>&1
     apply
