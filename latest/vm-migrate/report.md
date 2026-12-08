@@ -1,4 +1,4 @@
-## VM test: migrate (2026-12-08 02:48Z, package carrel_1.81.2_all.deb)
+## VM test: migrate (2026-12-08 04:01Z, package carrel_1.81.2_all.deb)
 
 - ✅ Debian 13 machine up
 - ✅ Haint Blue 1.4 installed
@@ -11,7 +11,7 @@
 - ✅ First start asks which app to open (panel showing)
 - ✅ Chose Docs for power-on
 - ✅ Paper look on the sign-in page (0 red pixels)
-- ✅ carrel-splash.service puts the startup picture up in a real start (the driver's card after 0 ms, its screen after 0 ms)
+- ✅ carrel-splash.service puts the startup picture up in a real start (the driver's card after 1 ms, its screen after 1 ms)
 - ✅ Haint Blue's sway installed, and apt keeps it (1.10.1-2+carrel1.81.2)
 - ✅ Haint Blue's wlroots installed, and apt keeps it (0.18.2-3+carrel1.81.2)
 - ✅ Sway starts with the boot screen's picture
@@ -67,7 +67,7 @@
 - ✅ The top bar shows the volume for a moment (287 then 170 bright pixels)
 - ✅ Mute key: sound off, and the speaker with a slash stays in the bar
 - ✅ The start sound plays
-- ✅ The sounds reach the speakers (569344 to 1601536 bytes recorded)
+- ✅ The sounds reach the speakers (573440 to 1601536 bytes recorded)
 - ✅ Sounds off in the panel: none play
 - ✅ The backlight curtain is in the startup image (its script and its program)
 - ✅ The curtain left QEMU's screen alone (not Intel graphics: nothing to do)

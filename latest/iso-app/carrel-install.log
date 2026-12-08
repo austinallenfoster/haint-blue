@@ -2,7 +2,7 @@
 [1m==> 1/4  Turning on Debian's software sources (with non-free, for the MacBook Wi-Fi driver)[0m
 
 [1m==> 2/4  Getting Haint Blue 1.81.2[0m
-  [32m✓[0m Haint Blue 1.81.2 package (fingerprint d8763efd9af5)
+  [32m✓[0m Haint Blue 1.81.2 package (fingerprint 80a7e54da222)
 
 [1m==> 3/4  Installing (10-20 minutes the first time; the Wi-Fi driver gets compiled)[0m
 Ign:1 file:/var/cache/carrel-repo ./ InRelease
