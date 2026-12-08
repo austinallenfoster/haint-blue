@@ -240,7 +240,7 @@
                 "width": 1050,
                 "height": 780
               },
-              "name": "Google Docs",
+              "name": "Google Docs: Sign-in",
               "window": null,
               "nodes": [],
               "floating_nodes": [],
@@ -249,7 +249,7 @@
               "sticky": false,
               "floating": "auto_off",
               "scratchpad_state": "none",
-              "pid": 5622,
+              "pid": 5624,
               "app_id": "chrome-docs.google.com__document_u_0_-Default",
               "visible": true,
               "max_render_time": 0,
