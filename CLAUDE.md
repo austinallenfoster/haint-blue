@@ -45,6 +45,12 @@ VM and installer tests (`tests/vm-test.sh`, `tests/iso-test.sh`) need KVM: CI on
   full CI suite passed on that commit (the settings ask him first).
 - Raise `VERSION` and `CARREL_VERSION=` in `carrel-setup.sh` together for any push that
   changes what installs. Raise the add-on's manifest version for any add-on change.
+- Versions until the 2.0 release: **1.81.x** (1.81.1, 1.81.2, …). Updates compare versions the
+  Debian way (`dpkg --compare-versions`): 1.8.x would sort below 1.81 and never install.
+- A test branch's test release is published about 10 minutes after a push (the `preview` job,
+  after static and sway), before the VMs and installer tests: tell Austin "out, still being
+  tested" until the run is green. One version per green run: a cancelled run can already have
+  published its version.
 - **Wait for a CI run to finish before pushing again**: a push cancels the run in progress.
 - Be efficient with Austin's time: before a push, run only the checks for what changed (CI's
   static job runs the whole of `static.sh` first and fails within ~5 min); never run the

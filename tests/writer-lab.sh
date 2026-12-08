@@ -72,6 +72,7 @@ checks = [
   ("/org.openoffice.Office.ExtensionManager/ExtensionSecurity", "DisableExtensionInstallation", True),
   ("/org.openoffice.Setup/Office/Factories/org.openoffice.Setup:Factory['com.sun.star.text.TextDocument']", "ooSetupFactoryDefaultFilter", "MS Word 2007 XML"),
   ("/org.openoffice.Office.Common/Misc", "ShowTipOfTheDay", False),
+  ("/org.openoffice.Office.Common/Misc", "UseDocumentOOoLockFile", False),
   ("/org.openoffice.Office.Common/Misc", "SymbolStyle", "colibre"),
   ("/org.openoffice.Office.Writer/Layout/Window", "HorizontalRuler", True),
   ("/org.openoffice.Office.Paths/Paths/org.openoffice.Office.Paths:NamedPath['Work']", "WritePath", "file:///home/writer/Writing"),
@@ -209,6 +210,39 @@ elif [[ $seen != writer:* ]]; then bad "After a crash: the recovery window opene
 elif [[ $(sort -u <<<"$samples" | grep -c .) != 1 ]]; then bad "After a crash: the recovery window moved or flickered (recovery-15s.txt)"
 else ok "After a crash, another screen showing: the recovery window opens on Writer's screen and stays ($seen)"; fi
 [[ $focused == docs ]] && ok "And the screen showing stays as it was" || bad "The screen showing changed to $focused"
+
+# After a power cut, LibreOffice's lock files are empty (written without fsync; QA, 1.81): an
+# empty settings lock asked whether another instance used them ("No" quit, at every start), and
+# an empty .~lock beside the document called it corrupted and opened it read-only. Now: Writer
+# opens the document, editable, with no question.
+pkill -u writer -f "carrel-writer$"; pkill -9 -u writer -f soffice.bin; sleep 1
+# (Only the lock files: as if LibreOffice had closed normally before, so no recovery is
+# pending; a power cut with unsaved work also brings the recovery window, checked above.)
+rm -rf "$H/.config/carrel-writer/user/backup"
+sed -i '/oor:path="\/org.openoffice.Office.Recovery/d' "$H/.config/carrel-writer/user/registrymodifications.xcu"
+last=$(ls -t "$H"/Writing/*.* 2>/dev/null | head -n 1)
+: > "$H/.config/carrel-writer/.lock"
+[[ -n $last ]] && : > "$(dirname "$last")/.~lock.$(basename "$last")#"
+chown -R writer "$H/.config/carrel-writer" "$H/Writing"
+asw "swaymsg workspace writer" >/dev/null
+su writer -c "cd $H && HOME=$H XDG_RUNTIME_DIR=$XR SWAYSOCK=$SOCK WAYLAND_DISPLAY=$WD dbus-launch python3 -I $SRC/package/usr/lib/carrel/bin/carrel-writer" >> "$OUT/carrel-writer.out" 2>&1 &
+windows() {   # each LibreOffice window: "app_id<TAB>title"
+  asw "swaymsg -t get_tree" | python3 -c '
+import json, sys
+def walk(n):
+    try: lo = n.get("pid") and open("/proc/%d/comm" % n["pid"]).read().strip() == "soffice.bin"
+    except OSError: lo = False
+    if lo and not n.get("nodes"): print("%s\t%s" % (n.get("app_id"), n.get("name")))
+    for c in n.get("nodes", []) + n.get("floating_nodes", []): walk(c)
+walk(json.load(sys.stdin))'
+}
+got=""; for _ in $(seq 1 40); do got=$(windows); grep -q "^libreoffice-writer" <<<"$got" && break; sleep 1; done
+sleep 3; got=$(windows); echo "$got" > "$OUT/after-power-cut.txt"
+shot after-power-cut
+if ! grep -q "^libreoffice-writer" <<<"$got"; then bad "After a power cut (empty lock files): no document window within 40 s (after-power-cut.txt)"
+elif grep -q "^soffice" <<<"$got"; then bad "After a power cut (empty lock files): LibreOffice asked a question (after-power-cut.txt)"
+elif grep -qi "read-only" <<<"$got"; then bad "After a power cut (empty lock files): the document opened read-only"
+else ok "After a power cut (empty lock files): the document opens, editable, with no question"; fi
 cp "$XR/carrel-writer.log" "$OUT/" 2>/dev/null
 pkill -u writer -f soffice.bin; pkill -u writer -f carrel-writer-tabs; pkill -u writer sway
 

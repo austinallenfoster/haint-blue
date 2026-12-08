@@ -21,6 +21,10 @@ always uses it (it asks for the look every 2 s); the new one waits for the next 
    page runs only the new one.
 3. A later update found only at a start, without carrel-addon-ready (if it gave up): the new
    add-on switches itself in and reloads the page that only just opened, within 40 s.
+4. The control for 2 (QA, 1.81): a profile that has started before, an update 5 s after the
+   start: the add-on switches in and reloads the page once. (Case 2's profile starts once
+   first too: in a brand-new profile the add-on installs after the browser started, so it
+   never learns the start time, and case 2 couldn't fail.)
 
 Needs root (or sudo) for the browser's policy folders; removes its policy file when done.
 A throwaway key signs the copies, so this needs no secret.
@@ -122,6 +126,8 @@ def main():
         "91.1": packer.pack(ROOT / "assets/paper-ext", "91.1", 25000),   # this one, and a later one
         "91.2": packer.pack(ROOT / "assets/paper-ext", "91.2", 25000),   # (fresh pages: 25 s, not 60)
         "91.3": packer.pack(ROOT / "assets/paper-ext", "91.3", 25000),
+        "92.1": packer.pack(ROOT / "assets/paper-ext", "92.1", 25000),
+        "92.2": packer.pack(ROOT / "assets/paper-ext", "92.2", 25000),
     }
     eid = ext_id(packer.key)
     shipped = {"v": "90.1"}
@@ -268,6 +274,8 @@ def main():
 
         # 2. A later update, installed while the writer works.
         shipped["v"] = "91.1"
+        t, seen, _ = running(40, "prof2", "91.1")          # the profile's first start
+        check(t is not None, "a new profile gets the add-on", f"{t:.1f} s" if t else f"saw {seen}")
         quiet = {}
 
         def update_while_writing():
@@ -301,6 +309,15 @@ def main():
         t, seen, loads = running(40, "prof2", "91.3")
         check(t is not None, "a start that finds a later update itself, the panel up 8 s late: the page runs only "
               "the new add-on within 40 s", f"{t:.1f} s; saw {seen}, loaded {loads}x" if t else f"saw {seen}")
+
+        # 4. The control for 2: an update 5 s after a start switches in.
+        shipped["v"] = "92.1"
+        t, seen, _ = running(40, "prof3", "92.1")          # the profile's first start
+        check(t is not None, "another new profile gets the add-on", f"{t:.1f} s" if t else f"saw {seen}")
+        threading.Timer(5, lambda: shipped.update(v="92.2")).start()
+        t, seen, loads = running(45, "prof3", "92.2")
+        check(t is not None and loads == 2, "an update 5 s after a start: the add-on switches in and reloads the "
+              "page once", f"{t:.1f} s; saw {seen}, loaded {loads}x" if t else f"saw {seen}, loaded {loads}x")
     finally:
         for d in POLICY_DIRS:
             try:

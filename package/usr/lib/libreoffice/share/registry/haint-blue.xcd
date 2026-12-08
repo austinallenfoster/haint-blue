@@ -24,6 +24,9 @@
   <node oor:name="Misc">
    <prop oor:name="ShowTipOfTheDay"><value>false</value></prop>
    <prop oor:name="FirstRun"><value>false</value></prop>
+   <!-- No .~lock.<name># beside documents: a power cut leaves it empty, and LibreOffice then
+        calls it corrupted and opens the document read-only. The system's own file locks stay. -->
+   <prop oor:name="UseDocumentOOoLockFile" oor:finalized="true"><value>false</value></prop>
   </node>
  </oor:component-data>
  <oor:component-data oor:package="org.openoffice.Office" oor:name="Recovery">

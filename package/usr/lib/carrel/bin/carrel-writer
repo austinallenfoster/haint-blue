@@ -17,6 +17,11 @@ it closes).
   1.81 it opened on whatever screen was showing, often behind Docs, and Writer never came up).
   Nothing is moved after it opens (1.80 did, and the window flickered between screens). A
   LibreOffice window that still opens elsewhere is noted in the log, with its app id and screen.
+- No lock questions after a power cut: LibreOffice takes over its own well-formed leftover
+  locks, but a power cut leaves them empty (written without fsync), and an empty one brings a
+  question back (QA, 1.81). So Writer starts with --nolockcheck (the settings' lock), and
+  haint-blue.xcd turns off LibreOffice's own lock files beside documents (the system's file
+  locks stay on).
 - The look and focus mode come from the panel's settings, applied each time Writer opens:
   Paper uses LibreOffice's monochrome icons; focus mode hides the toolbars, rulers and status
   bar (View > Toolbars brings them back for now).
@@ -366,7 +371,11 @@ def main():
     env = dict(os.environ, SAL_USE_VCLPLUGIN="gtk3", GDK_BACKEND="wayland",
                PATH=NO_LINKS + ":" + os.environ.get("PATH", "/usr/bin:/bin"))
     env.pop("BROWSER", None)
-    base = ["soffice", "-env:UserInstallation=" + file_url(PROFILE), "--nologo"]
+    # --nolockcheck: a power cut leaves the settings' lock file empty (written without
+    # fsync), and LibreOffice then asks whether another instance is using the settings; "No"
+    # quits, and the same question comes back at every start. One Writer at a time is already
+    # carrel-app's lock and LibreOffice's own pipe.
+    base = ["soffice", "-env:UserInstallation=" + file_url(PROFILE), "--nologo", "--nolockcheck"]
     last = latest_document()
     # The last document, or a new one (--writer together with a document would open both).
     cmd, iso = isolated(base + ([last] if last else ["--writer"]))

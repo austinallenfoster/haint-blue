@@ -25,3 +25,6 @@ mirror the installed system.
   `assign` by `carrel-apply`): documents are `libreoffice-…`, but LibreOffice's windows that
   belong to no document (its recovery window after a crash) are `soffice`. Never move a
   window after it opens: 1.80 did, and the recovery window flickered between screens.
+- LibreOffice's lock files after a power cut are empty (written without fsync): it takes over
+  its own well-formed leftover locks, not empty ones (a question, or the document read-only).
+  Writer starts with `--nolockcheck`, and `haint-blue.xcd` turns `UseDocumentOOoLockFile` off.

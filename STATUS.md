@@ -12,13 +12,14 @@ Updated 2026-12-07. Short and current: what's released, verified, open, waiting.
 ## Versions
 
 - `main`: **1.66** (official, on R2 `latest/`).
-- `test/next`: **1.81**, CI green (main, `look-real`, Writer lab), test release out: Writer's recovery window opens on Writer's screen
-  (`writer.conf` `WINDOW` covers its app id, `soffice`); nothing moves windows (1.80's moving
-  flickered); 1.78's lock clearing removed (LibreOffice takes over its own leftover locks).
-  Look add-on **2.5**: a new add-on switches in only within a minute of the browser's start
-  (QA, 1.80: 2.4 could reload a document just opened mid-session).
-  1.80 (CI green, test release): add-on 2.4 (the tour's state reaches the page). 1.77: add-on
-  2.3 (signed by CI with `PAPER_EXT_KEY`), `carrel-addon-ready`. Don't offer 1.73.
+- `test/next`: **1.81.1** (CI pending): after a power cut, Writer opens the last document
+  with no question (LibreOffice's lock files are left empty then: Writer starts with
+  `--nolockcheck`; `haint-blue.xcd` turns `UseDocumentOOoLockFile` off; QA, 1.81).
+  Versions are 1.81.x until 2.0 (1.8.x would sort below 1.81).
+  1.81 (CI green, test release): Writer's recovery window opens on Writer's screen
+  (`writer.conf` `WINDOW` covers `soffice`); nothing moves windows; look add-on **2.5** (a new
+  add-on switches in only within a minute of the browser's start). 1.77: add-on 2.3 (signed
+  by CI with `PAPER_EXT_KEY`), `carrel-addon-ready`. Don't offer 1.73.
 
 ## Verified
 
@@ -41,6 +42,11 @@ Updated 2026-12-07. Short and current: what's released, verified, open, waiting.
   started outside the session refuses.
 - In CI (1.74): the pretend-Mac install removes the seeded "Mac OS X" entries (0080, 0081),
   sets the startup disk and mutes the chime; the first start keeps it that way.
+- Locally (sway 1.9 headless, LibreOffice 24.2): with empty lock files (a power cut), 1.81's
+  Writer stops on LibreOffice's "another instance" question (`soffice` window) and never opens
+  the document; 1.81.1's opens it, editable, no question (the Writer lab's new case).
+- Locally, `addon-update-e2e.py`: all cases pass, with case 2's profile started once first
+  and QA's control (an update 5 s after a start switches in, reloads once).
 - In CI (1.81): Writer lab (Debian 13, sway headless): after a crash with another screen
   showing, the recovery window (`soffice`) opens on Writer's screen and stays, and the other
   screen keeps showing. `look-real`: the mid-session update case passes (no reload); the tour
@@ -57,7 +63,8 @@ Updated 2026-12-07. Short and current: what's released, verified, open, waiting.
 
 ## Open, in this order
 
-1. **Next:** Austin on the 11" (testing step): with a document open in Writer,
+1. **Next:** 1.81.1's CI (main; Writer lab: the power-cut case; `look-real`: the update
+   test's new cases). Austin is testing 1.81 on the Macs now. Then, on 1.81.1, Austin on the 11" (testing step): with a document open in Writer,
    `sudo -u writer pkill -9 soffice.bin`, switch to Docs at once, then back to Writer: the
    recovery window waits there, still, and Docs is left alone. Also: the first start after
    updating to 1.81 shows add-on 2.5 without a reload. Then QA on 1.81.
@@ -69,8 +76,11 @@ Updated 2026-12-07. Short and current: what's released, verified, open, waiting.
    go away with the panel's look set to Color? If so, it's the paper look's full-page
    filter on a page of thumbnails; give Docs' home page a lighter look.
 - Not yet ruled out: stale profile locks after a long-press power-off (Chromium's
-  `SingletonLock`). LibreOffice takes over its own leftover locks silently (sfx2
-  docfile.cxx, "own lock from the same installation").
+  `SingletonLock`). LibreOffice takes over its own well-formed leftover locks, not empty
+  ones (what a power cut leaves): handled in 1.81.1.
+- Austin's two Macs only (1.80 → 1.81, QA note): if add-on 2.5 arrived mid-session with every
+  app page under a minute old, 2.4 switched itself and 2.5 reloaded nothing: the page kept
+  2.4's script until the next restart. Customers come from 1.7; nothing to change.
 
 ## Waiting on Austin
 
