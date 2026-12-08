@@ -12,9 +12,11 @@ Updated 2026-12-08. Short and current: what's released, verified, open, waiting.
 ## Versions
 
 - `main`: **1.66** (official, on R2 `latest/`).
-- `test/next`: **1.81.4** (CI pending; out ~10 min after the push, still being tested until
-  green): Dark, a third look (Docs, Word, Writer; the warm tint stays on); "Report a problem"
-  in the panel (kept on the Mac, sent when online; add-on 2.6).
+- `test/next`: **1.81.5** (CI pending; out ~10 min after the push, still being tested until
+  green): Writer's Dark page (1.81.4 darkened only its bars on Debian 13's LibreOffice).
+  1.81.4 (test release; Writer lab failed on that, the rest below): Dark, a third look (Docs,
+  Word, Writer; the warm tint stays on); "Report a problem" in the panel (kept on the Mac,
+  sent when online; add-on 2.6).
   1.81.3 (CI green, test release): 2.0's first batch: the panel closes when you click away or switch
   apps; the keyholder's terminal follows across apps until `exit`; a brightness meter in the
   bar (the sun and the volume's meter); Writer's ghost bottom right, with Focus mode switching
@@ -97,8 +99,9 @@ Updated 2026-12-08. Short and current: what's released, verified, open, waiting.
 
 ## Open, in this order
 
-1. **Next:** 1.81.4's CI (Writer lab: LibreOffice's dark appearance reads back as 2 on
-   Debian 13's LibreOffice, and a picture). Austin finishes the report service
+1. **Next:** 1.81.5's Writer lab: `Appearance/ApplicationAppearance` reads back 2 and the
+   dark picture's page is dark (1.81.4's: 100% bright, the setting under `Misc`, which
+   LibreOffice 25.2+ no longer has; CI's Debian 13 has LibreOffice 26.8.3). Austin finishes the report service
    (`tools/report-worker/README.md`; its address, haint-blue-reports.foster-austin.workers.dev,
    is in `package/usr/lib/carrel/report-url`): then send a test report from a Mac and see the
    issue arrive. Then Austin on the Macs: Dark in all three apps (Writer's after it reopens); a
@@ -106,11 +109,14 @@ Updated 2026-12-08. Short and current: what's released, verified, open, waiting.
    on a click outside it and on ⌘-Tab; the terminal follows across apps; the brightness keys
    show the sun and a meter; Writer's ghost bottom right (in focus mode), its Focus mode
    switch live, and lifted over the status bar while it shows. The report service is set up
-  (Worker deployed with `REPO` and `GITHUB_TOKEN`; no `LIMITS` binding yet). Then QA on 1.81.2 to 1.81.4.
+  (Worker deployed with `REPO` and `GITHUB_TOKEN`; no `LIMITS` binding yet). Then QA on 1.81.2 to 1.81.5.
 2. **2.0, still to build:** waking from sleep
    (lid open, trackpad click): waiting on Austin's photo of `/proc/acpi/wakeup`,
    `/sys/power/mem_sleep` and the USB wakeup flags (lid sleeps, opening doesn't wake, a key
    does; s2idle, not deep).
+   - Watch: the runners' package installs stalled 30–40 min on Ubuntu's mirrors (1.81.3's
+     USB installer job, 1.81.4's VM jobs). 1.81.5 bounds each try in `tests/ci-apt.sh` (7–8
+     min, then retry); its log says how long the install took.
    - Watch: 1.81.2's first CI run hung for an hour on the fresh VM while the test typed into
      Writer through its pipe (before any restart; not reproduced in the second run). The step
      is now bounded and leaves its stage, a picture, Writer's windows and log. If it recurs,

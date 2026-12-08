@@ -121,9 +121,12 @@ def wanted_items(look, focus):
     icons = ("sifr_dark" if have("sifr_dark") else "colibre_dark" if have("colibre_dark") else "colibre") if dark \
         else "sifr" if look == "paper" and have("sifr") else "colibre"
     put("/org.openoffice.Office.Common/Misc", "SymbolStyle", icons)
-    # Dark: LibreOffice's own dark appearance (its menus and bars, and the page: dark, with light
-    # text; documents keep their own colors where they set them). 1 is light, 2 dark.
-    put("/org.openoffice.Office.Common/Misc", "ApplicationAppearance", 2 if dark else 1)
+    # Dark: LibreOffice's own dark application colors (the page dark, with light text; documents
+    # keep their own colors where they set them; the menus and bars follow GTK_THEME). 1 is
+    # light, 2 dark. LibreOffice 25.2 and later (Debian 13's) keep it under Appearance; 24.x
+    # (this workspace's) under Misc. Each ignores the other's.
+    for group in ("Appearance", "Misc"):
+        put(f"/org.openoffice.Office.Common/{group}", "ApplicationAppearance", 2 if dark else 1)
     for bar in BARS:
         put(WINDOW_STATE.format(bar), "Visible", not focus)
     put("/org.openoffice.Office.Writer/Layout/Window", "HorizontalRuler", not focus)
