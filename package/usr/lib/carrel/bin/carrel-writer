@@ -127,6 +127,8 @@ def wanted_items(look, focus):
     # (this workspace's) under Misc. Each ignores the other's.
     for group in ("Appearance", "Misc"):
         put(f"/org.openoffice.Office.Common/{group}", "ApplicationAppearance", 2 if dark else 1)
+    # 26.x keeps the page white in dark colors unless told otherwise (its default is true).
+    put("/org.openoffice.Office.Common/Appearance", "UseOnlyWhiteDocBackground", not dark)
     for bar in BARS:
         put(WINDOW_STATE.format(bar), "Visible", not focus)
     put("/org.openoffice.Office.Writer/Layout/Window", "HorizontalRuler", not focus)

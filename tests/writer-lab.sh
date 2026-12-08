@@ -77,6 +77,7 @@ checks = [
   ("/org.openoffice.Office.Common/Misc", "UseDocumentOOoLockFile", False),
   ("/org.openoffice.Office.Common/Misc", "SymbolStyle", ("colibre_dark", "sifr_dark", "colibre")),
   ("/org.openoffice.Office.Common/Appearance", "ApplicationAppearance", 2),
+  ("/org.openoffice.Office.Common/Appearance", "UseOnlyWhiteDocBackground", False),
   ("/org.openoffice.Office.Writer/Layout/Window", "HorizontalRuler", True),
   ("/org.openoffice.Office.Paths/Paths/org.openoffice.Office.Paths:NamedPath['Work']", "WritePath", "file:///home/writer/Writing"),
   ("/org.openoffice.Office.Paths/Paths/org.openoffice.Office.Paths:NamedPath['Backup']", "WritePath", "file:///home/writer/Writing/Backups"),
@@ -97,7 +98,8 @@ for p in focus-paper regular-color regular-dark; do
   if (( n > 50 )); then ok "$p: Writer drew a window ($n colors)"; else bad "$p: empty screen"; fi
 done
 # Dark means the page too, not only the menus (1.81.4 set the setting where Debian 13's
-# LibreOffice no longer reads it: dark bars, white page). The middle of the screen is page.
+# LibreOffice no longer reads it; 1.81.5 missed that 26.x keeps the page white by default:
+# dark bars, white page both times). The middle of the screen is page.
 mean=$(convert "$OUT/regular-dark.png" -crop 200x200+620+350 -colorspace Gray -format '%[fx:int(100*mean)]' info: 2>/dev/null || echo 100)
 if (( mean < 40 )); then ok "Dark: the page is dark ($mean% bright)"; else bad "Dark: the page isn't dark ($mean% bright)"; fi
 mean=$(convert "$OUT/regular-color.png" -crop 200x200+620+350 -colorspace Gray -format '%[fx:int(100*mean)]' info: 2>/dev/null || echo 0)

@@ -12,8 +12,11 @@ Updated 2026-12-08. Short and current: what's released, verified, open, waiting.
 ## Versions
 
 - `main`: **1.66** (official, on R2 `latest/`).
-- `test/next`: **1.81.5** (CI pending; out ~10 min after the push, still being tested until
-  green): Writer's Dark page (1.81.4 darkened only its bars on Debian 13's LibreOffice).
+- `test/next`: **1.81.6** (CI pending; out ~10 min after the push, still being tested until
+  green): Writer's Dark page, second try: LibreOffice 26.x also keeps the page white in dark
+  colors unless `Appearance/UseOnlyWhiteDocBackground` is off (its default is on).
+  1.81.5 (test release; main CI green: both VMs, both installers; Writer lab: the setting
+  reads back 2, the page still white): the dark setting where LibreOffice 25.2+ reads it.
   1.81.4 (test release; Writer lab failed on that, the rest below): Dark, a third look (Docs,
   Word, Writer; the warm tint stays on); "Report a problem" in the panel (kept on the Mac,
   sent when online; add-on 2.6).
@@ -99,9 +102,9 @@ Updated 2026-12-08. Short and current: what's released, verified, open, waiting.
 
 ## Open, in this order
 
-1. **Next:** 1.81.5's Writer lab: `Appearance/ApplicationAppearance` reads back 2 and the
-   dark picture's page is dark (1.81.4's: 100% bright, the setting under `Misc`, which
-   LibreOffice 25.2+ no longer has; CI's Debian 13 has LibreOffice 26.8.3). Austin finishes the report service
+1. **Next:** 1.81.6's Writer lab: the dark picture's page is dark (1.81.4's and 1.81.5's
+   were 100% bright: 26.8's `UseOnlyWhiteDocBackground`, on by default, read from its
+   source, `svtools/source/config/colorcfg.cxx`; CI's Debian 13 has LibreOffice 26.8.3). Austin finishes the report service
    (`tools/report-worker/README.md`; its address, haint-blue-reports.foster-austin.workers.dev,
    is in `package/usr/lib/carrel/report-url`): then send a test report from a Mac and see the
    issue arrive. Then Austin on the Macs: Dark in all three apps (Writer's after it reopens); a
@@ -109,7 +112,7 @@ Updated 2026-12-08. Short and current: what's released, verified, open, waiting.
    on a click outside it and on ⌘-Tab; the terminal follows across apps; the brightness keys
    show the sun and a meter; Writer's ghost bottom right (in focus mode), its Focus mode
    switch live, and lifted over the status bar while it shows. The report service is set up
-  (Worker deployed with `REPO` and `GITHUB_TOKEN`; no `LIMITS` binding yet). Then QA on 1.81.2 to 1.81.5.
+  (Worker deployed with `REPO` and `GITHUB_TOKEN`; no `LIMITS` binding yet). Then QA on 1.81.2 to 1.81.6.
 2. **2.0, still to build:** waking from sleep
    (lid open, trackpad click): waiting on Austin's photo of `/proc/acpi/wakeup`,
    `/sys/power/mem_sleep` and the USB wakeup flags (lid sleeps, opening doesn't wake, a key

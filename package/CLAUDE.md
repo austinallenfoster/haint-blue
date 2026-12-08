@@ -56,5 +56,6 @@ mirror the installed system.
   must not ship without it. Reports carry Haint Blue's own logs, never what's written.
 - LibreOffice's settings move between versions, and it ignores settings it doesn't know:
   Debian 13's (26.8 in CI) keeps the dark application colors under `Common/Appearance`, 24.x
-  under `Common/Misc`. Check a new setting against the version Debian 13 installs (the Writer
+  under `Common/Misc`; 26.x also keeps the page white unless
+  `Appearance/UseOnlyWhiteDocBackground` is off. Check a new setting against the version Debian 13 installs (the Writer
   lab reads settings back through LibreOffice), not this workspace's 24.2.
