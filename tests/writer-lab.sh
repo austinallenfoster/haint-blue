@@ -13,7 +13,7 @@ ok()   { echo "ok    $*"; }
 bad()  { echo "FAIL  $*"; fails=$((fails + 1)); }
 export DEBIAN_FRONTEND=noninteractive
 apt-get -qq update && apt-get -qq install -y --no-install-recommends libreoffice-writer libreoffice-gtk3 \
-  libreoffice-style-colibre libreoffice-style-sifr hunspell-en-us python3 python3-uno xvfb xauth \
+  libreoffice-style-colibre libreoffice-style-sifr hunspell-en-us python3 python3-uno xvfb xauth unzip \
   imagemagick fonts-dejavu-core fonts-liberation2 dbus-x11 procps sway grim python3-gi gir1.2-gtk-3.0 xdotool >/dev/null || { echo "apt failed"; exit 1; }
 soffice --version | tee "$OUT/version.txt"
 install -m 0644 "$SRC/package/usr/lib/libreoffice/share/registry/haint-blue.xcd" /usr/lib/libreoffice/share/registry/
@@ -243,6 +243,73 @@ if ! grep -q "^libreoffice-writer" <<<"$got"; then bad "After a power cut (empty
 elif grep -q "^soffice" <<<"$got"; then bad "After a power cut (empty lock files): LibreOffice asked a question (after-power-cut.txt)"
 elif grep -qi "read-only" <<<"$got"; then bad "After a power cut (empty lock files): the document opened read-only"
 else ok "After a power cut (empty lock files): the document opens, editable, with no question"; fi
+
+# Before a shutdown (QA on 1.81.1: Shut down and Restart stopped LibreOffice with SIGTERM, which
+# it treats as a crash: unsaved typing lost, the recovery window at the next start).
+# carrel-writer-close saves a named and an untitled document and closes LibreOffice; then
+# SIGTERM (as the shutdown sends) finds nothing; the next start is clean. Control: SIGTERM
+# without it brings the recovery window.
+NAMED="$H/Writing/Before the restart.docx"
+type_into() {   # $1: words. Into the named document (made first if it isn't there) and a new one
+  su writer -c "cd $H && HOME=$H XDG_RUNTIME_DIR=$XR python3 -I - '$NAMED' '$1'" <<'PY'
+import os, sys, time, uno
+from com.sun.star.beans import PropertyValue
+named, words = sys.argv[1], sys.argv[2]
+local = uno.getComponentContext()
+resolver = local.ServiceManager.createInstanceWithContext("com.sun.star.bridge.UnoUrlResolver", local)
+for _ in range(60):
+    try:
+        ctx = resolver.resolve("uno:pipe,name=carrel-writer;urp;StarOffice.ComponentContext"); break
+    except Exception:
+        time.sleep(0.5)
+desktop = ctx.ServiceManager.createInstanceWithContext("com.sun.star.frame.Desktop", ctx)
+word = PropertyValue(); word.Name, word.Value = "FilterName", "MS Word 2007 XML"
+if os.path.exists(named):
+    doc = desktop.loadComponentFromURL(uno.systemPathToFileUrl(named), "_default", 0, ())
+else:
+    doc = desktop.loadComponentFromURL("private:factory/swriter", "_blank", 0, ())
+    doc.getText().insertString(doc.getText().getEnd(), "Saved before. ", False)
+    doc.storeAsURL(uno.systemPathToFileUrl(named), (word,))
+doc.getText().insertString(doc.getText().getEnd(), words + " (named)", False)
+new = desktop.loadComponentFromURL("private:factory/swriter", "_blank", 0, ())
+new.getText().insertString(new.getText().getEnd(), words + " (untitled)", False)
+print("typed:", doc.isModified(), new.isModified())
+PY
+}
+start_writer() {
+  su writer -c "cd $H && HOME=$H XDG_RUNTIME_DIR=$XR SWAYSOCK=$SOCK WAYLAND_DISPLAY=$WD dbus-launch python3 -I $SRC/package/usr/lib/carrel/bin/carrel-writer" >> "$OUT/carrel-writer.out" 2>&1 &
+}
+in_docx() { unzip -p "$1" word/document.xml 2>/dev/null | grep -q "$2"; }
+recovery_up() {   # within $1 s: a LibreOffice window that isn't a document (the recovery window)
+  local w; for _ in $(seq 1 "$1"); do w=$(windows); grep -q "^soffice" <<<"$w" && return 0; sleep 1; done; return 1
+}
+pkill -u writer -f "carrel-writer$"; pkill -9 -u writer -f soffice.bin; sleep 1
+sed -i '/oor:path="\/org.openoffice.Office.Recovery/d' "$H/.config/carrel-writer/user/registrymodifications.xcu"
+rm -rf "$H/.config/carrel-writer/user/backup"; rm -f "$H"/Writing/Untitled*.docx
+start_writer; sleep 15
+type_into "Typed before the restart." > "$OUT/typed.txt" 2>&1
+su writer -c "HOME=$H XDG_RUNTIME_DIR=$XR python3 -I $SRC/package/usr/lib/carrel/bin/carrel-writer-close"
+pkill -TERM -u writer -f soffice.bin; sleep 3
+untitled=$(ls "$H"/Writing/Untitled*.docx 2>/dev/null | head -n 1)
+grep -a "closing for the shutdown\|closed for the shutdown\|Writer ended" "$XR/carrel-writer.log" | tail -5 > "$OUT/closed.txt"
+in_docx "$NAMED" "Typed before the restart. (named)" && ok "Before a shutdown: the named document is saved with what was typed" \
+  || bad "Before a shutdown: the named document doesn't have what was typed (typed.txt, closed.txt)"
+[[ -n $untitled ]] && in_docx "$untitled" "Typed before the restart. (untitled)" \
+  && ok "Before a shutdown: the untitled document is saved into Writing ($(basename "$untitled"))" \
+  || bad "Before a shutdown: the untitled document wasn't saved into Writing (closed.txt)"
+grep -q "Writer ended (status 0)" "$OUT/closed.txt" && ok "LibreOffice closed itself (status 0), before any SIGTERM" \
+  || bad "LibreOffice didn't close itself (closed.txt)"
+pkill -u writer -f "carrel-writer$"; sleep 1
+start_writer
+if recovery_up 30; then bad "After a clean close: the recovery window came up at the next start"
+else ok "After a clean close: no recovery window at the next start"; fi
+# The control: typed, then SIGTERM only.
+type_into "Typed, then SIGTERM only." > "$OUT/typed-control.txt" 2>&1
+pkill -TERM -u writer -f soffice.bin; sleep 3; pkill -u writer -f "carrel-writer$"; sleep 1
+start_writer
+if recovery_up 40; then ok "Control: SIGTERM alone still brings the recovery window (the check can tell)"
+else bad "Control: SIGTERM alone brought no recovery window (the check can't tell)"; fi
+shot after-close
 cp "$XR/carrel-writer.log" "$OUT/" 2>/dev/null
 pkill -u writer -f soffice.bin; pkill -u writer -f carrel-writer-tabs; pkill -u writer sway
 

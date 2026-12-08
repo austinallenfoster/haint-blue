@@ -1,0 +1,102 @@
+#!/usr/bin/python3 -I
+"""Holds every shutdown and restart until Writer is saved and closed (carrel-writer-save.service,
+as root): the panel's Shut down and Restart, the update's Restart now, the power key held down,
+anything that goes through logind.
+
+It keeps a logind "delay" lock. When logind announces the shutdown (PrepareForShutdown), it
+marks Writer as closing (/run/carrel-writer-closing: carrel-app and carrel-writer don't reopen
+it), runs carrel-writer-close as the writer, and lets go of the lock, so the shutdown goes on.
+logind waits at most InhibitDelayMaxSec (20 s, logind.conf.d/carrel.conf). If the shutdown is
+called off, the mark goes and the lock is taken again.
+"""
+import os
+import pwd
+import subprocess
+import sys
+import time
+
+CLOSING = "/run/carrel-writer-closing"
+CONF = "/etc/carrel/carrel.conf"
+
+
+def log(msg):
+    print(msg, flush=True)                       # the journal
+
+
+def writer_user():
+    try:
+        with open(CONF) as f:
+            for line in f:
+                if line.startswith("WRITER_USER="):
+                    return line.split("=", 1)[1].strip().strip('"') or "writer"
+    except OSError:
+        pass
+    return "writer"
+
+
+def close_writer():
+    """Writer saved and closed, as the writer (its LibreOffice, its files, its pipe in /tmp)."""
+    try:
+        user = pwd.getpwnam(writer_user())
+    except KeyError:
+        return
+    try:
+        with open(CLOSING, "w") as f:
+            f.write(str(time.time()))
+    except OSError:
+        pass
+    started = time.time()
+    try:
+        subprocess.run(["runuser", "-u", user.pw_name, "--", "/usr/bin/python3", "-I",
+                        "/usr/lib/carrel/bin/carrel-writer-close"], timeout=17)
+    except (OSError, subprocess.SubprocessError) as e:
+        log(f"closing Writer: {e}")
+    log(f"Writer saved and closed for the shutdown ({time.time() - started:.1f} s)")
+
+
+def main():
+    from gi.repository import Gio, GLib
+    bus = Gio.bus_get_sync(Gio.BusType.SYSTEM, None)
+    held = {"fd": None}
+
+    def take():
+        if held["fd"] is not None:
+            return
+        try:
+            res, fds = bus.call_with_unix_fd_list_sync(
+                "org.freedesktop.login1", "/org/freedesktop/login1", "org.freedesktop.login1.Manager",
+                "Inhibit", GLib.Variant("(ssss)", ("shutdown", "Haint Blue", "Saving Writer", "delay")),
+                GLib.VariantType("(h)"), Gio.DBusCallFlags.NONE, -1, None, None)
+            held["fd"] = fds.get(res.unpack()[0])
+        except GLib.Error as e:
+            log(f"no delay lock from logind: {e.message}")
+
+    def let_go():
+        if held["fd"] is not None:
+            os.close(held["fd"])
+            held["fd"] = None
+
+    def on_prepare(_conn, _sender, _path, _iface, _signal, params, *_):
+        if params.unpack()[0]:                   # shutting down or restarting
+            close_writer()
+            let_go()
+        else:                                    # called off
+            try:
+                os.remove(CLOSING)
+            except OSError:
+                pass
+            take()
+
+    bus.signal_subscribe("org.freedesktop.login1", "org.freedesktop.login1.Manager", "PrepareForShutdown",
+                         "/org/freedesktop/login1", None, Gio.DBusSignalFlags.NONE, on_prepare)
+    take()
+    try:
+        os.remove(CLOSING)                       # from a shutdown that didn't happen
+    except OSError:
+        pass
+    log("ready: Writer is saved and closed before any shutdown")
+    GLib.MainLoop().run()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

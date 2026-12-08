@@ -1,0 +1,12 @@
+[Unit]
+Description=Haint Blue: Writer saved and closed before the Mac shuts down or restarts
+After=systemd-logind.service dbus.service
+Wants=systemd-logind.service
+
+[Service]
+ExecStart=/usr/bin/python3 -I /usr/lib/carrel/bin/carrel-writer-save
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

@@ -28,3 +28,9 @@ mirror the installed system.
 - LibreOffice's lock files after a power cut are empty (written without fsync): it takes over
   its own well-formed leftover locks, not empty ones (a question, or the document read-only).
   Writer starts with `--nolockcheck`, and `haint-blue.xcd` turns `UseDocumentOOoLockFile` off.
+- Never stop Writer like a crash. Every shutdown and restart goes through logind, and
+  `carrel-writer-save.service` holds it (a delay lock; `InhibitDelayMaxSec` in
+  `logind.conf.d/carrel.conf`) while `bin/carrel-writer-close` saves every document (an
+  untitled one into Writing) and closes LibreOffice through its pipe (`--accept`, a file in
+  /tmp: the panel's private /tmp can't reach it, so the panel only calls `systemctl`).
+  `/run/carrel-writer-closing` keeps carrel-app and carrel-writer from reopening it meanwhile.

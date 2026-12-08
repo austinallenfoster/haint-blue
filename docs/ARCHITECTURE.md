@@ -66,7 +66,13 @@ Mac firmware → GRUB → kernel → initramfs → real root → greetd → sway
   add-on storage, is per app.
 - Writer (`carrel-writer`): LibreOffice in a network namespace of its own (no network at
   all), documents in `~/Writing` with backups, autosave every two minutes, the look and
-  focus settings applied at each start.
+  focus settings applied at each start. Shutting down or restarting never stops LibreOffice
+  like a crash: logind waits on `carrel-writer-save.service` (a delay lock, up to
+  `InhibitDelayMaxSec`), which runs `carrel-writer-close` as the writer: every changed
+  document saved (an untitled one into Writing), then LibreOffice closed through its pipe
+  (`--accept`, a file in /tmp). `/run/carrel-writer-closing` keeps it from reopening
+  meanwhile. The panel only calls `systemctl` (its private /tmp can't reach the pipe), so the
+  panel, the update and the power key all take the same route.
 
 ### 3. The browser lock
 

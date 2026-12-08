@@ -52,7 +52,7 @@ rm -f /etc/carrel/signin-sites
 # 4. Services. Enabling doesn't start anything; the next boot does.
 systemctl daemon-reload
 systemctl set-default graphical.target >/dev/null
-systemctl enable greetd.service carrel-panel.service carrel-paper-default.service carrel-installer-cleanup.service carrel-boot-screen.service carrel-startup-disk.service carrel-curtain-check.service carrel-splash.service NetworkManager.service >/dev/null 2>&1
+systemctl enable greetd.service carrel-panel.service carrel-writer-save.service carrel-paper-default.service carrel-installer-cleanup.service carrel-boot-screen.service carrel-startup-disk.service carrel-curtain-check.service carrel-splash.service NetworkManager.service >/dev/null 2>&1
 # Mac fan control only on Macs (it fails elsewhere).
 if grep -qs Apple /sys/class/dmi/id/sys_vendor; then
   systemctl enable mbpfan.service >/dev/null 2>&1 || true
@@ -65,6 +65,8 @@ for t in 2 3 4 5 6; do systemctl mask "getty@tty$t.service" >/dev/null 2>&1 || t
 systemctl mask ctrl-alt-del.target >/dev/null 2>&1 || true
 # The panel runs the new version right away, if it's running.
 systemctl try-restart carrel-panel.service >/dev/null 2>&1 || true
+# Writer saved before shutdowns from now, not only from the next start (no-op while installing).
+systemctl restart carrel-writer-save.service >/dev/null 2>&1 || true
 
 # Debian's boot loader updates leave the Mac's firmware start entries alone: the Mac starts
 # from the startup disk Haint Blue sets (carrel-startup-disk), and entries added at each GRUB

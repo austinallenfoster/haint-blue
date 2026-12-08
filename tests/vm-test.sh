@@ -304,6 +304,68 @@ PY3
 # LibreOffice Writer: its own screen, only Writer, no network, the documents folder and its
 # backups, the look and focus settings, and Writer's documents onto a USB stick (a stick
 # plugged into the virtual machine, then read back here).
+# Restarting saves Writer first (QA on 1.81.1: the panel's Restart stopped LibreOffice with
+# SIGTERM, like a crash: unsaved typing lost, the recovery window next time). Typed into a named
+# and an untitled document through LibreOffice's pipe, then the panel's Restart (the update's
+# Restart now is the same call; it goes through logind, as the power key does): after the
+# restart both documents have the words, and no recovery is pending.
+check_writer_saved_at_restart() {
+  log "Restarting with unsaved typing in Writer"
+  local api='curl -fsS -m 60 -H "X-Writerdeck: 1" -H "Content-Type: application/json"'
+  vm "sudo -u writer python3 -I -" > "$OUT/writer-typed.txt" 2>&1 <<'PY'
+import os, time, uno
+from com.sun.star.beans import PropertyValue
+named = os.path.expanduser("~writer/Writing/Before the restart.docx")
+local = uno.getComponentContext()
+resolver = local.ServiceManager.createInstanceWithContext("com.sun.star.bridge.UnoUrlResolver", local)
+for _ in range(60):
+    try:
+        ctx = resolver.resolve("uno:pipe,name=carrel-writer;urp;StarOffice.ComponentContext"); break
+    except Exception:
+        time.sleep(0.5)
+desktop = ctx.ServiceManager.createInstanceWithContext("com.sun.star.frame.Desktop", ctx)
+word = PropertyValue(); word.Name, word.Value = "FilterName", "MS Word 2007 XML"
+doc = desktop.loadComponentFromURL("private:factory/swriter", "_blank", 0, ())
+doc.getText().insertString(doc.getText().getEnd(), "Saved before. ", False)
+doc.storeAsURL(uno.systemPathToFileUrl(named), (word,))
+doc.getText().insertString(doc.getText().getEnd(), "Typed before the restart. (named)", False)
+new = desktop.loadComponentFromURL("private:factory/swriter", "_blank", 0, ())
+new.getText().insertString(new.getText().getEnd(), "Typed before the restart. (untitled)", False)
+print("typed, unsaved:", doc.isModified(), new.isModified())
+PY
+  if ! grep -q "typed, unsaved: True True" "$OUT/writer-typed.txt"; then
+    flunk "Couldn't type into Writer through its pipe (writer-typed.txt)"; return 1; fi
+  vm "$api -d '{}' http://127.0.0.1:8099/api/reboot" >/dev/null 2>&1 || true
+  sleep 5
+  wait_ssh 300 || { flunk "The machine didn't come back after the panel's Restart"; return 1; }
+  local i; for i in $(seq 1 60); do vm "pgrep -u writer -x sway" >/dev/null 2>&1 && break; sleep 2; done
+  sleep 30                              # the session, and Docs, as after any start
+  vm "sudo python3 -I -" > "$OUT/writer-after-restart.txt" 2>&1 <<'PY'
+import glob, zipfile
+def text(p):
+    try: return zipfile.ZipFile(p).read("word/document.xml").decode()
+    except Exception as e: return f"({e})"
+named = "/home/writer/Writing/Before the restart.docx"
+print("named:", "Typed before the restart. (named)" in text(named))
+new = [p for p in glob.glob("/home/writer/Writing/Untitled*.docx") if "Typed before the restart. (untitled)" in text(p)]
+print("untitled:", bool(new), new)
+reg = open("/home/writer/.config/carrel-writer/user/registrymodifications.xcu").read()
+print("recovery pending:", "Office.Recovery/RecoveryList/" in reg)
+PY
+  vm "sudo journalctl -b -1 -u carrel-writer-save --no-pager" > "$OUT/writer-save-journal.txt" 2>&1 || true
+  if grep -q "named: True" "$OUT/writer-after-restart.txt"; then
+    pass "The panel's Restart saved Writer's named document first (typed, unsaved)"
+  else flunk "The panel's Restart lost what was typed in a named document (writer-after-restart.txt)"; fi
+  if grep -q "untitled: True" "$OUT/writer-after-restart.txt"; then
+    pass "And saved the untitled one into Writing"
+  else flunk "The panel's Restart lost the untitled document (writer-after-restart.txt)"; fi
+  if grep -q "recovery pending: False" "$OUT/writer-after-restart.txt"; then
+    pass "LibreOffice closed cleanly: no recovery window waiting"
+  else flunk "LibreOffice was stopped like a crash: recovery is pending (writer-after-restart.txt)"; fi
+  grep -q "saved and closed for the shutdown" "$OUT/writer-save-journal.txt" \
+    || report "- ⚠️ carrel-writer-save's line isn't in the last start's journal (writer-save-journal.txt)"
+}
+
 check_writer() {
   log "Opening Writer"
   local api='curl -fsS -m 120 -H "X-Writerdeck: 1" -H "Content-Type: application/json"'
@@ -820,6 +882,7 @@ check_passkeys
 check_switching
 check_writer
 check_panel_place
+check_writer_saved_at_restart
 [[ $SCENARIO == migrate ]] && check_migration
 if [[ $SCENARIO == fresh ]]; then
   # Time zone and health check from the panel, then the lock the way the panel does it.

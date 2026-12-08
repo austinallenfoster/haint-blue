@@ -1,0 +1,122 @@
+#!/usr/bin/python3 -I
+"""Writer, saved and closed the way LibreOffice closes itself, before the Mac shuts down or
+restarts (carrel-writer-save runs this, as the writer, when logind announces the shutdown).
+
+Without it, the shutdown stops LibreOffice with SIGTERM, which it treats like a crash: what was
+typed since the last save cycle isn't in the file, and the next start opens the recovery window
+(QA on 1.81.1, from Austin's 11" Air).
+
+- Every changed document that has a file is saved to it.
+- A changed document that never had one is saved into Writing, as
+  "Untitled <date> <time>.docx" (Word's format, like every new document), so nothing asks.
+- Then LibreOffice is asked to close, and given up to 10 seconds to exit.
+Through LibreOffice's own pipe (carrel-writer starts it with --accept): a file in /tmp, so it
+reaches Writer across its network space. If anything fails or takes too long (15 seconds in
+all), the shutdown goes ahead: LibreOffice's recovery data still has the work.
+"""
+import datetime
+import os
+import pwd
+import signal
+import subprocess
+import sys
+import threading
+import time
+
+PIPE = "carrel-writer"                  # carrel-writer's --accept=pipe,name=…
+HOME = pwd.getpwuid(os.getuid()).pw_dir
+WRITING = os.path.join(HOME, "Writing")
+LOG = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}", "carrel-writer.log")
+WORD = "MS Word 2007 XML"
+
+
+def log(msg):
+    try:
+        with open(LOG, "a") as f:
+            f.write(time.strftime("%H:%M:%S ") + msg + "\n")
+    except OSError:
+        pass
+
+
+def running():
+    return subprocess.run(["pgrep", "-u", str(os.getuid()), "-x", "soffice.bin"],
+                          capture_output=True).returncode == 0
+
+
+def untitled_path(now=None):
+    """A free name in Writing for a document that never had one."""
+    stamp = (now or datetime.datetime.now()).strftime("%Y-%m-%d %H.%M")
+    base = os.path.join(WRITING, f"Untitled {stamp}")
+    path, n = base + ".docx", 2
+    while os.path.exists(path):
+        path, n = f"{base} ({n}).docx", n + 1
+    return path
+
+
+def connect(uno, seconds=3):
+    local = uno.getComponentContext()
+    resolver = local.ServiceManager.createInstanceWithContext("com.sun.star.bridge.UnoUrlResolver", local)
+    until = time.time() + seconds
+    while True:
+        try:
+            ctx = resolver.resolve(f"uno:pipe,name={PIPE};urp;StarOffice.ComponentContext")
+            return ctx.ServiceManager.createInstanceWithContext("com.sun.star.frame.Desktop", ctx)
+        except Exception:
+            if time.time() > until:
+                raise
+            time.sleep(0.3)
+
+
+def save_all(uno, desktop):
+    """Saves every changed document; returns what it did, for the log."""
+    from com.sun.star.beans import PropertyValue
+    done = []
+    docs = desktop.getComponents().createEnumeration()
+    while docs.hasMoreElements():
+        doc = docs.nextElement()
+        try:
+            if not (hasattr(doc, "isModified") and doc.isModified()):
+                continue
+            if doc.hasLocation() and not doc.isReadonly():
+                doc.store()
+                done.append("saved " + os.path.basename(uno.fileUrlToSystemPath(doc.getLocation())))
+            else:
+                os.makedirs(WRITING, exist_ok=True)
+                path = untitled_path()
+                prop = PropertyValue()
+                prop.Name, prop.Value = "FilterName", WORD
+                doc.storeAsURL(uno.systemPathToFileUrl(path), (prop,))
+                done.append("saved a new document as " + os.path.basename(path))
+        except Exception as e:                       # the rest still get saved
+            done.append(f"couldn't save a document: {e}")
+    return done
+
+
+def main():
+    if not running():
+        return 0
+    started = time.time()
+    signal.signal(signal.SIGALRM, lambda *a: (log("closing Writer took too long: the shutdown goes on"), os._exit(0)))
+    signal.alarm(15)
+    try:
+        import uno
+        desktop = connect(uno)
+        for line in save_all(uno, desktop):
+            log("closing for the shutdown: " + line)
+        # terminate() waits for LibreOffice; with everything saved nothing asks, but if
+        # something does, the shutdown doesn't wait for an answer.
+        result = {}
+        t = threading.Thread(target=lambda: result.update(ok=desktop.terminate()), daemon=True)
+        t.start()
+        t.join(8)
+        while running() and time.time() - started < 12:
+            time.sleep(0.2)
+        log(f"Writer closed for the shutdown: terminate {result.get('ok', 'unanswered')}, "
+            f"{'exited' if not running() else 'still running'} after {time.time() - started:.1f} s")
+    except Exception as e:
+        log(f"couldn't close Writer for the shutdown ({e}): its recovery data has the work")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

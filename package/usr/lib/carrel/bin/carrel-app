@@ -17,7 +17,8 @@ flock -n 9 || exit 0
 
 if [[ $(carrel_app_get "$app" TYPE) == local ]]; then
   while true; do
-    /usr/lib/carrel/bin/carrel-writer 9>&-
+    # Not while it's being saved and closed for a shutdown (carrel-writer-save).
+    [[ -e /run/carrel-writer-closing ]] || /usr/lib/carrel/bin/carrel-writer 9>&-
     sleep 1
   done
 fi

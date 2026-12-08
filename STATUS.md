@@ -12,14 +12,12 @@ Updated 2026-12-07. Short and current: what's released, verified, open, waiting.
 ## Versions
 
 - `main`: **1.66** (official, on R2 `latest/`).
-- `test/next`: **1.81.1**, CI green (main, Writer lab, `look-real`), test release out: after a power cut, Writer opens the last document
-  with no question (LibreOffice's lock files are left empty then: Writer starts with
-  `--nolockcheck`; `haint-blue.xcd` turns `UseDocumentOOoLockFile` off; QA, 1.81).
-  Versions are 1.81.x until 2.0 (1.8.x would sort below 1.81).
-  1.81 (CI green, test release): Writer's recovery window opens on Writer's screen
-  (`writer.conf` `WINDOW` covers `soffice`); nothing moves windows; look add-on **2.5** (a new
-  add-on switches in only within a minute of the browser's start). 1.77: add-on 2.3 (signed
-  by CI with `PAPER_EXT_KEY`), `carrel-addon-ready`. Don't offer 1.73.
+- `test/next`: **1.81.2** (CI pending; test release out about 10 min after the push, still
+  being tested until green): Shut down, Restart and the update's Restart now save Writer and
+  close LibreOffice first (QA on 1.81.1: they stopped it like a crash); the panel says
+  "Saving Writer, then …" when Writer is an app. `python3-uno` is a new dependency.
+  1.81.1 (CI green, test release): no lock questions after a power cut. 1.81: Writer's
+  recovery window on Writer's screen; add-on **2.5**. Versions are 1.81.x until 2.0.
 
 ## Verified
 
@@ -42,6 +40,14 @@ Updated 2026-12-07. Short and current: what's released, verified, open, waiting.
   started outside the session refuses.
 - In CI (1.74): the pretend-Mac install removes the seeded "Mac OS X" entries (0080, 0081),
   sets the startup disk and mutes the chime; the first start keeps it that way.
+- On the 11" (1.81.1): a Writer crash with Docs showing: nothing flashed, the recovery window
+  waited on Writer's screen (sway's rule caught it: no "off Writer" log line). A power cut
+  brought no lock question.
+- Locally (sway 1.9 headless, LibreOffice 24.2, 1.81.2's scripts): typed into a named and an
+  untitled document, `carrel-writer-close` saved both (the untitled one as "Untitled <date>
+  <time>.docx" in Writing) and LibreOffice exited on its own (status 0) in 0.6 s; no recovery
+  window at the next start; the control (SIGTERM alone) brings it. LibreOffice's pipe is a
+  file in /tmp, reachable from outside Writer's network space (`unshare --net`).
 - In CI (1.81.1): Writer lab: with empty lock files, the document opens, editable, no
   question; `UseDocumentOOoLockFile` reads back false. `look-real`: QA's control (an update
   5 s after a start switches in) and the mid-session case. Main CI: both VMs, both installers.
@@ -66,10 +72,14 @@ Updated 2026-12-07. Short and current: what's released, verified, open, waiting.
 
 ## Open, in this order
 
-1. **Next:** Austin on 1.81.1, then QA on it. On the 11" (testing step): with a document open in Writer,
-   `sudo -u writer pkill -9 soffice.bin`, switch to Docs at once, then back to Writer: the
-   recovery window waits there, still, and Docs is left alone. Also: the first start after
-   updating to 1.81 shows add-on 2.5 without a reload. Then QA on 1.81.
+1. **Next:** 1.81.2's CI: the Writer lab's save-before-shutdown case, and the VMs'
+   `check_writer_saved_at_restart` (the panel's Restart through logind: the only real test of
+   the delay lock; nothing here runs systemd). Then Austin on the 11" (testing step): type a
+   sentence in Writer without saving, Restart from the panel: after the restart the sentence
+   is in the document and no recovery window comes up; the same with Shut down, and with an
+   untitled document (it lands in Writing as "Untitled <date> <time>"). Then QA on 1.81.2.
+   Note: logind reads InhibitDelayMaxSec=20s at its next start; until the first restart
+   after updating, the default 5 s applies (the close takes about a second).
 2. **The first-run tour once in total**: the panel keeps the mark (`/api/tour`, `tour` in
    `/api/look`); 2.3 never showed it (`bg.js` dropped `tour`), fixed in 2.4; on real Docs in
    `look-real` since 1.80; `tests/addon-bg-test.js` now checks the replies offline. Not yet

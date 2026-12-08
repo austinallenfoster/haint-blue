@@ -694,7 +694,7 @@ async function refreshUpdate(check) {
   }
   st.innerHTML = html;
   if ($("updcheck")) $("updcheck").onclick = async () => { st.textContent = "Checking…"; updChecked = false; refreshUpdate(true); };
-  if ($("updrestart")) $("updrestart").onclick = async () => { msg("Restarting…"); await api("/api/reboot", {}); };
+  if ($("updrestart")) $("updrestart").onclick = async () => { msg(await goingDown("Restarting…")); await api("/api/reboot", {}); };
   $("updinstall").hidden = !(u.available && !u.running && u.result !== 0);
   if (u.available && u.result != null && u.result !== 0) $("updinstall").hidden = false;
   $("updprogress").hidden = !u.log.length;
@@ -902,12 +902,19 @@ function confirmButton(id, label, again, message, path) {
       setTimeout(() => { armed = false; $(id).textContent = label; }, 4000);
       return;
     }
-    msg(message);
+    msg(await goingDown(message));
     await api(path, {});
   };
 }
-confirmButton("off", "Shut down", "Click again to shut down", "Shutting down… your writing is already saved online.", "/api/poweroff");
-confirmButton("restart", "Restart", "Click again to restart", "Restarting… your writing is already saved online.", "/api/reboot");
+// What going down says: Docs and Word save online as you type; Writer is saved and closed
+// first (carrel-writer-save), so with Writer among the apps it says that.
+async function goingDown(doing) {
+  let writer = false;
+  try { writer = ((await api("/api/apps")).apps || []).some((a) => a.local); } catch (e) {}
+  return writer ? `Saving Writer, then ${doing.toLowerCase()}` : `${doing} your writing is already saved online.`;
+}
+confirmButton("off", "Shut down", "Click again to shut down", "Shutting down…", "/api/poweroff");
+confirmButton("restart", "Restart", "Click again to restart", "Restarting…", "/api/reboot");
 // ---- how Docs and Word look (the browser add-on draws it) and focus mode
 const LOOK_HINTS = {
   paper: "Grayscale like e-ink, with Haint Blue wherever the app uses color, on a warm screen.",

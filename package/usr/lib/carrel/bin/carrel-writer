@@ -17,6 +17,8 @@ it closes).
   1.81 it opened on whatever screen was showing, often behind Docs, and Writer never came up).
   Nothing is moved after it opens (1.80 did, and the window flickered between screens). A
   LibreOffice window that still opens elsewhere is noted in the log, with its app id and screen.
+- Before a shutdown or restart, Writer is saved and closed (carrel-writer-save, through
+  LibreOffice's pipe: --accept), and not reopened while that runs (/run/carrel-writer-closing).
 - No lock questions after a power cut: LibreOffice takes over its own well-formed leftover
   locks, but a power cut leaves them empty (written without fsync), and an empty one brings a
   question back (QA, 1.81). So Writer starts with --nolockcheck (the settings' lock), and
@@ -41,6 +43,7 @@ BACKUPS = os.path.join(WRITING, "Backups")
 PROFILE = os.path.join(HOME, ".config", "carrel-writer")
 REGISTRY = os.path.join(PROFILE, "user", "registrymodifications.xcu")
 STATE = "/var/lib/carrel"
+CLOSING = "/run/carrel-writer-closing"       # Writer is being saved and closed for a shutdown
 NO_LINKS = "/usr/lib/carrel/writer-bin"        # holds a do-nothing xdg-open
 DOC_TYPES = (".odt", ".docx", ".doc", ".rtf", ".txt", ".fodt", ".md")
 LOG = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "carrel-writer.log")
@@ -289,7 +292,9 @@ class Tabs:
                     sway(f"[con_id={cid}] opacity 0")
                     self.hidden[cid] = now
                 if not documents_open:
-                    if now - self.opened_at > 8:
+                    if os.path.exists(CLOSING):
+                        pass                     # closing for a shutdown: not a new document
+                    elif now - self.opened_at > 8:
                         log("last document closed: a new, empty document in its place")
                         self.opened_at = now
                         subprocess.Popen(self.soffice, env=self.env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -375,7 +380,10 @@ def main():
     # fsync), and LibreOffice then asks whether another instance is using the settings; "No"
     # quits, and the same question comes back at every start. One Writer at a time is already
     # carrel-app's lock and LibreOffice's own pipe.
-    base = ["soffice", "-env:UserInstallation=" + file_url(PROFILE), "--nologo", "--nolockcheck"]
+    # --accept: LibreOffice's own pipe (a file in /tmp, reachable across the network space),
+    # for carrel-writer-close to save and close Writer before a shutdown.
+    base = ["soffice", "-env:UserInstallation=" + file_url(PROFILE), "--nologo", "--nolockcheck",
+            "--accept=pipe,name=carrel-writer;urp;"]
     last = latest_document()
     # The last document, or a new one (--writer together with a document would open both).
     cmd, iso = isolated(base + ([last] if last else ["--writer"]))
@@ -397,7 +405,9 @@ def main():
     except OSError as e:
         log(f"no tab bar: {e}")
     try:
-        return proc.wait()
+        code = proc.wait()
+        log(f"Writer ended (status {code})")
+        return code
     finally:
         if tabs:
             tabs.terminate()
