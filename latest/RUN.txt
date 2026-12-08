@@ -1,4 +1,4 @@
-run 47919992485
+run 47950146643
 ref test/next
-commit 92156fd613a52f0ba4ef7185694088d1c166063a
-result vm success, installer image success
+commit db87963e788837de6a9924eac7bd9704a477945c
+result vm skipped, installer image skipped
