@@ -12,7 +12,7 @@ Updated 2026-12-07. Short and current: what's released, verified, open, waiting.
 ## Versions
 
 - `main`: **1.66** (official, on R2 `latest/`).
-- `test/next`: **1.81.1** (CI pending): after a power cut, Writer opens the last document
+- `test/next`: **1.81.1**, CI green (main, Writer lab, `look-real`), test release out: after a power cut, Writer opens the last document
   with no question (LibreOffice's lock files are left empty then: Writer starts with
   `--nolockcheck`; `haint-blue.xcd` turns `UseDocumentOOoLockFile` off; QA, 1.81).
   Versions are 1.81.x until 2.0 (1.8.x would sort below 1.81).
@@ -42,6 +42,9 @@ Updated 2026-12-07. Short and current: what's released, verified, open, waiting.
   started outside the session refuses.
 - In CI (1.74): the pretend-Mac install removes the seeded "Mac OS X" entries (0080, 0081),
   sets the startup disk and mutes the chime; the first start keeps it that way.
+- In CI (1.81.1): Writer lab: with empty lock files, the document opens, editable, no
+  question; `UseDocumentOOoLockFile` reads back false. `look-real`: QA's control (an update
+  5 s after a start switches in) and the mid-session case. Main CI: both VMs, both installers.
 - Locally (sway 1.9 headless, LibreOffice 24.2): with empty lock files (a power cut), 1.81's
   Writer stops on LibreOffice's "another instance" question (`soffice` window) and never opens
   the document; 1.81.1's opens it, editable, no question (the Writer lab's new case).
@@ -63,8 +66,7 @@ Updated 2026-12-07. Short and current: what's released, verified, open, waiting.
 
 ## Open, in this order
 
-1. **Next:** 1.81.1's CI (main; Writer lab: the power-cut case; `look-real`: the update
-   test's new cases). Austin is testing 1.81 on the Macs now. Then, on 1.81.1, Austin on the 11" (testing step): with a document open in Writer,
+1. **Next:** Austin on 1.81.1, then QA on it. On the 11" (testing step): with a document open in Writer,
    `sudo -u writer pkill -9 soffice.bin`, switch to Docs at once, then back to Writer: the
    recovery window waits there, still, and Docs is left alone. Also: the first start after
    updating to 1.81 shows add-on 2.5 without a reload. Then QA on 1.81.
