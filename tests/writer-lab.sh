@@ -49,7 +49,7 @@ settings color off; picture regular-color
 mkdir -p /tmp/pasted && cat > /tmp/pasted/pasted.html <<'HTML'
 <html><body><p><span style="color:#000000;font-size:28pt;font-weight:bold">Pasted from Docs, in black</span></p></body></html>
 HTML
-soffice -env:UserInstallation=file:///tmp/convert-profile --headless --infilter="HTML (StarWriter)" --convert-to odt --outdir /tmp/pasted /tmp/pasted/pasted.html >/dev/null 2>&1
+soffice -env:UserInstallation=file:///tmp/pasted-profile --headless --infilter="HTML (StarWriter)" --convert-to odt --outdir /tmp/pasted /tmp/pasted/pasted.html >/dev/null 2>&1
 chmod -R a+rX /tmp/pasted
 settings dark off;  GTK_THEME=Adwaita:dark picture regular-dark /tmp/pasted/pasted.odt
 cp "$H/.config/carrel-writer/user/registrymodifications.xcu" "$OUT/" 2>/dev/null
