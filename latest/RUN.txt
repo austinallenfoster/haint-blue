@@ -1,4 +1,4 @@
 run 47950146643
 ref test/next
 commit db87963e788837de6a9924eac7bd9704a477945c
-result vm skipped, installer image skipped
+result vm success, installer image success
