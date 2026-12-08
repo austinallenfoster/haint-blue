@@ -1,0 +1,3 @@
+named: True
+untitled: True ['/home/writer/Writing/Untitled 2026-12-08 17.34.docx']
+recovery pending: False
