@@ -12,8 +12,8 @@ Updated 2026-12-08. Short and current: what's released, verified, open, waiting.
 ## Versions
 
 - `main`: **1.66** (official, on R2 `latest/`).
-- `test/next`: **1.81.6** (CI pending; out ~10 min after the push, still being tested until
-  green): Writer's Dark page, second try: LibreOffice 26.x also keeps the page white in dark
+- `test/next`: **1.81.6** (Writer lab green; main CI pending; the test release is out, still
+  being tested until green): Writer's Dark page, second try: LibreOffice 26.x also keeps the page white in dark
   colors unless `Appearance/UseOnlyWhiteDocBackground` is off (its default is on).
   1.81.5 (test release; main CI green: both VMs, both installers; Writer lab: the setting
   reads back 2, the page still white): the dark setting where LibreOffice 25.2+ reads it.
@@ -35,6 +35,12 @@ Updated 2026-12-08. Short and current: what's released, verified, open, waiting.
   the panel's Report a problem page and three looks rendered; reports kept, sent when online,
   oldest first, refused ones set aside (`report-test.py`); the report service with a stand-in
   GitHub (`tools/report-worker/test.mjs`: an issue each, no mentions, 10 a day per Mac).
+
+- In CI (1.81.6, Writer lab, Debian 13's LibreOffice 26.8.3): Dark reads back
+  `ApplicationAppearance` 2 and `UseOnlyWhiteDocBackground` false; the dark picture's page is
+  10% bright (dark bars, dark page), Color's 100%. 1.81.4's and 1.81.5's were white (100%).
+  `tests/ci-apt.sh` (1.81.5's run): two jobs' first apt try stalled and was cut at ~8 min; the
+  second took 3–5 min.
 
 - In CI (1.81.3): both VMs (the panel closes on a switch to another app's screen; the
   keyholder's terminal is sticky) and both installer routes; Writer lab: the ghost's place
@@ -102,9 +108,7 @@ Updated 2026-12-08. Short and current: what's released, verified, open, waiting.
 
 ## Open, in this order
 
-1. **Next:** 1.81.6's Writer lab: the dark picture's page is dark (1.81.4's and 1.81.5's
-   were 100% bright: 26.8's `UseOnlyWhiteDocBackground`, on by default, read from its
-   source, `svtools/source/config/colorcfg.cxx`; CI's Debian 13 has LibreOffice 26.8.3). Austin finishes the report service
+1. **Next:** 1.81.6's main CI. Austin finishes the report service
    (`tools/report-worker/README.md`; its address, haint-blue-reports.foster-austin.workers.dev,
    is in `package/usr/lib/carrel/report-url`): then send a test report from a Mac and see the
    issue arrive. Then Austin on the Macs: Dark in all three apps (Writer's after it reopens); a
