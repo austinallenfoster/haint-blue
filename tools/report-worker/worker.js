@@ -4,8 +4,11 @@
 // Settings (Worker → Settings → Variables and Secrets):
 //   REPO          the repo, owner/name (a plain variable), e.g. austinallenfoster/haint-blue-reports
 //   GITHUB_TOKEN  a fine-grained token for that one repo, Issues: read and write (a secret)
-// Optional binding (Worker → Settings → Bindings → KV namespace), named LIMITS: caps reports at
+// Required binding (Worker → Settings → Bindings → KV namespace), named LIMITS: caps reports at
 // PER_MAC a day from one address and PER_DAY in all, and files a report sent twice only once.
+// Without it the Worker takes nothing (503: the Macs keep their reports and try again later),
+// since its address and header are no gate on their own (QA, 1.81.6). Free KV allows 1,000
+// writes a day; an accepted report takes 3.
 //
 // The Mac keeps a report until this answers {"ok": true}; 400 and 413 mean "never" (the Mac
 // sets it aside), anything else "later".
@@ -30,8 +33,9 @@ export default {
     const logs = clip(r.logs, 50000);
 
     const kv = env.LIMITS;
-    if (kv && id && (await kv.get("done:" + id))) return reply({ ok: true, again: true });
-    if (kv && !(await allowed(kv, request.headers.get("CF-Connecting-IP") || "unknown"))) {
+    if (!kv) return reply({ ok: false, error: "not set up: no LIMITS binding" }, 503);
+    if (id && (await kv.get("done:" + id))) return reply({ ok: true, again: true });
+    if (!(await allowed(kv, request.headers.get("CF-Connecting-IP") || "unknown"))) {
       return reply({ ok: false, error: "too many reports today" }, 429);
     }
 
@@ -60,7 +64,7 @@ export default {
       body: JSON.stringify({ title, body }),
     });
     if (!res.ok) return reply({ ok: false, error: `GitHub said ${res.status}` }, 502);
-    if (kv && id) await kv.put("done:" + id, "1", { expirationTtl: 30 * 86400 });
+    if (id) await kv.put("done:" + id, "1", { expirationTtl: 30 * 86400 }).catch(() => {});
     return reply({ ok: true });
   },
 };
@@ -70,8 +74,9 @@ async function allowed(kv, ip) {
   const keys = [`mac:${day}:${ip}`, `all:${day}`];
   const [mac, all] = (await Promise.all(keys.map((k) => kv.get(k)))).map((v) => Number(v) || 0);
   if (mac >= PER_MAC || all >= PER_DAY) return false;
+  // (KV takes one write a second per key: a burst may miss a count, never a report.)
   await Promise.all([kv.put(keys[0], String(mac + 1), { expirationTtl: 172800 }),
-                     kv.put(keys[1], String(all + 1), { expirationTtl: 172800 })]);
+                     kv.put(keys[1], String(all + 1), { expirationTtl: 172800 })]).catch(() => {});
   return true;
 }
 

@@ -85,15 +85,22 @@
   function bigFrame() {
     for (const f of document.querySelectorAll("iframe")) {
       const r = f.getBoundingClientRect();
-      if (r.width > 300 && r.height > 300) return true;
+      if (r.width > 300 && r.height > 300) return f;
     }
-    return false;
+    return null;
   }
+  // What white becomes under a look's filter, for the elements holding the big frame: they
+  // can't be filtered (the frame inside would be too), so in Dark their own white showed as a
+  // band wherever the frame doesn't reach (QA, 1.81.6). Paper keeps white white.
+  const LOOK_WHITE = { dark: "#1f1f1f" };      // invert(0.88): 255 × 0.12
   function lookCss(look) {
     const v = LOOKS[look];
     if (!v) return "";
-    return bigFrame() ? `body > :not(iframe):not(:has(iframe)) { filter: ${v} !important; }`
-                      : `html { filter: ${v} !important; }`;
+    const frame = bigFrame();
+    if (!frame) return `html { filter: ${v} !important; }`;
+    for (let e = frame.parentElement; e; e = e.parentElement) e.setAttribute("data-haint-holds-frame", "");
+    return `body > :not(iframe):not(:has(iframe)) { filter: ${v} !important; }`
+      + (LOOK_WHITE[look] ? `\n[data-haint-holds-frame] { background-color: ${LOOK_WHITE[look]} !important; }` : "");
   }
   // Google's apps grid (top right on Docs' home page): its menu is a page the lock refuses
   // ("Something went wrong"), and every app in it is one Haint Blue doesn't open. Put away.

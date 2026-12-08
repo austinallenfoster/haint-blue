@@ -31,3 +31,7 @@
 - In this workspace, `/usr/bin/python3` (3.13) can't load GTK (python3-gi is built for 3.12):
   run GTK windows (the panel, Writer's ghost and tabs) with `/usr/bin/python3.12` locally.
   Sway runs headless here (no keyboard): test focus through sway's own events, not GTK's.
+- Real clicks under headless sway: a pointer exists only once a device does. `wlrctl pointer
+  move 1 1` with an LD_PRELOAD library whose destructor `pause()`s keeps a virtual pointer
+  alive; then `swaymsg seat seat0 cursor set X Y`, `cursor press button1`, `cursor release
+  button1` (the Writer lab's ghost case; QA's method). Pictures with `grim`.

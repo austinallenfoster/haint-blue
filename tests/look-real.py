@@ -7,6 +7,7 @@ mode hid.  Needs the internet and Playwright:
     xvfb-run python3 tests/look-real.py OUTDIR
 """
 import http.server, json, os, shutil, sys, tempfile, threading, time
+from PIL import Image
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -55,6 +56,20 @@ for f in list(ext.glob("*.js")) + list(ext.glob("*.json")):
     f.write_text(f.read_text().replace("@@PORT@@", str(PORT)))
 
 fails = []
+def middle(png):
+    """How bright the middle of a picture is, 0 to 1 (a 240 px square)."""
+    im = Image.open(png).convert("L"); w, h = im.size
+    box = im.crop((w // 2 - 120, h // 2 - 120, w // 2 + 120, h // 2 + 120))
+    return sum(box.getdata()) / (240 * 240 * 255)
+
+
+def whites(png):
+    """The share of a picture that's near white."""
+    im = Image.open(png).convert("L")
+    data = im.getdata()
+    return sum(1 for v in data if v > 235) / len(data)
+
+
 def check(name, ok, detail=""):
     print(("ok    " if ok else "FAIL  ") + name + (f": {detail}" if detail else ""), flush=True)
     if not ok: fails.append(name)
@@ -145,6 +160,11 @@ with sync_playwright() as p:
     shot("6-paper-focus", "paper", True, wait=8)
     g = shot("7-color-regular", "color", False, wait=12)
     check("focus mode off: Docs as usual again", not g["minimal"] and g["chrome"].startswith("shown"), g["chrome"])
+    # Dark: the page itself dark (a picture's brightness, in the middle of the page), light in Color.
+    shot("8-dark", "dark", False, wait=6)
+    dark_mid, color_mid = middle(OUT / "docs-8-dark.png"), middle(OUT / "docs-7-color-regular.png")
+    check("Dark on Docs: the page is dark (and light in Color: the check can tell)",
+          dark_mid < 0.4 and color_mid > 0.6, f"middle {dark_mid:.2f} in Dark, {color_mid:.2f} in Color")
     # The page's structure, for working out what to hide.
     html = page.evaluate("""() => [...document.querySelectorAll('body > *, #docs-editor-container > *, #docs-chrome > *, .kix-appview-editor-container > *')]
         .map((e) => e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + (e.className && typeof e.className === 'string' ? '.' + e.className.trim().split(/\\s+/).join('.') : '')
@@ -175,6 +195,14 @@ with sync_playwright() as p:
                   page.evaluate("() => document.querySelector('.haint-ghost-label').textContent") == "Toolbar, home & apps")
             page.mouse.move(400, 400)
         info = frames_info(); (OUT / "word-structure-2.txt").write_text(info)
+        # Dark on Word: the page dark, and no white left where the look's filter can't reach
+        # (the elements holding Word's frame: QA, 1.81.6).
+        state.update(look="dark", focus=False); time.sleep(6)
+        page.screenshot(path=str(OUT / "word-3-dark.png"))
+        mid, white = middle(OUT / "word-3-dark.png"), whites(OUT / "word-3-dark.png")
+        check("Dark on Word: the page is dark, with no white band", mid < 0.4 and white < 0.03,
+              f"middle {mid:.2f}, {white:.1%} of the screen near white")
+        state.update(look="paper", focus=True)
         check("the look reaches Word's page", "filter true" in info, "see word-structure-2.txt")
         check("focus mode puts Word's menus and status bar away", "#AppHeaderPanel" not in info and "#WACRibbonPanel" not in info
               and "#WACStatusBarContainer" not in info, "see word-structure-2.txt")

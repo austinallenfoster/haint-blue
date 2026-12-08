@@ -12,8 +12,15 @@ Updated 2026-12-08. Short and current: what's released, verified, open, waiting.
 ## Versions
 
 - `main`: **1.66** (official, on R2 `latest/`).
-- `test/next`: **1.81.6** (Writer lab green; main CI pending; the test release is out, still
-  being tested until green): Writer's Dark page, second try: LibreOffice 26.x also keeps the page white in dark
+- `test/next`: **1.81.7** (CI pending; out ~10 min after the push, still being tested until
+  green): QA's review of 1.81.2–1.81.6. Writer's ghost rebuilt to match the Docs/Word ghost
+  (rows, hints, switch, card, instant label, second click closes, focus back only if the
+  ghost has it); Dark shows all of Writer's text light; Dark in Word fills what its frame
+  doesn't cover (add-on 2.7); the shutdown close bounded by a thread (15 s even with
+  LibreOffice frozen) and closes Writer's dialogs if one blocks it; reports leave out
+  document names and the session's log, keep a draft, and one stuck report doesn't hold up
+  the rest; the report service requires its KV limits.
+  1.81.6 (CI green, Writer lab green, test release): Writer's Dark page, second try: LibreOffice 26.x also keeps the page white in dark
   colors unless `Appearance/UseOnlyWhiteDocBackground` is off (its default is on).
   1.81.5 (test release; main CI green: both VMs, both installers; Writer lab: the setting
   reads back 2, the page still white): the dark setting where LibreOffice 25.2+ reads it.
@@ -30,6 +37,16 @@ Updated 2026-12-08. Short and current: what's released, verified, open, waiting.
 
 ## Verified
 
+- Locally (1.81.7; sway 1.9 headless, LibreOffice 24.2, GTK 3.24 on Python 3.12, a wlrctl
+  virtual pointer): Writer's ghost hovered (the label beside it, at once), clicked (the card:
+  Focus mode with its switch and hint, All documents, the other apps from a stand-in
+  /api/apps), a second click closes it, Focus mode picked (the toolbars back, focus on the
+  page), All documents picked (LibreOffice's Open dialog in Writing, holding the focus).
+  Dark with text set in black: light on the dark page. The shutdown close: Format >
+  Character open (closed through sway, LibreOffice exits 0 in ~1 s), Save As open (the same),
+  LibreOffice SIGSTOPped (gives up at 15 s). Reports: names out, draft kept, stuck report
+  skipped (`report-test.py`); the Worker refuses without LIMITS (`test.mjs`). `look-test.sh`:
+  Dark behind Word's frame, Paper unchanged.
 - Locally (1.81.4): the add-on's dark look in headless Chrome (`look-test.sh`, a dark case);
   Writer's dark look by screenshot (LibreOffice 24.2: dark menus, bars and page, light text);
   the panel's Report a problem page and three looks rendered; reports kept, sent when online,
@@ -108,15 +125,19 @@ Updated 2026-12-08. Short and current: what's released, verified, open, waiting.
 
 ## Open, in this order
 
-1. **Next:** 1.81.6's main CI. Austin finishes the report service
-   (`tools/report-worker/README.md`; its address, haint-blue-reports.foster-austin.workers.dev,
-   is in `package/usr/lib/carrel/report-url`): then send a test report from a Mac and see the
-   issue arrive. Then Austin on the Macs: Dark in all three apps (Writer's after it reopens); a
+1. **Next:** 1.81.7's CI (Writer lab: the ghost hovered and clicked for real, pictures of the
+   label and card; Dark text set in black shows light; Format > Character and Save As open at
+   the shutdown; the VM test's recovery pattern both ways. look-real: Dark on Docs and Word).
+   Austin: bind the Worker's `LIMITS` KV and paste the new `worker.js` (it refuses reports
+   without the binding; README step 5), then send a test report from a Mac. Then Austin on the Macs: Dark in all three apps (Writer's after it reopens); a
    report, online and offline (it goes once back on Wi-Fi). And 1.81.3's: the panel closes
    on a click outside it and on ⌘-Tab; the terminal follows across apps; the brightness keys
    show the sun and a meter; Writer's ghost bottom right (in focus mode), its Focus mode
-   switch live, and lifted over the status bar while it shows. The report service is set up
-  (Worker deployed with `REPO` and `GITHUB_TOKEN`; no `LIMITS` binding yet). Then QA on 1.81.2 to 1.81.6.
+   switch live, and lifted over the status bar while it shows; Writer's ghost now as Docs' (hover,
+  card, second click, Escape and arrows). The report service is set up (Worker deployed with
+  `REPO` and `GITHUB_TOKEN`; the `LIMITS` binding still to add). On a Mac: Dark in Word, not
+  in focus mode (the top page around Word's frame), and a sent report's logs (no document
+  names; QA asked what the journal brings in). Then QA on 1.81.7.
 2. **2.0, still to build:** waking from sleep
    (lid open, trackpad click): waiting on Austin's photo of `/proc/acpi/wakeup`,
    `/sys/power/mem_sleep` and the USB wakeup flags (lid sleeps, opening doesn't wake, a key
@@ -125,7 +146,8 @@ Updated 2026-12-08. Short and current: what's released, verified, open, waiting.
      USB installer job, 1.81.4's VM jobs). 1.81.5 bounds each try in `tests/ci-apt.sh` (7–8
      min, then retry); its log says how long the install took.
    - Watch: 1.81.2's first CI run hung for an hour on the fresh VM while the test typed into
-     Writer through its pipe (before any restart; not reproduced in the second run). The step
+     Writer through its pipe (before any restart; not reproduced since: 1.81.2's second run,
+     1.81.3, 1.81.5, 1.81.6). The step
      is now bounded and leaves its stage, a picture, Writer's windows and log. If it recurs,
      find out why: the shutdown close talks to LibreOffice the same way (capped at 15 s, and
      recovery catches it).

@@ -27,7 +27,10 @@ mirror the installed system.
   window after it opens: 1.80 did, and the recovery window flickered between screens.
 - LibreOffice's lock files after a power cut are empty (written without fsync): it takes over
   its own well-formed leftover locks, not empty ones (a question, or the document read-only).
-  Writer starts with `--nolockcheck`, and `haint-blue.xcd` turns `UseDocumentOOoLockFile` off.
+  Writer starts with `--nolockcheck`, and `haint-blue.xcd` turns `UseDocumentOOoLockFile` off:
+  LibreOffice still writes `.~lock` files, but takes over one already there (sfx2 docfile.cxx).
+- In Dark, Writer shows all text in the automatic (light) color, on screen only
+  (`Accessibility/IsAutomaticFontColor`): text pasted from Google Docs is black on every span.
 - Never stop Writer like a crash. Every shutdown and restart goes through logind, and
   `carrel-writer-save.service` holds it (a delay lock; `InhibitDelayMaxSec` in
   `logind.conf.d/carrel.conf`) while `bin/carrel-writer-close` saves every document (an
@@ -41,7 +44,14 @@ mirror the installed system.
 - Writer's ghost is `bin/carrel-writer-ghost`, a tiny window sway keeps on Writer's screen
   (assign, no_focus, floating; it places itself bottom right, as the add-on's ghost sits in
   Docs and Word). Its Focus mode switch works live through LibreOffice's pipe. Drawing needs
-  `python3-gi-cairo`.
+  `python3-gi-cairo`. It matches the add-on's ghost row for row (look.js makeButton,
+  buildMenu, menuItem, focusSwitch): change both together. Keep its window 40 px: a bigger one
+  takes clicks near the corner from the page, even with an input region (QA, sway 1.9). Its
+  hover label is a subsurface (a temporary window with the ghost as parent, placed with
+  `move`, its top level with the ghost's: GDK doesn't map one above and left of its parent);
+  an xdg_popup without a grab didn't show on sway 1.9. The menu is a Gtk.Menu styled as the
+  card. After a pick, the typing goes back to the page only if the ghost still has the focus.
+  Without sway's rules for it loaded (an update before its restart) it doesn't start.
 - The brightness keys run `bin/carrel-brightness`, which tells the bar (a tick, as for the
   volume): the sun (U+E006 in the icon font, `tools/icon-font`) with the volume's meter.
 - The looks: Paper, Color and Dark (`/var/lib/carrel/look`). Dark is a filter in the add-on
@@ -53,7 +63,10 @@ mirror the installed system.
   then sends it to the address in `report-url` (this folder; `https://` only) whenever the Mac
   is online, oldest first, every 15 minutes. The service is `tools/report-worker` (a
   Cloudflare Worker that files a GitHub issue). Without `report-url`, reports only wait: 2.0
-  must not ship without it. Reports carry Haint Blue's own logs, never what's written.
+  must not ship without it. Reports carry Haint Blue's own logs, never what's written:
+  document names are taken out of the report's copy (`without_names`), and the session's own
+  log (greetd: the apps' output) isn't read. A half-written report is kept as it's typed (the
+  panel closes on a click away). The Worker refuses everything without its `LIMITS` binding.
 - LibreOffice's settings move between versions, and it ignores settings it doesn't know:
   Debian 13's (26.8 in CI) keeps the dark application colors under `Common/Appearance`, 24.x
   under `Common/Misc`; 26.x also keeps the page white unless

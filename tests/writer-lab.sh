@@ -14,7 +14,8 @@ bad()  { echo "FAIL  $*"; fails=$((fails + 1)); }
 export DEBIAN_FRONTEND=noninteractive
 apt-get -qq update && apt-get -qq install -y --no-install-recommends libreoffice-writer libreoffice-gtk3 \
   libreoffice-style-colibre libreoffice-style-sifr hunspell-en-us python3 python3-uno xvfb xauth unzip \
-  imagemagick fonts-dejavu-core fonts-liberation2 dbus-x11 procps sway grim python3-gi python3-gi-cairo gir1.2-gtk-3.0 xdotool >/dev/null || { echo "apt failed"; exit 1; }
+  imagemagick fonts-dejavu-core fonts-liberation2 dbus-x11 procps sway grim python3-gi python3-gi-cairo gir1.2-gtk-3.0 xdotool \
+  wlrctl gcc libc6-dev >/dev/null || { echo "apt failed"; exit 1; }
 soffice --version | tee "$OUT/version.txt"
 install -m 0644 "$SRC/package/usr/lib/libreoffice/share/registry/haint-blue.xcd" /usr/lib/libreoffice/share/registry/
 mkdir -p /var/lib/carrel
@@ -33,8 +34,8 @@ m[\"write_settings\"](\"$1\", \"$2\" == \"on\")'"
 
 Xvfb :99 -screen 0 1440x900x24 >/dev/null 2>&1 &
 sleep 2
-picture() {   # name
-  su writer -c "cd $H && ${GTK_THEME:+GTK_THEME=$GTK_THEME }DISPLAY=:99 SAL_USE_VCLPLUGIN=gtk3 GDK_BACKEND=x11 dbus-launch soffice -env:UserInstallation=$PROFILE --nologo --writer" >"$OUT/$1.log" 2>&1 &
+picture() {   # name [document]
+  su writer -c "cd $H && ${GTK_THEME:+GTK_THEME=$GTK_THEME }DISPLAY=:99 SAL_USE_VCLPLUGIN=gtk3 GDK_BACKEND=x11 dbus-launch soffice -env:UserInstallation=$PROFILE --nologo --writer ${2:+'$2'}" >"$OUT/$1.log" 2>&1 &
   sleep 30
   DISPLAY=:99 import -window root "$OUT/$1.png" 2>/dev/null
   pkill -u writer -f soffice.bin; sleep 3; pkill -9 -u writer -f soffice.bin; sleep 1
@@ -44,7 +45,13 @@ picture() {   # name
 settings paper on;  picture focus-paper
 settings color off; picture regular-color
 # Dark last: the settings read back below are the dark look's (LibreOffice's own dark appearance).
-settings dark off;  GTK_THEME=Adwaita:dark picture regular-dark
+# Dark shows text pasted from Google Docs (black on every span) light: one line, explicitly black.
+mkdir -p /tmp/pasted && cat > /tmp/pasted/pasted.html <<'HTML'
+<html><body><p><span style="color:#000000;font-size:28pt;font-weight:bold">Pasted from Docs, in black</span></p></body></html>
+HTML
+soffice -env:UserInstallation=file:///tmp/convert-profile --headless --infilter="HTML (StarWriter)" --convert-to odt --outdir /tmp/pasted /tmp/pasted/pasted.html >/dev/null 2>&1
+chmod -R a+rX /tmp/pasted
+settings dark off;  GTK_THEME=Adwaita:dark picture regular-dark /tmp/pasted/pasted.odt
 cp "$H/.config/carrel-writer/user/registrymodifications.xcu" "$OUT/" 2>/dev/null
 
 # The effective settings, read through LibreOffice itself (a separate headless copy).
@@ -78,6 +85,7 @@ checks = [
   ("/org.openoffice.Office.Common/Misc", "SymbolStyle", ("colibre_dark", "sifr_dark", "colibre")),
   ("/org.openoffice.Office.Common/Appearance", "ApplicationAppearance", 2),
   ("/org.openoffice.Office.Common/Appearance", "UseOnlyWhiteDocBackground", False),
+  ("/org.openoffice.Office.Common/Accessibility", "IsAutomaticFontColor", True),
   ("/org.openoffice.Office.Writer/Layout/Window", "HorizontalRuler", True),
   ("/org.openoffice.Office.Paths/Paths/org.openoffice.Office.Paths:NamedPath['Work']", "WritePath", "file:///home/writer/Writing"),
   ("/org.openoffice.Office.Paths/Paths/org.openoffice.Office.Paths:NamedPath['Backup']", "WritePath", "file:///home/writer/Writing/Backups"),
@@ -104,16 +112,18 @@ mean=$(convert "$OUT/regular-dark.png" -crop 200x200+620+350 -colorspace Gray -f
 if (( mean < 40 )); then ok "Dark: the page is dark ($mean% bright)"; else bad "Dark: the page isn't dark ($mean% bright)"; fi
 mean=$(convert "$OUT/regular-color.png" -crop 200x200+620+350 -colorspace Gray -format '%[fx:int(100*mean)]' info: 2>/dev/null || echo 0)
 if (( mean > 60 )); then ok "Color: the page is light ($mean% bright; the check can tell)"; else bad "Color: the page isn't light ($mean% bright)"; fi
+# The black line at the top of the dark page shows light (QA: near-invisible without it). Light
+# pixels across the line's band, per thousand; the empty page under it has none.
+lit=$(convert "$OUT/regular-dark.png" -crop 760x150+300+220 -colorspace Gray -threshold 60% -format '%[fx:int(1000*mean)]' info: 2>/dev/null || echo 0)
+under=$(convert "$OUT/regular-dark.png" -crop 200x200+620+450 -colorspace Gray -threshold 60% -format '%[fx:int(1000*mean)]' info: 2>/dev/null || echo 1000)
+if (( lit >= 5 && under < 2 )); then ok "Dark: text set in black shows light ($lit per thousand lit in its line, $under below)"
+else bad "Dark: text set in black doesn't show light ($lit per thousand lit in its line, $under below)"; fi
 # Documents as tabs, under sway with Haint Blue's own window settings and carrel-writer itself.
 XR=/tmp/xdg-writer; mkdir -p "$XR"; chown writer "$XR"; chmod 700 "$XR"
 { echo 'output * bg #f6f4ef solid_color'; echo 'output HEADLESS-1 resolution 1366x768'
   # Writer's screen takes what writer.conf's WINDOW matches, as carrel-apply writes it.
   echo "assign [app_id=\"$(. "$SRC/package/usr/lib/carrel/apps/writer.conf"; echo "$WINDOW")\"] workspace writer"
-  echo 'bar { position top
-    height 22
-    mode dock
-    status_command echo
-  }'
+  printf '%s\n' 'bar {' '    position top' '    height 22' '    mode dock' '    status_command echo' '}'
   grep -E '^(default_border|default_floating_border|hide_edge_borders|client\.|font |titlebar_|title_align|for_window \[app_id="\^libreoffice|(assign|no_focus|for_window) \[app_id="\^io)' \
     "$SRC/package/usr/lib/carrel/sway.conf"; } > /tmp/sway-lab.conf
 # carrel-writer starts the tab bar from where Haint Blue installs it.
@@ -218,6 +228,62 @@ PY
 [[ $toggled == "False True False" ]] && ok "Its Focus mode switch: the toolbars back, then away again, at once" \
   || bad "The ghost's Focus mode switch didn't change the toolbars (before, shown, hidden: $toggled)"
 shot writer-ghost
+
+# The ghost by hand, as on a Mac (QA, 1.81.6: it must match the Docs/Word ghost): hovered, the
+# label beside it at once; clicked, the card above it (with the other apps, from a stand-in for
+# the panel's /api/apps); a second click closes it; its Focus mode row brings the toolbars back.
+# Headless sway gives windows no pointer until a pointer device exists: wlrctl makes a virtual
+# one, kept alive past its exit (a library whose destructor waits), then sway's own seat
+# commands move it and click.
+printf '#include <unistd.h>\n__attribute__((destructor)) static void hold(void) { pause(); }\n' > /tmp/hold.c
+gcc -shared -fPIC -o /tmp/hold.so /tmp/hold.c && chmod a+r /tmp/hold.so
+python3 - >/dev/null 2>&1 <<'PY' &
+import http.server, json
+class H(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        b = json.dumps({"apps": [{"id": "docs", "label": "Google Docs"}, {"id": "word", "label": "Microsoft Word"},
+                                 {"id": "writer", "label": "LibreOffice Writer", "local": True}]}).encode()
+        self.send_response(200); self.send_header("Content-Type", "application/json"); self.end_headers(); self.wfile.write(b)
+    def log_message(self, *a): pass
+http.server.HTTPServer(("127.0.0.1", 8099), H).serve_forever()
+PY
+STUB=$!
+su writer -c "XDG_RUNTIME_DIR=$XR WAYLAND_DISPLAY=$WD LD_PRELOAD=/tmp/hold.so wlrctl pointer move 1 1" >/dev/null 2>&1 &
+sleep 1
+read -r gx gy <<<"$(asw "swaymsg -t get_tree" | python3 -c '
+import json, sys
+def w(n):
+    if n.get("app_id") == "io.carrel.writer-ghost": r = n["rect"]; print(r["x"] + r["width"] // 2, r["y"] + r["height"] // 2); return True
+    return any(w(c) for c in n.get("nodes", []) + n.get("floating_nodes", []))
+w(json.load(sys.stdin))')"
+click() { asw "swaymsg seat seat0 cursor press button1" >/dev/null; asw "swaymsg seat seat0 cursor release button1" >/dev/null; }
+bright() { convert "$OUT/$1.png" -crop "$2" -colorspace Gray -format '%[fx:int(100*mean)]' info: 2>/dev/null || echo -1; }
+if [[ -n ${gx:-} ]]; then
+  card="160x110+$((gx - 180))+$((gy - 200))"; beside="140x12+$((gx - 180))+$((gy - 6))"
+  shot ghost-0-rest
+  asw "swaymsg seat seat0 cursor set $gx $gy" >/dev/null; sleep 1; shot ghost-1-hover
+  click; sleep 1.5; shot ghost-2-menu
+  click; sleep 1.5; shot ghost-3-second-click
+  rest=$(bright ghost-0-rest "$beside"); lab=$(bright ghost-1-hover "$beside")
+  open=$(bright ghost-2-menu "$card"); shut=$(bright ghost-3-second-click "$card")
+  echo "label beside: $rest% at rest, $lab% hovered; card: $open% open, $shut% after a second click" > "$OUT/ghost-clicks.txt"
+  (( lab < 40 && rest > 60 )) && ok "Hovering Writer's ghost: its label beside it at once ($rest% -> $lab% bright)" \
+    || bad "Hovering Writer's ghost: no label beside it (ghost-clicks.txt, ghost-1-hover.png)"
+  (( open < 35 && shut > 60 )) && ok "Clicking it: the ink card above it; a second click closes it ($open% / $shut% bright)" \
+    || bad "Clicking Writer's ghost: no card, or a second click didn't close it (ghost-clicks.txt, ghost-2-menu.png)"
+  # The card's first row is Focus mode (its switch is on: the toolbars are away).
+  click; sleep 1.5; asw "swaymsg seat seat0 cursor set $((gx - 90)) $((gy - 195))" >/dev/null; sleep 0.5; shot ghost-4-row
+  click; sleep 3; shot ghost-5-focus-off
+  back=$(su writer -c "HOME=$H XDG_RUNTIME_DIR=$XR python3 -I - /usr/lib/carrel/bin/carrel-writer-ghost" 2>/dev/null <<'PY'
+import importlib.machinery, importlib.util, sys
+loader = importlib.machinery.SourceFileLoader("ghost", sys.argv[1])
+g = importlib.util.module_from_spec(importlib.util.spec_from_loader("ghost", loader)); loader.exec_module(g)
+print(g.toolbars_showing())
+PY
+)
+  [[ $back == True ]] && ok "Its Focus mode row, clicked: the toolbars back" || bad "Clicking the Focus mode row didn't bring the toolbars back ($back; ghost-4-row.png)"
+else bad "No ghost window to click"; fi
+kill "$STUB" 2>/dev/null; pkill -f "wlrctl pointer"
 
 # After a crash, with another screen showing (as on the 11" Air: LibreOffice's recovery window,
 # "soffice", opened behind Docs, and Writer never came up; 1.80 then moved it, and it
@@ -340,12 +406,51 @@ in_docx "$NAMED" "Typed before the restart. (named)" && ok "Before a shutdown: t
 grep -q "Writer ended (status 0)" "$OUT/closed.txt" && ok "LibreOffice closed itself (status 0), before any SIGTERM" \
   || bad "LibreOffice didn't close itself (closed.txt)"
 pkill -u writer -f "carrel-writer$"; sleep 1
+# The VM test reads "recovery pending" from LibreOffice's settings with this pattern: none now,
+# and the SIGTERM control below must find one (QA: the old pattern couldn't match anything).
+pending() { python3 -c 'import re,sys; s=open(sys.argv[1]).read(); sys.exit(0 if re.search(r"Office\.Recovery/RecoveryList\"><node oor:name=\"recovery_item_[0-9]+\" oor:op=\"replace\"", s) else 1)' "$H/.config/carrel-writer/user/registrymodifications.xcu"; }
+pending && bad "After a clean close: LibreOffice's settings still list a document to recover" \
+  || ok "After a clean close: no document listed for recovery (the VM test's pattern)"
 start_writer
 if recovery_up 30; then bad "After a clean close: the recovery window came up at the next start"
 else ok "After a clean close: no recovery window at the next start"; fi
+# A dialog left open at the shutdown (QA, 1.81.6: Format > Character open, LibreOffice said no to
+# closing and the shutdown waited ~12 s more, then SIGTERM). Now the dialog is closed (as by its
+# close button) and LibreOffice closes itself, with what was typed saved, well inside the time.
+dialog_case() {   # $1: name, $2: the command that opens the dialog
+  type_into "Typed with $1 open." > "$OUT/typed-$1.txt" 2>&1
+  su writer -c "cd $H && HOME=$H XDG_RUNTIME_DIR=$XR timeout 60 python3 -I - '$2'" > "$OUT/dialog-$1.out" 2>&1 <<'PY' &
+import sys, time, uno
+local = uno.getComponentContext()
+ctx = local.ServiceManager.createInstanceWithContext("com.sun.star.bridge.UnoUrlResolver", local) \
+    .resolve("uno:pipe,name=carrel-writer;urp;StarOffice.ComponentContext")
+desktop = ctx.ServiceManager.createInstanceWithContext("com.sun.star.frame.Desktop", ctx)
+helper = ctx.ServiceManager.createInstanceWithContext("com.sun.star.frame.DispatchHelper", ctx)
+print("opening", sys.argv[1], flush=True)
+helper.executeDispatch(desktop.getCurrentFrame(), sys.argv[1], "", 0, ())   # waits while it's open
+print("closed", flush=True)
+PY
+  sleep 5; windows > "$OUT/dialog-$1-windows.txt"; shot "dialog-$1"
+  local before; before=$(wc -l < "$XR/carrel-writer.log")
+  local t0=$SECONDS
+  su writer -c "HOME=$H XDG_RUNTIME_DIR=$XR python3 -I $SRC/package/usr/lib/carrel/bin/carrel-writer-close"
+  local took=$((SECONDS - t0))
+  sleep 2; tail -n +"$((before + 1))" "$XR/carrel-writer.log" > "$OUT/closed-$1.txt"
+  if in_docx "$NAMED" "Typed with $1 open. (named)" && grep -q "Writer ended (status 0)" "$OUT/closed-$1.txt" && (( took <= 8 )); then
+    ok "$1 open at the shutdown: saved, and LibreOffice closed itself in ${took} s ($(grep -o 'terminate [A-Za-z]*[^,]*' "$OUT/closed-$1.txt" | head -n 1))"
+  else bad "$1 open at the shutdown: took ${took} s (closed-$1.txt, dialog-$1-windows.txt, dialog-$1.png)"; fi
+  pkill -9 -u writer -f soffice.bin; pkill -u writer -f "carrel-writer$"; sleep 1
+  start_writer; sleep 15
+}
+dialog_case "Format-Character" ".uno:FontDialog"
+dialog_case "Save-As" ".uno:SaveAs"
+
 # The control: typed, then SIGTERM only.
 type_into "Typed, then SIGTERM only." > "$OUT/typed-control.txt" 2>&1
 pkill -TERM -u writer -f soffice.bin; sleep 3; pkill -u writer -f "carrel-writer$"; sleep 1
+cp "$H/.config/carrel-writer/user/registrymodifications.xcu" "$OUT/registry-after-sigterm.xcu" 2>/dev/null
+pending && ok "Control: after SIGTERM alone, the VM test's pattern finds the document listed for recovery" \
+  || bad "Control: after SIGTERM alone, the VM test's pattern finds nothing (registry-after-sigterm.xcu)"
 start_writer
 if recovery_up 40; then ok "Control: SIGTERM alone still brings the recovery window (the check can tell)"
 else bad "Control: SIGTERM alone brought no recovery window (the check can't tell)"; fi

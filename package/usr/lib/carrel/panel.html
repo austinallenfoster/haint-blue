@@ -535,8 +535,19 @@ async function refreshReport() {
     $("reportwaitsec").hidden = !r.waiting;
     $("reportwait").textContent = waitingText(r.waiting);
     $("rv-report").textContent = r.waiting ? r.waiting + " waiting" : "";
+    if (!$("reporttext").value && r.draft) $("reporttext").value = r.draft;   // a half-written one
   } catch (e) { /* the page still works; the count fills in next time */ }
 }
+// Kept as it's typed: the panel closes when you click away, and the words come back.
+let draftBusy = false, draftAgain = false;
+async function keepDraft() {
+  if (draftBusy) { draftAgain = true; return; }
+  draftBusy = true;
+  try { await api("/api/report", { draft: $("reporttext").value }); } catch (e) { /* next keystroke */ }
+  draftBusy = false;
+  if (draftAgain) { draftAgain = false; keepDraft(); }
+}
+$("reporttext").addEventListener("input", keepDraft);
 $("reportgo").onclick = async () => {
   const text = $("reporttext").value.trim();
   if (!text) { msg("Write a few words about what happened first.", true); $("reporttext").focus(); return; }

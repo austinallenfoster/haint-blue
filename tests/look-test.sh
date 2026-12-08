@@ -248,6 +248,35 @@ tour_page tour-first new empty;   tour_run tour-first "1:Just_your_page,2:The_gh
 tour_page tour-seen seen empty;   tour_run tour-seen "none told=no"
 tour_page tour-before new "done";   tour_run tour-before "none told=yes"
 
+# Word's page holds the app in a big frame: the page filters everything but the frame, and in
+# Dark the elements holding it take the color white turns into, so no white band shows where
+# the frame doesn't reach (QA, 1.81.6). In Paper they're left alone (Paper keeps white white).
+frame_page() {   # name, look
+  cat > "$T/$1.html" <<HTML
+<!doctype html><html><head><script>
+window.__haintHost = "word.cloud.microsoft"; window.__haintPath = "/";
+window.chrome = { runtime: { lastError: null, getURL: (p) => p,
+  sendMessage: (m, cb) => cb(m.q === "look" ? { look: "$2", focus: false, toolbar: false } : { ok: true }) } };
+</script><script src="$PWD/assets/paper-ext/look.js"></script></head>
+<body style="margin:0;background:#fff"><div id="bar" style="height:40px">Word</div>
+<div id="holder" style="background:#fff;height:700px"><iframe id="app" src="about:blank" style="width:800px;height:500px;border:0"></iframe></div>
+<pre id="out"></pre>
+<script>setTimeout(() => {
+  const bg = (id) => getComputedStyle(document.getElementById(id)).backgroundColor.replace(/ /g, "");
+  const f = (id) => getComputedStyle(document.getElementById(id)).filter.split("(")[0];
+  document.getElementById("out").textContent = "FRAME holder=" + bg("holder") + " body=" + getComputedStyle(document.body).backgroundColor.replace(/ /g, "") + " bar=" + f("bar") + " app=" + f("app");
+}, 3500);</script></body></html>
+HTML
+}
+frame_run() {
+  local got
+  got=$("$CHROME" --headless=new --no-sandbox --disable-gpu --allow-file-access-from-files \
+    --virtual-time-budget=6000 --dump-dom "file://$T/$1.html" 2>/dev/null | grep -oE 'FRAME [^<]*' | head -n 1 || true)
+  if [[ $got == "FRAME $2" ]]; then echo "ok    $1: $2"; else echo "FAIL  $1: wanted '$2', got '$got'"; fail=1; fi
+}
+frame_page frame-dark dark;   frame_run frame-dark "holder=rgb(31,31,31) body=rgb(31,31,31) bar=invert app=none"
+frame_page frame-paper paper; frame_run frame-paper "holder=rgb(255,255,255) body=rgb(255,255,255) bar=url app=none"
+
 # The add-on's sign-in rule: Google's last sign-in hop to an account page (SetOSID; the lock
 # allows that one address) goes to Docs' home page instead, before it loads. (Without a network
 # the browser shows Docs' address in its error page; with one, Docs' sign-in, which names it.)

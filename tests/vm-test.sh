@@ -314,12 +314,14 @@ PY3
   local i open=""
   for i in $(seq 1 20); do sleep 0.5; writer_sway "-t get_tree" 2>/dev/null | grep -q '"app_id": "io.carrel.panel"' && { open=1; break; }; done
   sleep 2
+  # Still open just before the switch (a panel that closed by itself would pass otherwise; QA).
+  local still=""; writer_sway "-t get_tree" 2>/dev/null | grep -q '"app_id": "io.carrel.panel"' && still=1
   local here; here=$(writer_sway "-t get_workspaces" 2>/dev/null | python3 -c 'import json,sys; print(next(w["name"] for w in json.load(sys.stdin) if w["focused"]))' 2>/dev/null)
   writer_sway "workspace __away" >/dev/null 2>&1; sleep 2
   local gone=1; writer_sway "-t get_tree" 2>/dev/null | grep -q '"app_id": "io.carrel.panel"' && gone=""
   [[ -n $here ]] && writer_sway "workspace $here" >/dev/null 2>&1
-  if [[ -n $open && -n $gone ]]; then pass "The panel closes when you switch away from it"
-  else flunk "The panel stayed open after switching away (opened: ${open:-no})"; fi
+  if [[ -n $open && -n $still && -n $gone ]]; then pass "The panel stays open, and closes when you switch away from it"
+  else flunk "The panel didn't stay open, then close on a switch (opened: ${open:-no}, still open 2 s later: ${still:-no}, gone after: ${gone:-no})"; fi
   writer_sway "'[app_id=\"io.carrel.panel\"]' kill" >/dev/null 2>&1; sleep 1
 }
 
@@ -383,8 +385,12 @@ named = "/home/writer/Writing/Before the restart.docx"
 print("named:", "Typed before the restart. (named)" in text(named))
 new = [p for p in glob.glob("/home/writer/Writing/Untitled*.docx") if "Typed before the restart. (untitled)" in text(p)]
 print("untitled:", bool(new), new)
+import re
 reg = open("/home/writer/.config/carrel-writer/user/registrymodifications.xcu").read()
-print("recovery pending:", "Office.Recovery/RecoveryList/" in reg)
+# (configmgr writes each pending document as a node under the list: <item oor:path="…/RecoveryList">
+# <node oor:name="recovery_item_N" oor:op="replace">. The Writer lab's SIGTERM control checks
+# this pattern finds them; the old one, ".../RecoveryList/", never could: QA, 1.81.6.)
+print("recovery pending:", bool(re.search(r'Office\.Recovery/RecoveryList"><node oor:name="recovery_item_[0-9]+" oor:op="replace"', reg)))
 PY
   vm "sudo journalctl -b -1 -u carrel-writer-save --no-pager" > "$OUT/writer-save-journal.txt" 2>&1 || true
   if grep -q "named: True" "$OUT/writer-after-restart.txt"; then

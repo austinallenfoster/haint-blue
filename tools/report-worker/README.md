@@ -22,10 +22,12 @@ Without that file, reports wait on the Mac.
 4. **Its settings.** The Worker → Settings → Variables and Secrets → Add:
    - `REPO`, type Text: `austinallenfoster/haint-blue-reports`
    - `GITHUB_TOKEN`, type Secret: the token from step 2
-5. **Limits (recommended).** Storage & Databases → Workers KV → Create a namespace named
-   `haint-blue-reports`. Then the Worker → Settings → Bindings → Add → KV namespace: variable
-   name `LIMITS`, that namespace. This caps reports at 10 a day from one place and 200 a day
-   in all, and files a report sent twice only once.
+5. **Limits (required).** Storage & Databases → Workers KV → Create a namespace named
+   `haint-blue-reports`. Then the Worker → Settings → Bindings → Add binding → KV namespace:
+   variable name `LIMITS`, that namespace. This caps reports at 10 a day from one place and
+   200 a day in all, and files a report sent twice only once. Without it the Worker takes no
+   reports (the Macs keep them and try again later): its address and header are public, so
+   the limits are what stop anyone filling the repo.
 6. Send Claude the Worker's address (Settings → Domains & Routes: `https://haint-blue-reports.<you>.workers.dev`).
 
 ## Checking it

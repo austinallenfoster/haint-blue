@@ -184,13 +184,24 @@ def report_url():
         return ""
 
 
+# Document names in a report's copy of the logs: Writer's log names what it saved ("saved
+# Before the restart.docx", QA on 1.81.6), and a report says nothing written is sent.
+SAVED_NAME = re.compile(r"\b(saved(?: a new document as)?) [^\n]+")
+DOC_NAME = re.compile(r"[^\s:'\"/][^\n:'\"/]*?\.(?:docx?|dotx?|odt|ott|fodt|rtf|txt|md|pdf|html?|epub|pages)\b", re.I)
+
+
+def without_names(text):
+    return DOC_NAME.sub("<a document>", SAVED_NAME.sub(r"\1 <a document>", text))
+
+
 def report_logs():
     """Haint Blue's own recent logs: its services and programs this start, what has failed,
-    and Writer's log (file names at most, never what's in them). At most about 48 KB."""
+    and Writer's log, with document names taken out; never what's in a document. Not the
+    session's (greetd: the apps' own output, which can carry page titles). At most ~48 KB."""
     import pwd
     parts, lines = [], []
     base = ["journalctl", "-b", "--no-pager", "-q", "-o", "short-iso", "-n", "250"]
-    for match in (["-u", "carrel*", "-u", "greetd"],             # its services
+    for match in (["-u", "carrel*"],                              # its services
                   ["-t", "carrel-app", "-t", "carrel-start", "-t", "carrel-paper", "-t", "carrel-backlight"]):
         rc, out, _ = run(base + match, timeout=20)
         if rc == 0:
@@ -204,7 +215,7 @@ def report_logs():
             parts.append("== Writer ==\n" + "".join(fh.readlines()[-150:]))
     except (OSError, KeyError):
         pass
-    text = "\n\n".join(parts)
+    text = without_names("\n\n".join(parts))
     return text[-48000:]
 
 
@@ -223,7 +234,37 @@ def queued_reports():
         return []
 
 
+REPORT_DRAFT = os.path.join(REPORT_DIR, "draft.txt")
+
+
+def report_draft():
+    try:
+        with open(REPORT_DRAFT) as fh:
+            return fh.read()
+    except OSError:
+        return ""
+
+
+def save_draft(text):
+    """What's typed in Report a problem, kept as it's typed: the panel closes when you click
+    away, and a half-written report comes back next time (QA, 1.81.6)."""
+    text = str(text or "")[:4000]
+    os.makedirs(REPORT_DIR, mode=0o700, exist_ok=True)
+    if not text.strip():
+        try:
+            os.remove(REPORT_DRAFT)
+        except OSError:
+            pass
+        return {"ok": True}
+    with open(REPORT_DRAFT + ".new", "w") as fh:
+        fh.write(text)
+    os.replace(REPORT_DRAFT + ".new", REPORT_DRAFT)
+    return {"ok": True}
+
+
 def save_report(body):
+    if "draft" in body:
+        return save_draft(body["draft"])
     text = str(body.get("text") or "").strip()
     if not text:
         return {"ok": False, "error": "Write a few words first."}
@@ -235,16 +276,22 @@ def save_report(body):
     with open(path + ".new", "w") as fh:
         json.dump(report, fh)
     os.replace(path + ".new", path)
+    save_draft("")
     sent = send_reports()
     return {"ok": True, "sent": sent and not os.path.exists(path), "queued": len(queued_reports())}
 
 
+REPORT_GIVE_UP_DAYS = 7
+
+
 def send_reports():
-    """Sends what's waiting, oldest first; stops at the first that doesn't go (offline). True
-    if everything went."""
+    """Sends what's waiting, oldest first. Offline, "too many today" (429) or the service not
+    set up (503): stops, to try again later. One report the service turns down goes on waiting
+    without holding up the rest, and after a week is set aside (QA). True if everything went."""
     url = report_url()
     if not url:
         return False
+    everything = True
     with report_lock:
         for path in queued_reports():
             try:
@@ -256,16 +303,20 @@ def send_reports():
                 with urllib.request.urlopen(req, timeout=20) as r:
                     ok = 200 <= r.status < 300 and json.load(r).get("ok")
             except urllib.error.HTTPError as exc:
-                if exc.code in (400, 413):     # the service will never take this one: set it aside
+                if exc.code in (429, 503):     # for every report: later
+                    return False
+                old = time.time() - os.path.getmtime(path) > REPORT_GIVE_UP_DAYS * 86400
+                if exc.code in (400, 413) or old:   # never, or not in a week: set it aside
                     os.replace(path, path[:-5] + ".rejected")
-                    continue
-                ok = False                     # 429 (too many today) and the rest: try again later
+                else:
+                    everything = False
+                continue
             except (OSError, ValueError):
                 ok = False
             if not ok:
                 return False
             os.remove(path)
-    return True
+    return everything
 
 
 def report_sender():
@@ -1362,7 +1413,8 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/api/look":
             return self.send(200, look_status())
         if url.path == "/api/report":
-            return self.send(200, {"waiting": len(queued_reports()), "service": bool(report_url())})
+            return self.send(200, {"waiting": len(queued_reports()), "service": bool(report_url()),
+                                   "draft": report_draft()})
         if url.path == "/api/connectivity":
             args = ["nmcli", "networking", "connectivity"]
             if parse_qs(url.query).get("check") == ["1"]:

@@ -9,15 +9,21 @@ typed since the last save cycle isn't in the file, and the next start opens the 
 - Every changed document that has a file is saved to it.
 - A changed document that never had one is saved into Writing, as
   "Untitled <date> <time>.docx" (Word's format, like every new document), so nothing asks.
-- Then LibreOffice is asked to close, and given up to 10 seconds to exit.
+- Then LibreOffice is asked to close, and given until the deadline to exit. If a dialog is
+  open (Format > Character, Save As), it says no: Writer's dialogs are closed through sway
+  (as their close button would: cancelled; what was typed is already saved) and it's asked
+  again.
 Through LibreOffice's own pipe (carrel-writer starts it with --accept): a file in /tmp, so it
-reaches Writer across its network space. If anything fails or takes too long (15 seconds in
-all), the shutdown goes ahead: LibreOffice's recovery data still has the work.
+reaches Writer across its network space. Everything that talks to LibreOffice runs in a
+thread; the deadline (15 s in all; carrel-writer-save allows 17) holds even when a call hangs
+inside LibreOffice, which a signal can't interrupt (QA, 1.81.6: SIGSTOPped LibreOffice, 40 s).
+If anything fails or runs out of time, the shutdown goes ahead: LibreOffice's recovery data
+still has the work.
 """
 import datetime
+import glob
 import os
 import pwd
-import signal
 import subprocess
 import sys
 import threading
@@ -92,31 +98,83 @@ def save_all(uno, desktop):
     return done
 
 
-def main():
-    if not running():
-        return 0
-    started = time.time()
-    signal.signal(signal.SIGALRM, lambda *a: (log("closing Writer took too long: the shutdown goes on"), os._exit(0)))
-    signal.alarm(15)
+DEADLINE = 15                           # seconds in all (carrel-writer-save waits 17)
+
+
+def sway_socket():
+    """The writer's sway, to close Writer's dialogs: SWAYSOCK, else its socket in the runtime
+    folder (carrel-writer-save runs this with runuser, which doesn't pass it)."""
+    if os.environ.get("SWAYSOCK"):
+        return os.environ["SWAYSOCK"]
+    run = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
+    for path in sorted(glob.glob(os.path.join(run, "sway-ipc.*.sock")), key=os.path.getmtime, reverse=True):
+        try:
+            os.kill(int(path.rsplit(".", 2)[-2]), 0)       # sway-ipc.<uid>.<pid>.sock: still running
+            return path
+        except (ValueError, OSError):
+            continue
+    return ""
+
+
+def close_dialogs():
+    """Writer's dialogs float (its documents don't): closed as by their close button."""
+    sock = sway_socket()
+    if not sock:
+        return False
+    r = subprocess.run(["swaymsg", "-s", sock, '[app_id="^(libreoffice-|soffice$)" floating] kill'],
+                       capture_output=True, text=True, timeout=5)
+    return r.returncode == 0
+
+
+def close(state):
     try:
         import uno
         desktop = connect(uno)
+        state["stage"] = "saving"
         for line in save_all(uno, desktop):
             log("closing for the shutdown: " + line)
-        # terminate() waits for LibreOffice; with everything saved nothing asks, but if
-        # something does, the shutdown doesn't wait for an answer.
-        result = {}
-        t = threading.Thread(target=lambda: result.update(ok=desktop.terminate()), daemon=True)
-        t.start()
-        t.join(8)
-        while running() and time.time() - started < 12:
-            time.sleep(0.2)
-        log(f"Writer closed for the shutdown: terminate {result.get('ok', 'unanswered')}, "
-            f"{'exited' if not running() else 'still running'} after {time.time() - started:.1f} s")
+        state["stage"] = "closing"
+        # With everything saved nothing asks; a dialog left open makes LibreOffice say no.
+        ok = desktop.terminate()
+        if not ok and close_dialogs():
+            state["dialogs"] = True
+            time.sleep(0.5)
+            state["stage"] = "closing again"
+            ok = desktop.terminate()
+        state["terminate"] = ok
     except Exception as e:
-        log(f"couldn't close Writer for the shutdown ({e}): its recovery data has the work")
+        state["error"] = str(e)
+    state["done"] = True
+
+
+def main():
+    if not running():
+        return 0
+    started = time.monotonic()
+    left = lambda: DEADLINE - (time.monotonic() - started)
+    state = {"stage": "connecting"}
+    t = threading.Thread(target=close, args=(state,), daemon=True)
+    t.start()
+    t.join(max(0, left() - 1))
+    while running() and left() > 0:
+        time.sleep(0.2)
+    took = time.monotonic() - started
+    if "error" in state and state["stage"].startswith("closing") and not running():
+        # LibreOffice exited while answering terminate(): its end of the pipe went with it.
+        state.update(done=True, terminate=True)
+        del state["error"]
+    if "error" in state:
+        log(f"couldn't close Writer for the shutdown ({state['error']}): its recovery data has the work")
+    elif not state.get("done"):
+        log(f"closing Writer took too long ({state['stage']}, {took:.1f} s): the shutdown goes on")
+    else:
+        log(f"Writer closed for the shutdown: terminate {state.get('terminate')}"
+            f"{', after closing its dialogs' if state.get('dialogs') else ''}, "
+            f"{'exited' if not running() else 'still running'} after {took:.1f} s")
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    code = main()
+    sys.stdout.flush()
+    os._exit(code)                     # a call stuck in LibreOffice can't hold the exit

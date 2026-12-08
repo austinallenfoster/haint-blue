@@ -121,6 +121,43 @@ answers[:] = [200]
 check(p.send_reports() and not waiting(), "a refused report doesn't hold up the next")
 check(bad.with_suffix(".rejected").exists(), "the refused one is set aside, not lost")
 
+# One report the service keeps turning down (not 400/413) doesn't hold up later ones, and
+# after a week it's set aside (QA, 1.81.6: the sender stopped at the first failure).
+answers[:] = [500]
+p.save_report({"text": "Always refused"})
+stuck = reports / waiting()[0]
+answers[:] = [500, 200]
+r = p.save_report({"text": "After the stuck one"})
+check(sent[-1]["text"] == "After the stuck one" and waiting() == [stuck.name], "a stuck report doesn't hold up the next")
+os.utime(stuck, (stuck.stat().st_atime, stuck.stat().st_mtime - 8 * 86400))
+answers[:] = [500]
+check(p.send_reports() and not waiting() and stuck.with_suffix(".rejected").exists(), "after a week it's set aside")
+# The service not set up (503) or too busy (429): everything waits, nothing set aside.
+answers[:] = [503]
+r = p.save_report({"text": "Service not set up"})
+check(not r["sent"] and len(waiting()) == 1, "503: the report waits")
+answers[:] = [200]
+p.send_reports()
+
+# Document names don't go with a report (Writer's log names what it saved), nor the session's
+# own log (greetd: the apps' output).
+names = p.without_names("10:01 closing for the shutdown: saved Before the restart.docx\n"
+                        "10:02 opened /home/writer/Writing/My Novel (draft 2).odt\n"
+                        "10:03 starting Writer (look dark, focus on, no network)")
+check("Before the restart" not in names and "My Novel" not in names and "starting Writer (look dark" in names,
+      "document names are taken out of the logs, the rest kept")
+check(not any("greetd" in a for a in ran if a[0] == "journalctl"), "the session's own log isn't sent")
+
+# A half-written report is kept as it's typed (the panel closes when you click away) and goes
+# once the report is sent.
+p.save_report({"draft": "Half a thou"})
+check(p.report_draft() == "Half a thou", "a half-written report is kept")
+answers[:] = [200]
+p.save_report({"text": "Half a thought, finished"})
+check(p.report_draft() == "", "sending it clears the draft")
+html_js = (ROOT / "package/usr/lib/carrel/panel.html").read_text()
+check('addEventListener("input", keepDraft)' in html_js and "r.draft" in html_js, "the page keeps the draft as it's typed and brings it back")
+
 # Long words are cut to what the service takes.
 answers[:] = [200]
 p.save_report({"text": "x" * 9000})
