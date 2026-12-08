@@ -127,7 +127,8 @@ XR=/tmp/xdg-writer; mkdir -p "$XR"; chown writer "$XR"; chmod 700 "$XR"
 { echo 'output * bg #f6f4ef solid_color'; echo 'output HEADLESS-1 resolution 1366x768'
   # Writer's screen takes what writer.conf's WINDOW matches, as carrel-apply writes it.
   echo "assign [app_id=\"$(. "$SRC/package/usr/lib/carrel/apps/writer.conf"; echo "$WINDOW")\"] workspace writer"
-  printf '%s\n' 'bar {' '    position top' '    height 22' '    mode dock' '    status_command echo' '}'
+  printf '%s\n' 'bar {' '    position top' '    height 22' '    mode dock' '    tray_output none' \
+    '    status_command tail -f /dev/null' '}'
   grep -E '^(default_border|default_floating_border|hide_edge_borders|client\.|font |titlebar_|title_align|for_window \[app_id="\^libreoffice|(assign|no_focus|for_window) \[app_id="\^io)' \
     "$SRC/package/usr/lib/carrel/sway.conf"; } > /tmp/sway-lab.conf
 # carrel-writer starts the tab bar from where Haint Blue installs it.
@@ -138,6 +139,12 @@ sleep 4
 SOCK=$(compgen -G "$XR/sway-ipc.*.sock" | head -n 1)
 WD=$(cd "$XR" && for f in wayland-[0-9]*; do [[ $f == *.lock ]] || echo "$f"; done | head -n 1)
 [[ -n $SOCK && -n $WD ]] && ok "sway running headless" || bad "sway didn't start (sway.log)"
+# Its bar takes the top 22 px, as Haint Blue's does on a Mac (the tab bar sits under it).
+sleep 2
+bar_top=$(su writer -c "XDG_RUNTIME_DIR=$XR SWAYSOCK=$SOCK swaymsg workspace writer >/dev/null; XDG_RUNTIME_DIR=$XR SWAYSOCK=$SOCK swaymsg -t get_workspaces" \
+  | python3 -c 'import json,sys; print(next(w["rect"]["y"] for w in json.load(sys.stdin) if w["focused"]))' 2>/dev/null)
+pgrep -a swaybar > "$OUT/swaybar.txt" 2>&1
+[[ $bar_top == 22 ]] && ok "The bar takes the top 22 px" || bad "The bar doesn't take the top 22 px (workspace from y=$bar_top; swaybar.txt)"
 asw() { su writer -c "XDG_RUNTIME_DIR=$XR SWAYSOCK=$SOCK WAYLAND_DISPLAY=$WD $*"; }
 shot() { asw "grim /tmp/$1.png"; cp "/tmp/$1.png" "$OUT/"; }
 asw "swaymsg workspace writer" >/dev/null
