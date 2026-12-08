@@ -39,6 +39,7 @@ Updated 2026-12-07. Short and current: what's released, verified, open, waiting.
   started outside the session refuses.
 - In CI (1.74): the pretend-Mac install removes the seeded "Mac OS X" entries (0080, 0081),
   sets the startup disk and mutes the chime; the first start keeps it that way.
+- On Austin's Macs (1.81.2, 2026-12-08): "all worked" (the save before Restart and Shut down).
 - In CI (1.81.2): in both VMs, typed into a named and an untitled Writer document (unsaved),
   then the panel's Restart (through logind): after the restart both are saved (the untitled
   one into Writing) and no recovery is pending. Writer lab: the close saves both, LibreOffice
@@ -75,12 +76,8 @@ Updated 2026-12-07. Short and current: what's released, verified, open, waiting.
 
 ## Open, in this order
 
-1. **Next:** Austin on the 11" (testing step): type a sentence in Writer without saving,
-   Restart from the panel: after the restart the sentence is in the document and no recovery
-   window comes up; the same with Shut down, and with an untitled document (it lands in
-   Writing as "Untitled <date> <time>"). Then QA on 1.81.2. Note: logind reads
-   InhibitDelayMaxSec=20s at its next start; until the first restart after updating, the
-   default 5 s applies (the close takes about a second).
+1. **Next:** QA on 1.81.2. Austin approved pushing to `main` once QA has looked at it (ask
+   whether as 1.81.2 now or as 2.0 with his "small things").
    - Watch: 1.81.2's first CI run hung for an hour on the fresh VM while the test typed into
      Writer through its pipe (before any restart; not reproduced in the second run). The step
      is now bounded and leaves its stage, a picture, Writer's windows and log. If it recurs,
