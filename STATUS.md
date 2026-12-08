@@ -12,8 +12,9 @@ Updated 2026-12-08. Short and current: what's released, verified, open, waiting.
 ## Versions
 
 - `main`: **1.66** (official, on R2 `latest/`).
-- `test/next`: **1.81.8** (CI pending; out ~10 min after the push, still being tested until
-  green): Writer's ghost's label on Debian 13's sway (a popup there: sway 1.10 clips a
+- `test/next`: **1.81.8** (CI green; Writer lab green with two fixes to the lab itself, run on
+  `writer-dev` and landed here without a rerun: its own profile for the pasted-text
+  conversion, a bar that really takes the top 22 px): Writer's ghost's label on Debian 13's sway (a popup there: sway 1.10 clips a
   window's subsurfaces to its size). 1.81.7 (test release; main CI and look-real green; Writer lab: the
   label didn't show, and its tab and toolbar checks met a recovery window the dark picture
   left): QA's review of 1.81.2–1.81.6. Writer's ghost rebuilt to match the Docs/Word ghost
@@ -40,6 +41,11 @@ Updated 2026-12-08. Short and current: what's released, verified, open, waiting.
 
 ## Verified
 
+- In CI (1.81.8, Writer lab on Debian 13: sway 1.10, LibreOffice 26.8.3, real clicks from a
+  wlrctl pointer): hovering Writer's ghost shows its label beside it at once; a click opens the
+  card above it, a second click closes it; its Focus mode row brings the toolbars back; the
+  bar takes the top 22 px and two documents sit below the tab bar. Main CI: both VMs, both
+  installer routes.
 - In CI (1.81.7): both VMs: the panel stays open, then closes on a switch (now checked open
   just before it); "LibreOffice closed cleanly" read with the recovery pattern that can match;
   both installer routes. look-real, on the real apps: Dark on Docs (the page's middle 13% bright, 99%
@@ -136,10 +142,7 @@ Updated 2026-12-08. Short and current: what's released, verified, open, waiting.
 
 ## Open, in this order
 
-1. **Next:** 1.81.8's CI (Writer lab: the ghost hovered and clicked for real, pictures of the
-   label and card; Dark text set in black shows light; Format > Character and Save As open at
-   the shutdown; the VM test's recovery pattern both ways. look-real: Dark on Docs and Word).
-   Austin: bind the Worker's `LIMITS` KV and paste the new `worker.js` (it refuses reports
+1. **Next:** Austin: bind the Worker's `LIMITS` KV and paste the new `worker.js` (it refuses reports
    without the binding; README step 5), then send a test report from a Mac. Then Austin on the Macs: Dark in all three apps (Writer's after it reopens); a
    report, online and offline (it goes once back on Wi-Fi). And 1.81.3's: the panel closes
    on a click outside it and on ⌘-Tab; the terminal follows across apps; the brightness keys

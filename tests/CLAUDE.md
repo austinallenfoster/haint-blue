@@ -35,3 +35,8 @@
   move 1 1` with an LD_PRELOAD library whose destructor `pause()`s keeps a virtual pointer
   alive; then `swaymsg seat seat0 cursor set X Y`, `cursor press button1`, `cursor release
   button1` (the Writer lab's ghost case; QA's method). Pictures with `grim`.
+- The Writer lab's sway needs a bar that takes the top 22 px (sway.conf puts Writer's tab bar
+  at y 22): no tray, a status command that keeps running; the lab checks it. Until 1.81.7 a
+  malformed bar block made swaynag's banner do that by chance.
+- A test-only change can be run on `writer-dev` (only the Writer lab runs there) and landed
+  on `test/next` with `[skip ci]` in the commit message, when the product didn't change.
