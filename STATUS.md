@@ -72,7 +72,14 @@ Updated 2026-12-07. Short and current: what's released, verified, open, waiting.
 
 ## Open, in this order
 
-1. **Next:** 1.81.2's CI: the Writer lab's save-before-shutdown case, and the VMs'
+1. **Next:** 1.81.2's CI, second run. The first: Writer lab green; the migrate VM passed
+   `check_writer_saved_at_restart` (typed into a named and an untitled document, the panel's
+   Restart through logind: both saved, no recovery pending); the fresh VM hung for an hour on
+   that check's first step (typing into Writer through its pipe, before any restart),
+   cancelled at Austin's request. The step is now bounded, prints each stage, and keeps a
+   picture, Writer's windows and log if it stalls. If it stalls on a fresh install, the
+   shutdown close may too (capped at 15 s; recovery catches it): find out why first.
+   Then: the Writer lab's save-before-shutdown case, and the VMs'
    `check_writer_saved_at_restart` (the panel's Restart through logind: the only real test of
    the delay lock; nothing here runs systemd). Then Austin on the 11" (testing step): type a
    sentence in Writer without saving, Restart from the panel: after the restart the sentence

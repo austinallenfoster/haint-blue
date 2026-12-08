@@ -312,8 +312,13 @@ PY3
 check_writer_saved_at_restart() {
   log "Restarting with unsaved typing in Writer"
   local api='curl -fsS -m 60 -H "X-Writerdeck: 1" -H "Content-Type: application/json"'
-  vm "sudo -u writer python3 -I -" > "$OUT/writer-typed.txt" 2>&1 <<'PY'
-import os, time, uno
+  # (Bounded, and step by step: in 1.81.2's first run this hung on the fresh machine for an
+  # hour; if it stalls, the traceback, a picture and Writer's windows and log say where.)
+  vm "sudo -u writer timeout 90 python3 -I -" > "$OUT/writer-typed.txt" 2>&1 <<'PY'
+import faulthandler, os, sys, time
+faulthandler.dump_traceback_later(75, exit=True)
+def step(s): print("step:", s, flush=True)
+import uno
 from com.sun.star.beans import PropertyValue
 named = os.path.expanduser("~writer/Writing/Before the restart.docx")
 local = uno.getComponentContext()
@@ -323,24 +328,31 @@ for _ in range(60):
         ctx = resolver.resolve("uno:pipe,name=carrel-writer;urp;StarOffice.ComponentContext"); break
     except Exception:
         time.sleep(0.5)
+step("connected")
 desktop = ctx.ServiceManager.createInstanceWithContext("com.sun.star.frame.Desktop", ctx)
 word = PropertyValue(); word.Name, word.Value = "FilterName", "MS Word 2007 XML"
 doc = desktop.loadComponentFromURL("private:factory/swriter", "_blank", 0, ())
+step("a new document")
 doc.getText().insertString(doc.getText().getEnd(), "Saved before. ", False)
 doc.storeAsURL(uno.systemPathToFileUrl(named), (word,))
+step("saved it as a named document")
 doc.getText().insertString(doc.getText().getEnd(), "Typed before the restart. (named)", False)
 new = desktop.loadComponentFromURL("private:factory/swriter", "_blank", 0, ())
+step("another new document")
 new.getText().insertString(new.getText().getEnd(), "Typed before the restart. (untitled)", False)
 print("typed, unsaved:", doc.isModified(), new.isModified())
 PY
   if ! grep -q "typed, unsaved: True True" "$OUT/writer-typed.txt"; then
-    flunk "Couldn't type into Writer through its pipe (writer-typed.txt)"; return 1; fi
+    shot writer-typing
+    writer_sway "-t get_tree" > "$OUT/sway-tree-writer-typing.json" 2>/dev/null || true
+    vm "sudo sh -c 'cat /run/user/\$(id -u writer)/carrel-writer.log; pgrep -a -u writer soffice'" > "$OUT/writer-typing-log.txt" 2>&1 || true
+    flunk "Couldn't type into Writer through its pipe: $(grep '^step:' "$OUT/writer-typed.txt" | tail -n 1) (writer-typed.txt, writer-typing.png)"; return 1; fi
   vm "$api -d '{}' http://127.0.0.1:8099/api/reboot" >/dev/null 2>&1 || true
   sleep 5
   wait_ssh 300 || { flunk "The machine didn't come back after the panel's Restart"; return 1; }
   local i; for i in $(seq 1 60); do vm "pgrep -u writer -x sway" >/dev/null 2>&1 && break; sleep 2; done
   sleep 30                              # the session, and Docs, as after any start
-  vm "sudo python3 -I -" > "$OUT/writer-after-restart.txt" 2>&1 <<'PY'
+  vm "sudo timeout 60 python3 -I -" > "$OUT/writer-after-restart.txt" 2>&1 <<'PY'
 import glob, zipfile
 def text(p):
     try: return zipfile.ZipFile(p).read("word/document.xml").decode()

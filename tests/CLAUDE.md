@@ -25,3 +25,6 @@
 - `vm-test.sh` and `iso-test.sh` run with `pipefail`: `vm "cmd" | grep -q …` fails whenever
   `cmd` exits non-zero, even if grep matches. For a command expected to fail (a refusal),
   read its output first (`out=$(vm "cmd" 2>&1)`), then grep that (1.76's first run).
+- Every `vm` command that waits on an app gets a time limit (`timeout N` on the machine's
+  side): ssh keeps a stalled command alive forever (1.81.2's first run hung for an hour on
+  typing into Writer). When it can stall, print each step and keep a picture on failure.
