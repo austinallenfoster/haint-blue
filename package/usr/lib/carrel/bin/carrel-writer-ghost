@@ -1,0 +1,275 @@
+#!/usr/bin/python3 -I
+"""Writer's ghost: the same round ghost as in Docs and Word, in the same place (the bottom right
+corner), with the same menu: Focus mode (the toolbars, ruler and status bar back, or away
+again, at once), open a document, and switch to the other apps.
+
+In Docs and Word the look add-on draws the ghost inside the page. Writer is a desktop program
+that nothing can draw into, so this is a tiny window of its own, which sway keeps on Writer's
+screen (sway.conf: assign, no_focus, floating) at the corner. Started by carrel-writer, in
+focus mode (as the web ghost shows in focus mode). It talks to LibreOffice through its pipe
+(--accept, as carrel-writer-close does): the toolbars change at once, in every document; the
+panel's focus setting is left as it is, and comes back at Writer's next start (as in Docs and
+Word, where the ghost's toolbar is for that page).
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+import threading
+import time
+import urllib.request
+
+import gi
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+from gi.repository import Gdk, GLib, Gtk  # noqa: E402
+
+APP_ID = "io.carrel.writer-ghost"
+SIZE, MARGIN = 40, 18                       # as the web ghost: 40 px, 18 px from the corner
+STATUS_BAR = 26                             # lifted over Writer's status bar while it shows
+INK, HAINT = (0x1d / 255, 0x1c / 255, 0x1a / 255), (0x7f / 255, 0xb6 / 255, 0xbb / 255)
+GHOST = ("M86 5 C108 5 123 21 122 44 C121 58 119 67 121 79 C125 101 131 124 137 146 C141 161 144 173 "
+         "147 183 C139 177 131 177 125 185 C117 175 105 175 97 187 C89 177 75 177 65 189 C55 181 41 181 "
+         "27 189 C19 185 11 185 3 191 C17 172 31 150 41 122 C49 100 53 84 54 71 C55 61 53 54 53 44 C53 21 "
+         "66 5 86 5 Z")                     # Haint Blue's ghost (look.js), 150 x 194
+SAYS = "Toolbar, documents & apps"
+PIPE = "carrel-writer"
+BARS = ["private:resource/toolbar/standardbar", "private:resource/toolbar/textobjectbar",
+        "private:resource/statusbar/statusbar"]
+STATE = "/var/lib/carrel"
+PANEL = "http://127.0.0.1:8099"
+CSS = b"""
+menu, .menu { background: #1d1c1a; color: #f4f1ea; border-radius: 12px; padding: 6px;
+              border: 1px solid rgba(255,255,255,.12); }
+menuitem { padding: 8px 12px; border-radius: 8px; font: 13.5px "DejaVu Sans"; }
+menuitem:hover { background: rgba(255,255,255,.08); }
+menuitem check { color: #7fb6bb; }
+separator { background: rgba(255,255,255,.12); margin: 4px 8px; min-height: 1px; }
+"""
+LOG = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "carrel-writer.log")
+
+
+def log(msg):
+    try:
+        with open(LOG, "a") as f:
+            f.write(time.strftime("%H:%M:%S ") + "ghost: " + msg + "\n")
+    except OSError:
+        pass
+
+
+def focus_setting():
+    try:
+        return open(os.path.join(STATE, "focus")).read().strip() != "off"
+    except OSError:
+        return True                          # focus mode is the default
+
+
+def other_apps():
+    """The other writing apps, as the panel lists them: [(id, label)]."""
+    try:
+        req = urllib.request.Request(PANEL + "/api/apps", headers={"X-Writerdeck": "1"})
+        with urllib.request.urlopen(req, timeout=2) as r:
+            apps = json.load(r).get("apps") or []
+    except (OSError, ValueError):
+        return []
+    return [(a["id"], a.get("label") or a["id"]) for a in apps if a.get("id") and not a.get("local")]
+
+
+def sway(cmd):
+    subprocess.run(["swaymsg", cmd], capture_output=True)
+
+
+# LibreOffice, through its pipe.
+def office():
+    import uno
+    local = uno.getComponentContext()
+    resolver = local.ServiceManager.createInstanceWithContext("com.sun.star.bridge.UnoUrlResolver", local)
+    ctx = resolver.resolve(f"uno:pipe,name={PIPE};urp;StarOffice.ComponentContext")
+    return ctx, ctx.ServiceManager.createInstanceWithContext("com.sun.star.frame.Desktop", ctx)
+
+
+def frames(desktop):
+    fs = desktop.getFrames()
+    return [fs.getByIndex(i) for i in range(fs.getCount())]
+
+
+def toolbars_showing():
+    """Whether Writer's toolbars show now (None if LibreOffice doesn't answer)."""
+    try:
+        _ctx, desktop = office()
+        frame = desktop.getCurrentFrame() or (frames(desktop) or [None])[0]
+        return bool(frame and frame.LayoutManager.isElementVisible(BARS[0]))
+    except Exception:
+        return None
+
+
+def show_toolbars(show):
+    """Focus mode off (show) or on, in every open document, at once."""
+    try:
+        _ctx, desktop = office()
+        for frame in frames(desktop):
+            lm = frame.LayoutManager
+            for bar in BARS:
+                if show:
+                    if lm.getElement(bar) is None:
+                        lm.createElement(bar)
+                    lm.showElement(bar)
+                else:
+                    lm.hideElement(bar)
+            ctl = frame.getController()
+            if ctl is not None and hasattr(ctl, "getViewSettings"):
+                ctl.getViewSettings().setPropertyValue("ShowHoriRuler", show)
+        log(f"focus mode {'off' if show else 'on'} (the toolbars {'back' if show else 'away'})")
+    except Exception as e:
+        log(f"couldn't change the toolbars: {e}")
+
+
+def open_document():
+    try:
+        ctx, desktop = office()
+        frame = desktop.getCurrentFrame() or (frames(desktop) or [None])[0]
+        helper = ctx.ServiceManager.createInstanceWithContext("com.sun.star.frame.DispatchHelper", ctx)
+        helper.executeDispatch(frame, ".uno:Open", "", 0, ())
+    except Exception as e:
+        log(f"couldn't open the open dialog: {e}")
+
+
+def ghost_path(cr, x0, y0, scale):
+    nums = iter(float(n) for n in re.findall(r"-?\d+(?:\.\d+)?", GHOST))
+    for cmd in re.findall(r"[MCZ]", GHOST):
+        if cmd == "M":
+            cr.move_to(x0 + next(nums) * scale, y0 + next(nums) * scale)
+        elif cmd == "C":
+            pts = [next(nums) for _ in range(6)]
+            cr.curve_to(*[x0 + v * scale if i % 2 == 0 else y0 + v * scale for i, v in enumerate(pts)])
+        else:
+            cr.close_path()
+
+
+class Ghost(Gtk.Window):
+    def __init__(self):
+        super().__init__(title="Haint Blue")
+        self.hover, self.lifted = False, False
+        self.set_default_size(SIZE, SIZE)
+        self.set_resizable(False)
+        self.set_decorated(False)
+        self.set_accept_focus(False)
+        self.set_app_paintable(True)
+        visual = self.get_screen().get_rgba_visual()
+        if visual:
+            self.set_visual(visual)
+        self.set_tooltip_text(SAYS)
+        area = Gtk.DrawingArea()
+        area.set_size_request(SIZE, SIZE)
+        area.add_events(Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.ENTER_NOTIFY_MASK |
+                        Gdk.EventMask.LEAVE_NOTIFY_MASK)
+        area.connect("draw", self.draw)
+        area.connect("enter-notify-event", lambda *_: self.set_hover(True))
+        area.connect("leave-notify-event", lambda *_: self.set_hover(False))
+        area.connect("button-press-event", self.clicked)
+        self.area = area
+        self.add(area)
+        self.connect("map-event", lambda *_: GLib.timeout_add(300, self.place))
+        threading.Thread(target=self.follow_outputs, daemon=True).start()
+
+    def set_hover(self, on):
+        self.hover = on
+        self.area.queue_draw()
+
+    def draw(self, _area, cr):
+        cr.set_operator(0)                   # CLEAR: transparent corners
+        cr.paint()
+        cr.set_operator(2)                   # OVER
+        alpha = 1.0 if self.hover else 0.55
+        cr.set_source_rgba(*INK, alpha)
+        cr.arc(SIZE / 2, SIZE / 2, SIZE / 2 - 0.5, 0, 6.2832)
+        cr.fill()
+        scale = 23 / 194                     # the web ghost's 18 x 23
+        ghost_path(cr, (SIZE - 150 * scale) / 2, (SIZE - 194 * scale) / 2, scale)
+        cr.set_source_rgba(*HAINT, alpha)
+        cr.fill()
+        return False
+
+    def place(self):
+        """The bottom right corner of the screen Writer is on, as the web ghost sits."""
+        try:
+            outs = json.loads(subprocess.run(["swaymsg", "-t", "get_outputs"], capture_output=True,
+                                             text=True, timeout=3).stdout)
+            out = next((o for o in outs if o.get("focused")), None) or next(o for o in outs if o.get("active"))
+            r = out["rect"]
+            lift = STATUS_BAR if self.lifted else 0
+            sway(f'[app_id="^{re.escape(APP_ID)}$"] move absolute position '
+                 f'{r["x"] + r["width"] - SIZE - MARGIN} {r["y"] + r["height"] - SIZE - MARGIN - lift}')
+        except (OSError, subprocess.SubprocessError, ValueError, StopIteration, KeyError):
+            pass
+        return False
+
+    def follow_outputs(self):
+        try:
+            proc = subprocess.Popen(["swaymsg", "-t", "subscribe", "-m", '["output"]'],
+                                    stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+            for _ in proc.stdout:
+                GLib.idle_add(self.place)
+        except OSError:
+            pass
+
+    def clicked(self, _area, event):
+        if event.button != 1:
+            return False
+        menu = Gtk.Menu()
+        showing = toolbars_showing()
+        focus = Gtk.CheckMenuItem(label="Focus mode")
+        focus.set_active(not showing if showing is not None else focus_setting())
+        focus.connect("toggled", lambda item: self.set_toolbars(not item.get_active()))
+        menu.append(focus)
+        opener = Gtk.MenuItem(label="Open a document…")
+        opener.connect("activate", lambda *_: self.then(open_document))
+        menu.append(opener)
+        apps = other_apps()
+        if apps:
+            menu.append(Gtk.SeparatorMenuItem())
+            for app_id, label in apps:
+                item = Gtk.MenuItem(label=f"Switch to {label}")
+                item.connect("activate", lambda _i, a=app_id: subprocess.Popen(
+                    ["/usr/lib/carrel/bin/carrel-switch", a], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+                menu.append(item)
+        menu.connect("deactivate", lambda *_: GLib.timeout_add(150, self.back_to_writing))
+        menu.show_all()
+        menu.popup_at_widget(self.area, Gdk.Gravity.NORTH_EAST, Gdk.Gravity.SOUTH_EAST, event)
+        return True
+
+    def set_toolbars(self, show):
+        def work():
+            show_toolbars(show)
+            self.lifted = show               # clear of the status bar's zoom while it shows
+            GLib.idle_add(self.place)
+        threading.Thread(target=work, daemon=True).start()
+
+    @staticmethod
+    def then(fn, *args):
+        threading.Thread(target=fn, args=args, daemon=True).start()
+
+    @staticmethod
+    def back_to_writing():
+        sway("focus tiling")                 # the document, not the ghost
+        return False
+
+
+def main():
+    if not focus_setting():
+        return 0                             # as on the web: the ghost is for focus mode
+    GLib.set_prgname(APP_ID)
+    css = Gtk.CssProvider()
+    css.load_from_data(CSS)
+    Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), css,
+                                             Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+    win = Ghost()
+    win.connect("destroy", Gtk.main_quit)
+    win.show_all()
+    Gtk.main()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

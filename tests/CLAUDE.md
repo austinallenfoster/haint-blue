@@ -28,3 +28,6 @@
 - Every `vm` command that waits on an app gets a time limit (`timeout N` on the machine's
   side): ssh keeps a stalled command alive forever (1.81.2's first run hung for an hour on
   typing into Writer). When it can stall, print each step and keep a picture on failure.
+- In this workspace, `/usr/bin/python3` (3.13) can't load GTK (python3-gi is built for 3.12):
+  run GTK windows (the panel, Writer's ghost and tabs) with `/usr/bin/python3.12` locally.
+  Sway runs headless here (no keyboard): test focus through sway's own events, not GTK's.

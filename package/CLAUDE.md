@@ -34,3 +34,13 @@ mirror the installed system.
   untitled one into Writing) and closes LibreOffice through its pipe (`--accept`, a file in
   /tmp: the panel's private /tmp can't reach it, so the panel only calls `systemctl`).
   `/run/carrel-writer-closing` keeps carrel-app and carrel-writer from reopening it meanwhile.
+- The panel window closes when sway says the focus went elsewhere (another window, another
+  app's screen), not on GTK's focus events: the same on a Mac and in headless tests (no
+  keyboard there, so GTK never sees focus). The welcome is exempt. The keyholder's terminal is
+  sticky (follows across apps) until `exit`.
+- Writer's ghost is `bin/carrel-writer-ghost`, a tiny window sway keeps on Writer's screen
+  (assign, no_focus, floating; it places itself bottom right, as the add-on's ghost sits in
+  Docs and Word). Its Focus mode switch works live through LibreOffice's pipe. Drawing needs
+  `python3-gi-cairo`.
+- The brightness keys run `bin/carrel-brightness`, which tells the bar (a tick, as for the
+  volume): the sun (U+E006 in the icon font, `tools/icon-font`) with the volume's meter.

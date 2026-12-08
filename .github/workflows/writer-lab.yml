@@ -2,7 +2,8 @@ name: Writer lab
 on:
   push:
     branches: ["test/**", "writer-dev"]
-    paths: ["package/usr/lib/carrel/bin/carrel-writer", "package/usr/lib/carrel/apps/writer.conf", "package/usr/lib/carrel/sway.conf",
+    paths: ["package/usr/lib/carrel/bin/carrel-writer", "package/usr/lib/carrel/bin/carrel-writer-ghost",
+            "package/usr/lib/carrel/apps/writer.conf", "package/usr/lib/carrel/sway.conf",
             "package/usr/lib/libreoffice/**", "tests/writer-lab.sh", ".github/workflows/writer-lab.yml"]
   workflow_dispatch:
 permissions:

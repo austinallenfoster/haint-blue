@@ -11,7 +11,8 @@ screen: crisp, no blur.
   U+E020  Docs   U+E021  Word   U+E022  LibreOffice Writer   (a page with its letter:
           plain shapes of Haint Blue's own, not the companies' logos)
   U+E004  the speaker, sounding        U+E005  the speaker with a slash (sound off)
-  U+E030 to U+E040  the volume, empty to full (16 steps)
+  U+E006  the sun (brightness, shown with the same meter as the volume)
+  U+E030 to U+E040  the volume and the brightness, empty to full (16 steps)
 
 Usage: make-icon-font.py OUT.ttf"""
 import sys
@@ -88,6 +89,24 @@ def speaker(sounding):
                 grid[i][i + 1] = "."
             grid[i][i] = "#"
     return "\n".join("".join(r) for r in grid)
+
+
+# The sun: for the brightness keys (the bar shows it with the volume's meter).
+SUN = """
+......#......
+.#....#....#.
+..#.......#..
+....#####....
+...#######...
+...#######...
+##.#######.##
+...#######...
+...#######...
+....#####....
+..#.......#..
+.#....#....#.
+......#......
+"""
 
 
 # The volume: a bar two pixels a step, solid as far as the volume goes and a thin line after.
@@ -223,6 +242,7 @@ def main(out):
         "doc-libreoffice": (0xE022, page("L"), -186),
         "speaker": (0xE004, speaker(True), -124),
         "speaker-off": (0xE005, speaker(False), -124),
+        "sun": (0xE006, SUN, -155),
     }
     for level in range(VOLUME_STEPS + 1):
         icons[f"volume{level}"] = (0xE030 + level, volume(level), 124)

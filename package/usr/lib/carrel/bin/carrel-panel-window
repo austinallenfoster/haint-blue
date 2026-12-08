@@ -2,10 +2,15 @@
 """Haint Blue panel window: Wi-Fi, Bluetooth, writing apps, shortcuts, battery and shut down.
 
 A tiny dedicated window (WebKit), not a second browser: one window, floats over
-Docs, can only show the panel page, and closes with Esc.
+Docs, can only show the panel page, and closes with Esc, or as a Mac's menus do, as soon as
+something else is chosen: a click outside it, or switching apps (then it has lost the focus).
+The welcome stays until it's done.
 """
+import json
 import os
+import subprocess
 import sys
+import threading
 
 import gi
 
@@ -21,6 +26,7 @@ def panel_port():
 
 
 PANEL_URL = f"http://127.0.0.1:{panel_port()}/"
+APP_ID = "io.carrel.panel"
 
 
 class PanelApp(Gtk.Application):
@@ -41,6 +47,12 @@ class PanelApp(Gtk.Application):
         self.win = Gtk.ApplicationWindow(application=self, title=title)
         self.win.set_default_size(560, 640)
         self.win.connect("key-press-event", self.on_key)
+        # Closes once something else has the focus: a click outside it or another app (sway
+        # says so: the same on a Mac and in the tests, which have no keyboard). Not the
+        # welcome (first start), and not while one of its own pop-ups (a list) is open.
+        self.welcome, self.popup = first == "welcome", False
+        if not self.welcome:
+            threading.Thread(target=self.watch_sway, daemon=True).start()
 
         context = WebKit2.WebContext.new_ephemeral()
         context.connect("download-started", lambda _ctx, download: download.cancel())
@@ -59,6 +71,7 @@ class PanelApp(Gtk.Application):
         self.win.override_background_color(Gtk.StateFlags.NORMAL, ink)
         view.connect("decide-policy", self.only_the_panel)
         view.connect("create", lambda *_: None)        # no pop-up windows
+        view.connect("show-option-menu", self.on_list)
         view.connect("close", lambda *_: self.quit())  # page's Esc handler calls window.close()
         # A page that crashed or hangs can't answer its own ✕: a crashed one closes the panel, a
         # hung one (unresponsive for 4 seconds) is restarted. Esc always works (on_key, below,
@@ -71,6 +84,49 @@ class PanelApp(Gtk.Application):
 
         self.win.add(view)
         self.win.show_all()
+
+    def watch_sway(self):
+        """Sway's focus changes: another window, or another app's screen, means away."""
+        try:
+            proc = subprocess.Popen(["swaymsg", "-t", "subscribe", "-m", '["window", "workspace"]'],
+                                    stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+        except OSError:
+            return
+        for line in proc.stdout:
+            try:
+                ev = json.loads(line)
+            except ValueError:
+                continue
+            con = ev.get("container") or {}
+            if (ev.get("change") == "focus" and "container" in ev and con.get("app_id") != APP_ID) \
+                    or (ev.get("change") == "focus" and "current" in ev):
+                GLib.timeout_add(250, self.close_if_away)   # a moment's grace for a list opening
+
+    def close_if_away(self):
+        if not self.popup and not self.focused():
+            self.quit()
+        return False
+
+    @staticmethod
+    def focused():
+        """Whether the panel is still sway's focused window (the focus came straight back)."""
+        try:
+            tree = json.loads(subprocess.run(["swaymsg", "-t", "get_tree"], capture_output=True,
+                                             text=True, timeout=3).stdout)
+        except (OSError, subprocess.SubprocessError, ValueError):
+            return False
+        stack = [tree]
+        while stack:
+            n = stack.pop()
+            if n.get("focused"):
+                return n.get("app_id") == APP_ID
+            stack += n.get("nodes", []) + n.get("floating_nodes", [])
+        return False
+
+    def on_list(self, _view, menu, *_):
+        self.popup = True
+        menu.connect("close", lambda *_: setattr(self, "popup", False))
+        return False                                   # WebKit shows the list as usual
 
     def on_responsive(self, view, _pspec):
         if view.get_property("is-web-process-responsive"):

@@ -12,11 +12,14 @@ Updated 2026-12-07. Short and current: what's released, verified, open, waiting.
 ## Versions
 
 - `main`: **1.66** (official, on R2 `latest/`).
-- `test/next`: **1.81.2**, CI green (main, Writer lab), test release out: Shut down, Restart and the update's Restart now save Writer and
-  close LibreOffice first (QA on 1.81.1: they stopped it like a crash); the panel says
-  "Saving Writer, then …" when Writer is an app. `python3-uno` is a new dependency.
-  1.81.1 (CI green, test release): no lock questions after a power cut. 1.81: Writer's
-  recovery window on Writer's screen; add-on **2.5**. Versions are 1.81.x until 2.0.
+- `test/next`: **1.81.3** (CI pending; the test release is out ~10 min after the push, still
+  being tested until green): 2.0's first batch: the panel closes when you click away or switch
+  apps; the keyholder's terminal follows across apps until `exit`; a brightness meter in the
+  bar (the sun and the volume's meter); Writer's ghost bottom right, with Focus mode switching
+  live. New dependency: `python3-gi-cairo`.
+  1.81.2 (CI green, test release; confirmed on Austin's Macs): Writer saved before every
+  shutdown. Versions are 1.81.x until 2.0. `main` waits: Austin wants everything released
+  together as 2.0 after testing the small things.
 
 ## Verified
 
@@ -39,6 +42,11 @@ Updated 2026-12-07. Short and current: what's released, verified, open, waiting.
   started outside the session refuses.
 - In CI (1.74): the pretend-Mac install removes the seeded "Mac OS X" entries (0080, 0081),
   sets the startup disk and mutes the chime; the first start keeps it that way.
+- Locally (sway 1.9 headless, LibreOffice 24.2, GTK on Python 3.12): the panel stays open
+  when opened, closes on focus moving to another window or screen (sway's events), the
+  welcome stays; Writer's ghost sits 18 px from the bottom right on Writer's screen, the page
+  keeps the focus, and its switch shows and hides the toolbars, ruler and status bar live;
+  the bar's brightness meter (sound-test.py).
 - On Austin's Macs (1.81.2, 2026-12-08): "all worked" (the save before Restart and Shut down).
 - In CI (1.81.2): in both VMs, typed into a named and an untitled Writer document (unsaved),
   then the panel's Restart (through logind): after the restart both are saved (the untitled
@@ -76,18 +84,28 @@ Updated 2026-12-07. Short and current: what's released, verified, open, waiting.
 
 ## Open, in this order
 
-1. **Next:** QA on 1.81.2. Austin approved pushing to `main` once QA has looked at it (ask
-   whether as 1.81.2 now or as 2.0 with his "small things").
+1. **Next:** 1.81.3's CI (main: VM checks for the panel closing and the sticky terminal;
+   Writer lab: the ghost's place and live switch). Then Austin on the Macs: the panel closes
+   on a click outside it and on ⌘-Tab; the terminal follows across apps; the brightness keys
+   show the sun and a meter; Writer's ghost bottom right (in focus mode), its Focus mode
+   switch live, and lifted over the status bar while it shows. Then QA on 1.81.2 and 1.81.3.
+2. **2.0, still to build:** dark mode (a third look in the panel, all three apps); the
+   "Report a problem" button (panel, queued on the Mac, sent to a Cloudflare Worker that files
+   issues in a private GitHub repo; Austin sets up the repo, a token for issues only, and
+   the Worker; version, Mac model and recent Haint Blue logs attached); waking from sleep
+   (lid open, trackpad click): waiting on Austin's photo of `/proc/acpi/wakeup`,
+   `/sys/power/mem_sleep` and the USB wakeup flags (lid sleeps, opening doesn't wake, a key
+   does; s2idle, not deep).
    - Watch: 1.81.2's first CI run hung for an hour on the fresh VM while the test typed into
      Writer through its pipe (before any restart; not reproduced in the second run). The step
      is now bounded and leaves its stage, a picture, Writer's windows and log. If it recurs,
      find out why: the shutdown close talks to LibreOffice the same way (capped at 15 s, and
      recovery catches it).
-2. **The first-run tour once in total**: the panel keeps the mark (`/api/tour`, `tour` in
+3. **The first-run tour once in total**: the panel keeps the mark (`/api/tour`, `tour` in
    `/api/look`); 2.3 never showed it (`bg.js` dropped `tour`), fixed in 2.4; on real Docs in
    `look-real` since 1.80; `tests/addon-bg-test.js` now checks the replies offline. Not yet
    seen on a Mac by someone new (Austin has seen it).
-3. **Hover highlights lag on Docs' home page** (Word's are fine). Waiting on Austin: does it
+4. **Hover highlights lag on Docs' home page** (Word's are fine). Waiting on Austin: does it
    go away with the panel's look set to Color? If so, it's the paper look's full-page
    filter on a page of thumbnails; give Docs' home page a lighter look.
 - Not yet ruled out: stale profile locks after a long-press power-off (Chromium's
@@ -121,6 +139,6 @@ Updated 2026-12-07. Short and current: what's released, verified, open, waiting.
 - 2017: the backlight unit blocks about 1.1 s reading `actual_brightness` during the
   modeset (skip the read when there's no splash and the curtain is set).
 - QA's plan for other Mac models (support tiers, per-model sign-off): plan only.
-- Dark mode. Renaming the `carrel` command.
+- Renaming the `carrel` command.
 - `nomodeset` on both installer routes or neither (USB only now): open question for QA.
 - Austin can delete the leftover branches `test/installer` and `hold/addon-2.3` on GitHub.

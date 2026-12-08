@@ -8,7 +8,7 @@ Homepage: https://github.com/austinallenfoster/haint-blue
 Depends: sway, swaybg, greetd, dbus-user-session, libgl1-mesa-dri, libegl-mesa0,
  chromium, fonts-liberation2, fonts-noto-color-emoji, fonts-dejavu-core, fontconfig,
  network-manager, network-manager-config-connectivity-debian, wpasupplicant,
- wireless-regdb, dnsmasq-base, ca-certificates, python3, python3-gi,
+ wireless-regdb, dnsmasq-base, ca-certificates, python3, python3-gi, python3-gi-cairo,
  gir1.2-gtk-3.0, gir1.2-webkit2-4.1, brightnessctl, brightness-udev, gammastep, foot, alsa-utils,
  plymouth, initramfs-tools, grub2-common, bluez, procps, unattended-upgrades,
  linux-headers-amd64, dkms, mbpfan, fdisk, cloud-guest-utils,

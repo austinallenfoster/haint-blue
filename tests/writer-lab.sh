@@ -14,7 +14,7 @@ bad()  { echo "FAIL  $*"; fails=$((fails + 1)); }
 export DEBIAN_FRONTEND=noninteractive
 apt-get -qq update && apt-get -qq install -y --no-install-recommends libreoffice-writer libreoffice-gtk3 \
   libreoffice-style-colibre libreoffice-style-sifr hunspell-en-us python3 python3-uno xvfb xauth unzip \
-  imagemagick fonts-dejavu-core fonts-liberation2 dbus-x11 procps sway grim python3-gi gir1.2-gtk-3.0 xdotool >/dev/null || { echo "apt failed"; exit 1; }
+  imagemagick fonts-dejavu-core fonts-liberation2 dbus-x11 procps sway grim python3-gi python3-gi-cairo gir1.2-gtk-3.0 xdotool >/dev/null || { echo "apt failed"; exit 1; }
 soffice --version | tee "$OUT/version.txt"
 install -m 0644 "$SRC/package/usr/lib/libreoffice/share/registry/haint-blue.xcd" /usr/lib/libreoffice/share/registry/
 mkdir -p /var/lib/carrel
@@ -106,7 +106,7 @@ XR=/tmp/xdg-writer; mkdir -p "$XR"; chown writer "$XR"; chmod 700 "$XR"
   grep -E '^(default_border|default_floating_border|hide_edge_borders|client\.|font |titlebar_|title_align|for_window \[app_id="\^libreoffice|(assign|no_focus|for_window) \[app_id="\^io)' \
     "$SRC/package/usr/lib/carrel/sway.conf"; } > /tmp/sway-lab.conf
 # carrel-writer starts the tab bar from where Haint Blue installs it.
-mkdir -p /usr/lib/carrel/bin && cp "$SRC/package/usr/lib/carrel/bin/carrel-writer-tabs" /usr/lib/carrel/bin/
+mkdir -p /usr/lib/carrel/bin && cp "$SRC/package/usr/lib/carrel/bin/carrel-writer-tabs" "$SRC/package/usr/lib/carrel/bin/carrel-writer-ghost" /usr/lib/carrel/bin/
 cp /tmp/sway-lab.conf "$OUT/sway-lab.conf"
 su writer -c "XDG_RUNTIME_DIR=$XR WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 sway -c /tmp/sway-lab.conf" > "$OUT/sway.log" 2>&1 &
 sleep 4
@@ -178,6 +178,35 @@ if [[ $(grep -c '^libreoffice-writer|' <<<"$t") == 1 ]] && grep -q 'tab=0|' <<<"
 # (Closing the last document with LibreOffice's own ✕ needs a mouse on sway's screen:
 # tests/writer-tabs-test.py checks what carrel-writer does then.)
 if grep -q 'libreoffice-startcenter|.*opacity=1' "$OUT"/tabs-*.txt; then bad "A start screen showed"; else ok "No start screen showed"; fi
+
+# Writer's ghost (focus mode is on): bottom right on Writer's screen, as in Docs and Word, never
+# taking the focus from the page; its Focus mode switch brings the toolbars back, and away, live.
+ghost=$(asw "swaymsg -t get_tree" | python3 -c '
+import json, sys
+def walk(n, ws):
+    if n.get("type") == "workspace": ws = n.get("name")
+    if n.get("app_id") == "io.carrel.writer-ghost":
+        r = n["rect"]; print(ws, n["type"], n.get("focused"), r["x"] + r["width"], r["y"] + r["height"])
+    for c in n.get("nodes", []) + n.get("floating_nodes", []): walk(c, ws)
+walk(json.load(sys.stdin), None)')
+out_w=$(asw "swaymsg -t get_outputs" | python3 -c 'import json,sys; o=json.load(sys.stdin)[0]["rect"]; print(o["x"]+o["width"], o["y"]+o["height"])')
+echo "$ghost / output $out_w" > "$OUT/ghost.txt"
+read -r g_ws g_type g_focused g_right g_bottom <<<"$ghost"
+read -r o_right o_bottom <<<"$out_w"
+if [[ $g_ws == writer && $g_type == floating_con && $g_focused == False && $g_right == $((o_right - 18)) && $g_bottom == $((o_bottom - 18)) ]]; then
+  ok "Writer's ghost: bottom right on Writer's screen (18 px in, as in Docs and Word), the page keeps the focus"
+else bad "Writer's ghost isn't where Docs and Word have it (ghost.txt: $ghost)"; fi
+toggled=$(su writer -c "HOME=$H XDG_RUNTIME_DIR=$XR python3 -I - $SRC/package/usr/lib/carrel/bin/carrel-writer-ghost" 2>/dev/null <<'PY'
+import importlib.machinery, importlib.util, sys, time
+loader = importlib.machinery.SourceFileLoader("ghost", sys.argv[1])
+g = importlib.util.module_from_spec(importlib.util.spec_from_loader("ghost", loader)); loader.exec_module(g)
+before = g.toolbars_showing(); g.show_toolbars(True); time.sleep(1); shown = g.toolbars_showing()
+g.show_toolbars(False); time.sleep(1); print(before, shown, g.toolbars_showing())
+PY
+)
+[[ $toggled == "False True False" ]] && ok "Its Focus mode switch: the toolbars back, then away again, at once" \
+  || bad "The ghost's Focus mode switch didn't change the toolbars (before, shown, hidden: $toggled)"
+shot writer-ghost
 
 # After a crash, with another screen showing (as on the 11" Air: LibreOffice's recovery window,
 # "soffice", opened behind Docs, and Writer never came up; 1.80 then moved it, and it

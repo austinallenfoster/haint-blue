@@ -1,0 +1,45 @@
+#!/usr/bin/python3 -I
+"""The brightness keys: a step brighter or dimmer, and the top bar shows the sun and the
+brightness for a moment, with the same meter as the volume (carrel-status, on the tick).
+
+    carrel-brightness up|down
+"""
+import json
+import os
+import subprocess
+import sys
+import time
+
+STEP = "5%"
+STEPS = 16          # the meter's steps (the volume's)
+
+
+def run(args):
+    try:
+        return subprocess.run(args, capture_output=True, text=True, timeout=5).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+
+def main(which):
+    if which not in ("up", "down"):
+        print(__doc__.strip(), file=sys.stderr)
+        return 2
+    run(["brightnessctl", "-q", "set", STEP + ("+" if which == "up" else "-")])
+    try:                # "device,class,current,percent%,max"
+        pct = int(run(["brightnessctl", "-m"]).strip().split(",")[3].rstrip("%"))
+    except (IndexError, ValueError):
+        return 0
+    level = max(0, min(STEPS, round(pct * STEPS / 100)))
+    base = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
+    try:
+        with open(os.path.join(base, "carrel-brightness"), "w") as f:
+            json.dump({"level": level, "changed": time.time()}, f)
+    except OSError:
+        pass
+    run(["swaymsg", "-t", "send_tick", "carrel-brightness"])
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1] if len(sys.argv) > 1 else ""))

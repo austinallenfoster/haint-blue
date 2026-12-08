@@ -151,6 +151,16 @@ check_maintenance_terminal() {
   vm "sudo systemctl restart carrel-panel" >/dev/null 2>&1; sleep 3
   if writer_sway "-t get_tree" 2>/dev/null | grep -q '"app_id": "io.carrel.maintenance"'; then
     pass "The maintenance terminal stays open when the panel restarts (as in an update)"; else flunk "The maintenance terminal closed with the panel"; fi
+  # It follows from app to app until "exit" (sticky), as a terminal would.
+  if writer_sway "-t get_tree" 2>/dev/null | python3 -c '
+import json, sys
+def walk(n):
+    if n.get("app_id") == "io.carrel.maintenance": return n.get("sticky")
+    for c in n.get("nodes", []) + n.get("floating_nodes", []):
+        r = walk(c)
+        if r is not None: return r
+sys.exit(0 if walk(json.load(sys.stdin)) else 1)'; then
+    pass "The maintenance terminal follows you from app to app"; else flunk "The maintenance terminal isn't sticky"; fi
   writer_sway "'[app_id=\"io.carrel.maintenance\"] kill'" >/dev/null 2>&1; sleep 1
   if vm "sudo grep -q 'superusers=\"keeper\"' /boot/grub/grub.cfg"; then pass "The boot menu's sign-in is keeper"; else flunk "The boot menu's sign-in isn't keeper"; fi
 }
@@ -299,6 +309,18 @@ PY3
     writer_sway "'[app_id=\"io.carrel.panel\"]' kill" >/dev/null 2>&1
     sleep 2
   done
+  # It closes as a Mac's menus do: switching apps (or a click elsewhere) moves the focus away.
+  writer_sway "exec /usr/lib/carrel/bin/carrel-panel-window home" >/dev/null 2>&1
+  local i open=""
+  for i in $(seq 1 20); do sleep 0.5; writer_sway "-t get_tree" 2>/dev/null | grep -q '"app_id": "io.carrel.panel"' && { open=1; break; }; done
+  sleep 2
+  local here; here=$(writer_sway "-t get_workspaces" 2>/dev/null | python3 -c 'import json,sys; print(next(w["name"] for w in json.load(sys.stdin) if w["focused"]))' 2>/dev/null)
+  writer_sway "workspace __away" >/dev/null 2>&1; sleep 2
+  local gone=1; writer_sway "-t get_tree" 2>/dev/null | grep -q '"app_id": "io.carrel.panel"' && gone=""
+  [[ -n $here ]] && writer_sway "workspace $here" >/dev/null 2>&1
+  if [[ -n $open && -n $gone ]]; then pass "The panel closes when you switch away from it"
+  else flunk "The panel stayed open after switching away (opened: ${open:-no})"; fi
+  writer_sway "'[app_id=\"io.carrel.panel\"]' kill" >/dev/null 2>&1; sleep 1
 }
 
 # LibreOffice Writer: its own screen, only Writer, no network, the documents folder and its

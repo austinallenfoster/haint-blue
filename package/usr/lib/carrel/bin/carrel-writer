@@ -404,13 +404,21 @@ def main():
                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except OSError as e:
         log(f"no tab bar: {e}")
+    # Its ghost, bottom right, as in Docs and Word (in focus mode).
+    ghost = None
+    try:
+        ghost = subprocess.Popen(["/usr/bin/python3", "-I", "/usr/lib/carrel/bin/carrel-writer-ghost"],
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError as e:
+        log(f"no ghost: {e}")
     try:
         code = proc.wait()
         log(f"Writer ended (status {code})")
         return code
     finally:
-        if tabs:
-            tabs.terminate()
+        for helper in (tabs, ghost):
+            if helper:
+                helper.terminate()
 
 
 if __name__ == "__main__":

@@ -154,4 +154,17 @@ with tempfile.TemporaryDirectory() as tmp:
     check("" in bar({"card": "PCH", "level": 0, "muted": False, "changed": 0}), "all the way down counts as off")
     check(bar({"card": None, "level": None, "muted": False, "changed": time.time()}) == "", "no sound card: no speaker")
 
+    # The brightness: the sun and the same meter, for a moment after a brightness key.
+    def bar_light(state):
+        e = dict(env, CARREL_SOUND_STATE=json.dumps({"card": "PCH", "level": 8, "muted": False, "changed": 0}),
+                 CARREL_BRIGHTNESS_STATE=json.dumps(state), CARREL_CONF="/nonexistent",
+                 CARREL_POWER=os.path.join(tmp, "nopower"))
+        p = subprocess.run([sys.executable, STATUS, "--once"], env=e, capture_output=True, text=True, timeout=60)
+        blocks = {b["name"]: b for b in json.loads(p.stdout)}
+        return blocks.get("brightness", {}).get("full_text", "")
+    lit = bar_light({"level": 12, "changed": time.time()})
+    check("\ue006" in lit and "\ue03c" in lit, "after a brightness key: the sun and the brightness (step 12)")
+    check(bar_light({"level": 12, "changed": time.time() - 5}) == "", "and it goes again, as the volume does")
+    check(bar_light({"level": 99, "changed": time.time()}).count("\ue040") == 1, "a level past the top shows as full")
+
 sys.exit(1 if fails else 0)

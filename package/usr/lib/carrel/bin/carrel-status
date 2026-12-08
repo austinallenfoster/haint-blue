@@ -42,6 +42,7 @@ EDGE_PADDING = 10
 ICON_SIZE = 12390   # Pango units (1/1024 pt): 12.1 pt = 16.1 px per em at 96 dpi
 QUILL, WIFI, BOLT = "\ue000", "\ue001", "\ue003"
 SPEAKER, SPEAKER_OFF = "\ue004", "\ue005"
+SUN = "\ue006"      # the brightness, with the volume's meter
 VOLUME_STEPS = 16   # \ue030 (nothing) to \ue040 (all the way up)
 VOLUME_SHOWS = 1.8  # seconds the volume stays on the bar after a volume key
 SOUND = "/usr/lib/carrel/bin/carrel-sound"
@@ -129,6 +130,34 @@ wake = threading.Event()
 redraw_at = [0.0]
 
 
+def due(at):
+    """The bar redraws by itself at `at` (the earliest of what's waiting to go away)."""
+    if redraw_at[0] <= time.time() or at < redraw_at[0]:
+        redraw_at[0] = at
+
+
+def brightness():
+    """(markup, color): the sun and the brightness for a moment after a brightness key, as for
+    the volume (carrel-brightness writes the level and sends the tick); nothing otherwise."""
+    raw = os.environ.get("CARREL_BRIGHTNESS_STATE")   # for the tests
+    if raw is None:
+        base = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
+        try:
+            with open(os.path.join(base, "carrel-brightness")) as f:
+                raw = f.read()
+        except OSError:
+            return None
+    try:
+        s = json.loads(raw)
+        level, changed = int(s["level"]), float(s["changed"])
+    except (ValueError, TypeError, KeyError):
+        return None
+    if time.time() - changed >= VOLUME_SHOWS:
+        return None
+    due(changed + VOLUME_SHOWS + 0.05)
+    return (icon(SUN) + " " + icon(chr(0xE030 + max(0, min(VOLUME_STEPS, level)))), INK)
+
+
 def sound():
     """(markup, color): the speaker and the volume for a moment after a volume key; a speaker
     with a slash while the sound is off; nothing otherwise."""
@@ -146,7 +175,7 @@ def sound():
     off = muted or level == 0
     recent = time.time() - changed < VOLUME_SHOWS
     if recent:
-        redraw_at[0] = changed + VOLUME_SHOWS + 0.05
+        due(changed + VOLUME_SHOWS + 0.05)
         meter = icon(chr(0xE030 + max(0, min(VOLUME_STEPS, level))))
         return (icon(SPEAKER_OFF if off else SPEAKER) + " " + meter, DIM if off else INK)
     if off:
@@ -333,6 +362,9 @@ def line():
     bt = bluetooth()
     if bt:
         blocks.append(block("bluetooth", *bt))
+    light = brightness()
+    if light:
+        blocks.append(block("brightness", *light))
     vol = sound()
     if vol:
         blocks.append(block("sound", *vol))
@@ -390,7 +422,7 @@ def main():
     threading.Thread(target=watch_windows, daemon=True).start()
     while True:
         print(json.dumps(line()) + ",", flush=True)
-        # Every 5 seconds, or sooner when the volume is due to go away.
+        # Every 5 seconds, or sooner when the volume or the brightness is due to go away.
         due = redraw_at[0] - time.time()
         wake.wait(min(5, due) if due > 0 else 5)
         wake.clear()

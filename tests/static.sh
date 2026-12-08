@@ -121,7 +121,7 @@ for f in logo track fill ghost msg-question msg-cancelled msg-footer msg-start m
 done
 
 step "Python"
-for f in "$P"/usr/lib/carrel/panel-server.py "$P"/usr/lib/carrel/bin/carrel-{status,portal,panel-window,touchpad,boot-screen,writer,writer-close,writer-save}; do
+for f in "$P"/usr/lib/carrel/panel-server.py "$P"/usr/lib/carrel/bin/carrel-{status,portal,panel-window,touchpad,boot-screen,writer,writer-close,writer-save,writer-ghost,brightness}; do
   check python3 -c "import ast, sys; ast.parse(open(sys.argv[1]).read(), sys.argv[1])" "$f"
 done
 step "Top bar (one line, in a scratch setting: Docs, Word, Wi-Fi, a battery, the time)"
