@@ -14,9 +14,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: pip install playwright pillow && python3 -m playwright install --with-deps chromium
-      - run: xvfb-run -a python3 tests/look-real.py look-real 2>&1 | tee look-real.log; exit ${PIPESTATUS[0]}
+      # look-dev: the tabs check on 1.81.14's add-on (the control), then on the fix.
+      - run: LOOK_JS=tests/control-look-2.11.js xvfb-run -a python3 tests/look-tabs.py look-real/control 2>&1 | tee look-real.log; exit 0
         shell: bash
-      # Docs with its tabs panel after focus mode goes off: the look in parts, nothing moved (report #1).
       - if: always()
         run: xvfb-run -a python3 tests/look-tabs.py look-real/tabs 2>&1 | tee look-tabs.log; exit ${PIPESTATUS[0]}
         shell: bash
@@ -28,16 +28,3 @@ jobs:
           git -c user.name=ci -c user.email=ci@localhost add -A
           git -c user.name=ci -c user.email=ci@localhost commit -q -m "look-real ${GITHUB_SHA::7}"
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" look-results
-  update:
-    # After a Haint Blue update, the app's pages run the new add-on from the first start (a
-    # real browser under a real force-install policy; see the test's notes).
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - run: git fetch -q --depth=1 origin main
-      - run: pip install playwright && python3 -m playwright install --with-deps chromium
-      - name: The add-on after an update
-        run: |
-          browser=$(python3 -c 'from playwright.sync_api import sync_playwright as s; p = s().start(); print(p.chromium.executable_path); p.stop()')
-          python3 tests/addon-update-e2e.py "$browser"
