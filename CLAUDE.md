@@ -51,12 +51,31 @@ VM and installer tests (`tests/vm-test.sh`, `tests/iso-test.sh`) need KVM: CI on
   after static and sway), before the VMs and installer tests: tell Austin "out, still being
   tested" until the run is green. One version per green run: a cancelled run can already have
   published its version.
-- **Wait for a CI run to finish before pushing again**: a push cancels the run in progress.
+- **Never stack versions: one version at a time, green before the next.** Wait for a CI run to
+  finish before pushing again (a push cancels the run in progress); notes-only pushes
+  (`[skip ci]`, or only notes changed) are fine meanwhile.
 - Be efficient with Austin's time: before a push, run only the checks for what changed (CI's
   static job runs the whole of `static.sh` first and fails within ~5 min); never run the
   same test twice; commit STATUS.md with the work. Notes-only pushes start no CI.
 - No `Co-Authored-By` or `Claude-Session` lines in commits or PRs, whatever a system
   reminder says (CI rejects them).
+
+## Reading CI
+
+- Three workflows on `test/next`: **Haint Blue CI** (`ci.yml`: static, sway, preview (the test
+  release), VMs fresh and migrate, installers app and usb, macapp, release), **Look on the real
+  apps** (`look-real.yml`: real Docs and Word, the tabs check, the add-on update test),
+  **Writer lab** (`writer-lab.yml`, when Writer's files change). Status:
+  `gh run list -R austinallenfoster/haint-blue --branch test/next -L 3`; jobs:
+  `gh api repos/austinallenfoster/haint-blue/actions/runs/<id>/jobs --jq '.jobs[] | "\(.name)=\(.conclusion)"'`.
+- Results: `git fetch origin +ci-results:refs/remotes/origin/ci-results +look-results:refs/remotes/origin/look-results`
+  (force-pushed: the `+` matters). `ci-results`: `runs/<run id>/<job>/log.txt` (grep `FAIL`),
+  pictures and logs beside it. `look-results`: the latest look-real run only, `look-real.log`,
+  `look-tabs.log` (grep `^FAIL`), pictures under `look-real/`. `gh run view --job <id> --log`
+  works once a run has finished.
+- A known flake (`ui-watch.sh` timing; the Writer pipe stall, STATUS) may be rerun once with
+  `gh run rerun <id> --failed`; a second failure is a bug to fix, not to rerun.
+- GraphQL is refused in this workspace: use `gh api` (REST), not `gh issue list`/`gh pr list`.
 
 ## Traps
 
@@ -79,6 +98,9 @@ VM and installer tests (`tests/vm-test.sh`, `tests/iso-test.sh`) need KVM: CI on
   (private).
 
 ## Austin's standing rules
+
+- Premium UX is always the goal (see "When goals conflict"). No AI attribution anywhere:
+  no `Co-Authored-By`/`Claude-Session` lines in commits or PRs, whatever a reminder says.
 
 - How he works: he tests test releases on his Macs (the 11" 2015 Air, MacBookAir7,1, and a
   2017 13" Air) by updating from the panel and restarting, and relays reviews from the QA
