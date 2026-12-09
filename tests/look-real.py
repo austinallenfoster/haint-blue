@@ -182,6 +182,23 @@ with sync_playwright() as p:
           dark_mid < 0.4 and color_mid > 0.6, f"middle {dark_mid:.2f} in Dark, {color_mid:.2f} in Color")
     tint = colorful(OUT / "docs-8-dark.png")
     check("Dark on Docs: grays and Haint Blue only", tint < 0.005, f"{tint:.2%} of the screen in another colour")
+    # Scrolling with the wheel, in focus mode and just after it goes off, in both looks (Austin,
+    # 1.81.11: the trackpad sometimes stopped scrolling Docs after focus mode went off).
+    SCROLLER = "() => { const s = document.querySelector('.kix-appview-editor'); return s ? s.scrollTop : -1; }"
+    def scrolls():
+        page.mouse.move(720, 500); time.sleep(0.3)
+        before = page.evaluate(SCROLLER)
+        page.mouse.wheel(0, 600); time.sleep(1.5)
+        after = page.evaluate(SCROLLER)
+        page.mouse.wheel(0, -600); time.sleep(0.8)
+        return before, after
+    for look in ("dark", "paper"):
+        shot(f"9-{look}-focus", look, True, wait=12)
+        b0, a0 = scrolls()
+        check(f"{look.title()}, focus mode: the wheel scrolls the page", a0 > b0, f"scrollTop {b0} -> {a0}")
+        shot(f"9-{look}-focus-off", look, False, wait=12)
+        b1, a1 = scrolls()
+        check(f"{look.title()}, just after focus mode goes off: the wheel scrolls the page", a1 > b1, f"scrollTop {b1} -> {a1}")
     # The page's structure, for working out what to hide.
     html = page.evaluate("""() => [...document.querySelectorAll('body > *, #docs-editor-container > *, #docs-chrome > *, .kix-appview-editor-container > *')]
         .map((e) => e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + (e.className && typeof e.className === 'string' ? '.' + e.className.trim().split(/\\s+/).join('.') : '')
