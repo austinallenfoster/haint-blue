@@ -1,16 +1,18 @@
-Dec 09 13:32:08 haintblue kernel: Speculative Return Stack Overflow: IBPB-extending microcode not applied!
-Dec 09 13:32:08 haintblue kernel: Speculative Return Stack Overflow: WARNING: See https://kernel.org/doc/html/latest/admin-guide/hw-vuln/srso.html for mitigation options.
-Dec 09 13:32:08 haintblue kernel: amd_pstate: the _CPC object is not present in SBIOS or ACPI disabled
-Dec 09 13:32:08 haintblue kernel: ata1.00: Model 'QEMU HARDDISK', rev '2.5+', applying quirks: bridgeok
-Dec 09 13:32:08 haintblue kernel: ata1.00: LPM support broken, forcing max_power
-Dec 09 13:32:08 haintblue kernel: ata1.00: LPM support broken, forcing max_power
-Dec 09 13:32:19 haintblue kernel: kauditd_printk_skb: 96 callbacks suppressed
-Dec 09 13:32:19 haintblue systemd[1]: mbpfan.service: Failed with result 'exit-code'.
-Dec 09 13:32:20 haintblue systemd[1]: mbpfan.service: Failed with result 'exit-code'.
-Dec 09 13:32:21 haintblue kernel: device-mapper: core: CONFIG_IMA_DISABLE_HTABLE is disabled. Duplicate IMA measurements will not be recorded in the IMA log.
-Dec 09 13:32:21 haintblue systemd[1]: mbpfan.service: Failed with result 'exit-code'.
-Dec 09 13:32:23 haintblue systemd[1]: mbpfan.service: Failed with result 'exit-code'.
-Dec 09 13:32:24 haintblue systemd[1]: mbpfan.service: Failed with result 'exit-code'.
-Dec 09 13:32:25 haintblue systemd[1]: mbpfan.service: Start request repeated too quickly.
-Dec 09 13:32:25 haintblue systemd[1]: mbpfan.service: Failed with result 'exit-code'.
-Dec 09 13:32:25 haintblue systemd[1]: Failed to start mbpfan.service - A fan manager daemon for MacBook Pro.
+Dec 09 16:36:48 haintblue kernel: Speculative Return Stack Overflow: IBPB-extending microcode not applied!
+Dec 09 16:36:48 haintblue kernel: Speculative Return Stack Overflow: WARNING: See https://kernel.org/doc/html/latest/admin-guide/hw-vuln/srso.html for mitigation options.
+Dec 09 16:36:48 haintblue kernel: amd_pstate: The CPPC feature is supported but currently disabled by the BIOS.
+                                  Please enable it if your BIOS has the CPPC option.
+Dec 09 16:36:48 haintblue kernel: amd_pstate: the _CPC object is not present in SBIOS or ACPI disabled
+Dec 09 16:36:48 haintblue kernel: ata1.00: Model 'QEMU HARDDISK', rev '2.5+', applying quirks: bridgeok
+Dec 09 16:36:48 haintblue kernel: ata1.00: LPM support broken, forcing max_power
+Dec 09 16:36:48 haintblue kernel: ata1.00: LPM support broken, forcing max_power
+Dec 09 16:36:57 haintblue kernel: kauditd_printk_skb: 96 callbacks suppressed
+Dec 09 16:36:58 haintblue systemd[1]: mbpfan.service: Failed with result 'exit-code'.
+Dec 09 16:36:59 haintblue systemd[1]: mbpfan.service: Failed with result 'exit-code'.
+Dec 09 16:37:00 haintblue systemd[1]: mbpfan.service: Failed with result 'exit-code'.
+Dec 09 16:37:01 haintblue systemd[1]: mbpfan.service: Failed with result 'exit-code'.
+Dec 09 16:37:01 haintblue kernel: device-mapper: core: CONFIG_IMA_DISABLE_HTABLE is disabled. Duplicate IMA measurements will not be recorded in the IMA log.
+Dec 09 16:37:02 haintblue systemd[1]: mbpfan.service: Failed with result 'exit-code'.
+Dec 09 16:37:03 haintblue systemd[1]: mbpfan.service: Start request repeated too quickly.
+Dec 09 16:37:03 haintblue systemd[1]: mbpfan.service: Failed with result 'exit-code'.
+Dec 09 16:37:03 haintblue systemd[1]: Failed to start mbpfan.service - A fan manager daemon for MacBook Pro.
