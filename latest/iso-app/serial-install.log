@@ -1,6 +1,6 @@
-[2J[01;01H[=3h[2J[01;01H[2J[01;01H[=3h[2J[01;01H[2J[01;01H[=3h[2J[01;01HBdsDxe: failed to load Boot0080 "Mac OS X" from HD(2,GPT,8D8BE028-3579-4024-9983-7350310860E8,0x64800,0x1E00000)/\System\Library\CoreServices\boot.efi: Not Found
-BdsDxe: loading Boot0081 "Mac OS X" from HD(3,GPT,87E00B73-41DA-424E-B40E-5EC2AD8080BF,0x1E64800,0x99B000)/\EFI\BOOT\BOOTX64.EFI
-BdsDxe: starting Boot0081 "Mac OS X" from HD(3,GPT,87E00B73-41DA-424E-B40E-5EC2AD8080BF,0x1E64800,0x99B000)/\EFI\BOOT\BOOTX64.EFI
+[2J[01;01H[=3h[2J[01;01H[2J[01;01H[=3h[2J[01;01H[2J[01;01H[=3h[2J[01;01HBdsDxe: failed to load Boot0080 "Mac OS X" from HD(2,GPT,2C8A3946-CD40-443E-A527-3A8A18754E4A,0x64800,0x1E00000)/\System\Library\CoreServices\boot.efi: Not Found
+BdsDxe: loading Boot0081 "Mac OS X" from HD(3,GPT,C9C493F1-D094-4B68-8B47-B17E2A2543A8,0x1E64800,0x99B000)/\EFI\BOOT\BOOTX64.EFI
+BdsDxe: starting Boot0081 "Mac OS X" from HD(3,GPT,C9C493F1-D094-4B68-8B47-B17E2A2543A8,0x1E64800,0x99B000)/\EFI\BOOT\BOOTX64.EFI
 carrel-screen: ready 1280x800, 32 bits per pixel, scale 1, virtio_gpudrmfb [1.2s]
 carrel: cmdline: BOOT_IMAGE=(hd0,gpt3)/install/vmlinuz auto=true priority=critical preseed/file=/cdrom/preseed.cfg carrel/mode=app fb=false iso-scan/filename=/carrel-os.iso locale=en_US.UTF-8 keyboard-configuration/xkb-keymap=us netcfg/enable=false hostname=haintblue domain= quiet loglevel=1 vt.default_red=29,58,47,138,233,90,90,246,201,120,47,138,90,90,90,255 vt.default_grn=28,56,93,133,229,86,86,244,196,60,93,133,86,86,86,255 vt.default_blu=26,51,80,123,220,78,78,239,184,50,80,123,78,78,78,255 ---
 carrel: install screen on (from the start): 1280x800, 32 bits per pixel, scale 1, virtio_gpudrmfb [1.2s]
@@ -16,5 +16,5 @@ carrel: Haint Blue installed
 carrel: the firmware's memory: 25 variables
 carrel: carrel-startup-disk: cleared 3 of macOS's firmware entries: Boot0000, Boot0001, Boot0002; startup chime muted
 carrel: carrel-startup-disk: removed start entries for partitions that are gone or going (the installer's): 0080, 0081 (and from BootOrder)
-carrel: carrel-startup-disk: startup disk set to /dev/sda1 (partition 1, 2776beb2-b98e-4a24-bb1e-d408708e250c; the full path, from where Linux finds the disk)
+carrel: carrel-startup-disk: startup disk set to /dev/sda1 (partition 1, bd91961b-fc11-47c2-9280-47353abca797; the full path, from where Linux finds the disk)
 carrel-screen: passed over signal 15 
