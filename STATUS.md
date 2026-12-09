@@ -12,8 +12,8 @@ Updated 2026-12-08. Short and current: what's released, verified, open, waiting.
 ## Versions
 
 - `main`: **1.66** (official, on R2 `latest/`).
-- `test/next`: **1.81.9** (CI pending; out ~10 min after the push, still being tested until
-  green): the open Writer follows the panel's look and focus mode (Austin on the 11", 1.81.8:
+- `test/next`: **1.81.9** (Writer lab green; main CI pending; the test release is out, still
+  being tested until green): the open Writer follows the panel's look and focus mode (Austin on the 11", 1.81.8:
   Dark to Paper changed Docs and Word, Writer only at its next start); no forced GTK theme.
   1.81.8 (CI green, confirmed on Austin's Mac but for that; Writer lab green with two fixes to the lab itself, run on
   `writer-dev` and landed here without a rerun: its own profile for the pasted-text
@@ -44,6 +44,9 @@ Updated 2026-12-08. Short and current: what's released, verified, open, waiting.
 
 ## Verified
 
+- In CI (1.81.9, Writer lab, LibreOffice 26.8.3): the open Writer follows the panel's look
+  (its page 100% bright in Paper, 10% in Dark, 100% in Paper again) and focus mode (off: the
+  toolbars, no ghost; on: no toolbars, the ghost back).
 - On Austin's 11" (1.81.8, 2026-12-08): "everything works except" Writer not following a
   change of look while open (fixed in 1.81.9).
 - Locally (1.81.9; LibreOffice 24.2): focus mode off from the panel with Writer open brings
@@ -150,10 +153,12 @@ Updated 2026-12-08. Short and current: what's released, verified, open, waiting.
 
 ## Open, in this order
 
-1. **Next:** 1.81.9's Writer lab (the page dark, then light again, with Writer open; focus mode
-   off and on). Austin's 11": the lid doesn't sleep after a wake by a click (a click wakes it
-   now): waiting on his photo of logind's log, `systemd-inhibit --list`, `/sys/power/mem_sleep`
-   and `/proc/acpi/wakeup` (first: was it within logind's 30 s hold-off after waking?).
+1. **Next:** 1.81.9's main CI. Austin's 11": the lid doesn't sleep after a wake by a click (a
+   click wakes it now): waiting on his photo of logind's log, `systemd-inhibit --list`,
+   `/sys/power/mem_sleep` and `/proc/acpi/wakeup`. If logind ignored the close (its
+   `HoldoffTimeoutSec`, 30 s after a start or a wake by default: it waits for docks and
+   monitors to show up), shorten it in `logind.conf.d/carrel.conf`: Austin wants the lid to
+   sleep whenever it closes.
    Austin: bind the Worker's `LIMITS` KV and paste the new `worker.js` (it refuses reports
    without the binding; README step 5), then send a test report from a Mac. Then Austin on the Macs: Dark in all three apps (Writer's after it reopens); a
    report, online and offline (it goes once back on Wi-Fi). And 1.81.3's: the panel closes
