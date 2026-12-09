@@ -338,6 +338,11 @@ check_writer_saved_at_restart() {
   local api='curl -fsS -m 60 -H "X-Writerdeck: 1" -H "Content-Type: application/json"'
   # (Bounded, and step by step: in 1.81.2's first run this hung on the fresh machine for an
   # hour; if it stalls, the traceback, a picture and Writer's windows and log say where.)
+  # On Writer's screen, as when someone types in it: with Docs' screen showing, 1.81.12's
+  # migrate run stalled opening the second new document through the pipe (its window was
+  # there, "Untitled 2", but LibreOffice never answered the call); 1.81.2's first run stalled
+  # in the same step. On a Mac a document opens with Writer's screen showing.
+  writer_sway "workspace writer" >/dev/null 2>&1; sleep 2
   vm "sudo -u writer timeout 90 python3 -I -" > "$OUT/writer-typed.txt" 2>&1 <<'PY'
 import faulthandler, os, sys, time
 faulthandler.dump_traceback_later(75, exit=True)

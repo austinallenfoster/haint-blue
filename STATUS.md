@@ -12,8 +12,9 @@ Updated 2026-12-09. Short and current: what's released, verified, open, waiting.
 ## Versions
 
 - `main`: **1.66** (official, on R2 `latest/`).
-- `test/next`: **1.81.12** (CI pending; out ~10 min after the push, still being tested until
-  green): Writer's ghost stays on Writer's screen (Austin, 1.81.11: it went onto Word's and
+- `test/next`: **1.81.12** (test release; Writer lab and look-real green; main CI: fresh VM
+  and both installers green, the migrate VM stalled typing into Writer through its pipe with
+  Docs' screen showing (the known stall, below): rerun): Writer's ghost stays on Writer's screen (Austin, 1.81.11: it went onto Word's and
   Docs' screens, Writer's had none; it moves only while Writer's screen shows, unseen and
   unclickable until placed; a stray one goes back; Writer's tab bar opens only on Writer's
   screen); no AI: Gemini's places in Docs and Copilot's in Word hidden, Docs' Gemini requests
@@ -191,9 +192,17 @@ Updated 2026-12-09. Short and current: what's released, verified, open, waiting.
 
 ## Open, in this order
 
-1. **Next:** 1.81.12's CI (Writer lab: the ghost started with Docs' screen showing). Austin:
-   in Docs, focus mode on, Dark: is the gray beside the page dark now (on 1.81.10 it stayed
-   light: his photos)? Then on 1.81.12: Writer's ghost only on Writer's screen (switch apps,
+1. **Next:** the rerun of 1.81.12's migrate VM. Austin on 1.81.12: does Docs still stop
+   scrolling after focus mode goes off from the ghost? (His report, 1.81.11, both looks: it
+   scrolls while the page loads, then neither the trackpad nor the scrollbar moves it, typing
+   works; opening Tabs & outlines lets the scrollbar drag; focus mode again fixes it. Like
+   something invisible over the page once Docs has loaded, outside focus mode only: likely
+   Gemini's bottom bar, `.kixWizBarkickWrapper`, which 1.81.12 hides. look-real, on a public
+   document signed out (no Gemini, no tabs): the wheel scrolls in focus mode and just after it
+   goes off, in Dark and Paper, run on `look-dev`.) Which version showed Writer's ghost on
+   Docs' screen after his ghost-menu focus off and on (1.81.11's bug)? Austin: in Docs, focus
+   mode on, Dark: is the gray beside the page dark now (on 1.81.10 it stayed light: his
+   photos)? Then on 1.81.12: Writer's ghost only on Writer's screen (switch apps,
    focus mode on from the panel over Docs, a wake); no Gemini in Docs (its bottom bar, buttons,
    menus) or Copilot in Word; Word's home page scrollbar dark in Dark.
    Earlier: Austin on a Mac with 1.81.11, after the update and a restart: the panel shows Paper and Dark only, ⌘⌥E switches
@@ -221,12 +230,12 @@ Updated 2026-12-09. Short and current: what's released, verified, open, waiting.
    - The runners' package installs stalled 30–40 min on Ubuntu's mirrors (1.81.3's
      USB installer job, 1.81.4's VM jobs). 1.81.5 bounds each try in `tests/ci-apt.sh` (7–8
      min, then retry); its log says how long the install took.
-   - Watch: 1.81.2's first CI run hung for an hour on the fresh VM while the test typed into
-     Writer through its pipe (before any restart; not reproduced since: 1.81.2's second run,
-     1.81.3, 1.81.5, 1.81.6). The step
-     is now bounded and leaves its stage, a picture, Writer's windows and log. If it recurs,
-     find out why: the shutdown close talks to LibreOffice the same way (capped at 15 s, and
-     recovery catches it).
+   - Typing into Writer through its pipe in the VM test stalled twice: 1.81.2's first run
+     (fresh VM) and 1.81.12's migrate VM, both with Docs' screen showing. 1.81.12's evidence:
+     the second new document's window was there ("Untitled 2" on Writer's screen), but
+     `loadComponentFromURL` never returned (75 s). Cause not known. The test now shows Writer's
+     screen first, as when someone types (lands with the next version). The shutdown close
+     opens no windows (saves only; capped at 15 s, and recovery catches it).
 3. **The first-run tour once in total**: the panel keeps the mark (`/api/tour`, `tour` in
    `/api/look`); 2.3 never showed it (`bg.js` dropped `tour`), fixed in 2.4; on real Docs in
    `look-real` since 1.80; `tests/addon-bg-test.js` now checks the replies offline. Not yet
