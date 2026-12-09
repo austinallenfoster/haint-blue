@@ -60,6 +60,9 @@ VM and installer tests (`tests/vm-test.sh`, `tests/iso-test.sh`) need KVM: CI on
 
 ## Traps
 
+- Look things up with WebSearch first and fetch only addresses it (or Austin) gave: fetching
+  an address typed from memory waits for Austin's approval and stalls everything (a 36-minute
+  wait, 2026-12-09). He wants lookups done, never waited on.
 - This workspace's proxy blocks GitHub artifact downloads and the Actions secrets API; don't
   work around proxy blocks, report them. CI results come through the `ci-results` and
   `look-results` branches; `gh run view --job <id> --log` works once a run has finished.
