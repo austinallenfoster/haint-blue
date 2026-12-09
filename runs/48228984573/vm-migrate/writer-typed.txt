@@ -1,6 +1,5 @@
 step: connected
 step: a new document
 step: saved it as a named document
-Timeout (0:01:15)!
-Thread 0x00007f8773e3b780 (most recent call first):
-  File "<stdin>", line 23 in <module>
+step: another new document
+typed, unsaved: True True

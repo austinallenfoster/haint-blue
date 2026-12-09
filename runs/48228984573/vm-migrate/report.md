@@ -1,4 +1,4 @@
-## VM test: migrate (2026-12-09 04:33Z, package carrel_1.81.12_all.deb)
+## VM test: migrate (2026-12-09 04:55Z, package carrel_1.81.12_all.deb)
 
 - ✅ Debian 13 machine up
 - ✅ Haint Blue 1.4 installed
@@ -66,10 +66,10 @@
 - ✅ Dark: the startup progress in its dark colors
 - ✅ A sound card and its volume ({"card": "Intel", "level": 7, "muted": false, "changed": 0})
 - ✅ Volume up key: two steps (6 to 8 of 16)
-- ✅ The top bar shows the volume for a moment (283 then 166 bright pixels)
+- ✅ The top bar shows the volume for a moment (282 then 165 bright pixels)
 - ✅ Mute key: sound off, and the speaker with a slash stays in the bar
 - ✅ The start sound plays
-- ✅ The sounds reach the speakers (573440 to 1605632 bytes recorded)
+- ✅ The sounds reach the speakers (573440 to 1609728 bytes recorded)
 - ✅ Sounds off in the panel: none play
 - ✅ The backlight curtain is in the startup image (its script and its program)
 - ✅ The curtain left QEMU's screen alone (not Intel graphics: nothing to do)
@@ -102,7 +102,9 @@
 - ✅ Panel from the ghost opens at the left, under the bar
 - ✅ Panel from the wifi opens at the right, under the bar
 - ✅ The panel stays open, and closes when you switch away from it
-- ❌ Couldn't type into Writer through its pipe: step: saved it as a named document (writer-typed.txt, writer-typing.png)
+- ✅ The panel's Restart saved Writer's named document first (typed, unsaved)
+- ✅ And saved the untitled one into Writing
+- ✅ LibreOffice closed cleanly: no recovery window waiting
 - ✅ The lid sleeps within 5 s of a wake (logind's hold-off)
 - ✅ Old 1.4 files removed
 - ✅ carrel command is the package's
@@ -114,4 +116,4 @@
 - ✅ Update started with one click, no password ("locked": true)
 - ✅ Update ran from the panel and finished
 
-**RESULT: FAILED**
+**RESULT: PASSED**
