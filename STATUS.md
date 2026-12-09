@@ -253,6 +253,10 @@ Updated 2026-12-09. Short and current: what's released, verified, open, waiting.
    and Color too. So likely the Mac's own drawing (Chromium on its GPU under sway), or the
    signed-in editor. Asked Austin: Paper too? his test document too? and, as keeper, Chromium's
    GPU messages (`sudo journalctl -b -u greetd | grep -iE "gpu|viz|egl|memory|tile"`).
+   Austin: only Docs; Word and Writer never. Docs (and its home page, item 4's hover lag) is
+   the one app the look filters as one piece (`html { filter }`); Word's pages filter body's
+   children apart from its frame. Fix direction if it holds: Docs in parts, as Word (mind:
+   a filter on a non-root element holds its fixed-position children).
    Not started (he hears what a bug is before work starts). Its logs say nothing about Docs:
    a report carries the journal and Writer's log, not the browser's. Austin's idea, not
    started: the report asks before adding a screenshot (preview, off by default; the Worker
