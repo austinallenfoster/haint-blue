@@ -226,9 +226,20 @@ Updated 2026-12-09. Short and current: what's released, verified, open, waiting.
 ## Open, in this order
 
 0. **Report #1** (Austin, 1.81.13, the 11", Docs, Dark): "The show tabs and outline button
-   opening on docs absolutely wrecks the page when you leave focus mode." Waiting on his
-   picture; not started (he hears what a bug is before work starts). Its logs say nothing
-   about Docs: a report carries the journal and Writer's log, not the browser's. Also seen in
+   opening on docs absolutely wrecks the page when you leave focus mode." His photo (Dark,
+   just after focus mode went off, i.e. the reload from /view?rm=minimal to /edit, Tabs &
+   outlines open as Docs remembers it): most of the window white; only the tabs panel and the
+   top-right buttons dark; no menus or toolbar; the page blank; the title light gray on white
+   (filtered text over the unfiltered canvas). So Docs' editor didn't draw; Dark only makes the
+   bare canvas show. Causes not told apart: Docs stalling when the editor opens with the tabs
+   panel open (fits the scroll freeze, also outside focus mode with tabs in play), or the
+   Gemini request block (1.81.12) stopping part of Docs' load. Can't reproduce here (no Docs
+   from this workspace; look-real is signed out: no tabs panel). Asked Austin: does it clear
+   if he waits; the same in Paper; the same with the tabs panel closed before focus mode.
+   Not started (he hears what a bug is before work starts). Its logs say nothing about Docs:
+   a report carries the journal and Writer's log, not the browser's. Austin's idea, not
+   started: the report asks before adding a screenshot (preview, off by default; the Worker
+   stores it in the private reports repo, which needs the token's Contents: write). Also seen in
    its logs: the name scrubber takes "saved and closed before…" for a document name (two unit
    lines read "Writer saved <a document>"): minor, logs only.
 1. **Next:** QA on 1.81.13. QA's notes to
