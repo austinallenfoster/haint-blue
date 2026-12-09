@@ -1,0 +1,2 @@
+04:48:14 starting Writer (look paper, focus on, no network)
+13346 /usr/lib/libreoffice/program/soffice.bin -env:UserInstallation=file:///home/writer/.config/carrel-writer --nologo --nolockcheck --accept=pipe,name=carrel-writer;urp; --writer

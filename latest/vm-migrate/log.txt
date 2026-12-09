@@ -1,142 +1,139 @@
-03:09:19  Downloading the Debian 13 image
-03:09:27  Starting the virtual machine
-03:09:47  ssh ready after 20s
-03:09:48  PASS Debian 13 machine up
-03:09:48  Installing Haint Blue 1.4 (script version)
-03:11:06  PASS Haint Blue 1.4 installed
-03:11:14  Old-install stand-in: plymouth-themes and plymouth-label installed
-03:11:14  Rebooting; filming startup
-03:12:35  PASS Startup stays on paper after the boot screen (no dark moment caught)
-03:12:35  ssh ready after 0s
-03:14:06  PASS 1.4 running before the update
-03:14:06  Locking (keyholder passwords)
-03:15:11  PASS Keyholder lock set
-03:15:11  Installing the Haint Blue package with the setup script
-03:16:09  PASS Haint Blue 1.81.11 package installed
-03:16:10  PASS Broadcom's driver (installed everywhere by 1.4) removed: no Broadcom chip here
-03:16:10  Handing the VM's network to NetworkManager, as on a laptop
-03:16:10  Rebooting; filming startup
-03:17:30  PASS Startup stays on paper after the boot screen (no dark moment caught)
-03:17:31  ssh ready after 1s
-03:19:01  Answering the first-start question
-03:19:02  PASS First start asks which app to open (panel showing)
-03:19:02  PASS Chose Docs for power-on
-03:20:15  PASS Paper look on the sign-in page (0 red pixels)
-03:20:15  PASS carrel-splash.service puts the startup picture up in a real start (the driver's card after 0 ms, its screen after 0 ms)
-03:20:15  Checking the running machine
-03:20:16  PASS Haint Blue's sway installed, and apt keeps it (1.10.1-2+carrel1.81.11)
-03:20:17  PASS Haint Blue's wlroots installed, and apt keeps it (0.18.2-3+carrel1.81.11)
-03:20:17  PASS Sway starts with the boot screen's picture
-03:20:17  PASS Sway's startup cover is there to lift
-03:20:18  PASS carrel boot-report shows the startup's steps
-03:20:18  PASS carrel boot-report --record marks the next start to record
-03:20:19  PASS Warm tint arrives as the startup logo lifts
-03:20:20  PASS Sway lifts the logo with the colour change ('startup_cover off gamma')
-03:20:20  PASS Startup progress pictures go on the logo ('startup_cover layer')
-03:20:21  PASS Startup progress pictures go with the logo
-03:20:29  PASS A notice floats on top without taking the keyboard
-03:20:30  PASS No text plugin for the boot screen (system or startup image)
-03:20:30  PASS The boot screen is in the startup image (Plymouth, its drawing plugin, Haint Blue's theme)
-03:20:30    (plymouth-start ran in the running system as well)
-03:20:30  PASS Screen brightness through the graphics driver (acpi_backlight=native)
-03:20:31  PASS Maintenance has the same brightness control
-03:20:31  PASS No text-console screen layer on a normal start (the driver's first picture is the boot screen's)
-03:20:31  PASS Maintenance keeps its text console layer
-03:20:31  PASS Screen brightness comes back in a fade (carrel-backlight)
-03:20:31  PASS Top bar visible on screen
-03:20:31  PASS Quill at the top left of the bar
-03:20:31  PASS Trackpad settings saved from the panel
-03:20:32  PASS greetd running
-03:20:32  PASS carrel-panel running
-03:20:32  PASS NetworkManager running
-03:20:32  PASS No failed services
-03:20:32  PASS Startup finished
-03:20:33  PASS Haint Blue screen (sway) running as writer
-03:20:33  PASS Docs (Chromium app window) running
-03:20:34  PASS Docs window on screen
-03:20:34  PASS Top bar showing
-03:20:37  PASS Top bar: app icons (Docs bright), Wi-Fi and the time
-03:20:37  PASS Paper-mode add-on installed in the browser
-03:20:37  PASS No sway error bar
-03:20:38  PASS Panel answers on 127.0.0.1:8099
-03:20:38  PASS Paper-mode add-on served
-03:20:38  PASS Paper look and focus mode on from the start
-03:20:38  PASS Browser lock in place
-03:20:38  PASS Internet pictures blocked
-03:20:39  PASS Boot screen set up
-03:20:39  PASS Maintenance entry in boot menu
-03:20:39  PASS Boot menu: 'Start Haint Blue' (no Debian entries)
-03:20:39  PASS Power-on screens set up (1280x800)
-03:20:39  PASS Silent start: black power-on screen and hand-off to Linux, one second for Esc
-03:20:40  PASS Dark text console (light on the panel's grey)
-03:20:40  PASS Kernel updates held
-03:20:40  PASS writer has no admin rights
-03:20:40  PASS carrel version reports 1.81.11
-03:20:45  Checking the screen going down
-03:20:52  PASS Shutting down: the logo page back over the screen, untinted
-03:20:52  PASS Shutting down: the warm tint stays off
-03:20:58  PASS Startup progress on the logo: the bar, the ghost and the step's line
-03:21:17  PASS Dark: the shut-down screen is the logo on dark gray (the look chosen after sway started)
-03:21:22  PASS Dark: the startup progress in its dark colors
-03:21:30  Checking the sound
-03:21:30  sound: {"card": "Intel", "level": 7, "muted": false, "changed": 0}
-03:21:30  PASS A sound card and its volume ({"card": "Intel", "level": 7, "muted": false, "changed": 0})
-03:21:33  PASS Volume up key: two steps (6 to 8 of 16)
-03:21:36  PASS The top bar shows the volume for a moment (279 then 162 bright pixels)
-03:21:40  PASS Mute key: sound off, and the speaker with a slash stays in the bar
-03:21:45  PASS The start sound plays
-03:21:49  PASS The sounds reach the speakers (569344 to 1601536 bytes recorded)
-03:21:49  PASS Sounds off in the panel: none play
-03:21:49  Checking the backlight curtain
-03:21:50  PASS The backlight curtain is in the startup image (its script and its program)
-03:21:50  PASS The curtain left QEMU's screen alone (not Intel graphics: nothing to do)
-03:21:50  PASS Sway says when the startup screen is on the panel (the curtain's cue: sway)
-03:21:53  PASS carrel-splash-done ends well with no boot screen running (Macs: plymouth.enable=0)
-03:21:53  PASS Browser can use Bluetooth (phone passkeys)
-03:21:53  PASS Google's passkey pages allowed
-03:21:53  Switching to Word
-03:23:10  PASS Cmd+Tab's switch opens Word on its own screen
-03:23:10  PASS Word's screen is showing
-03:23:10  PASS Docs still open behind it
-03:23:11  PASS Word runs in its own browser profile
-03:23:11  PASS Look add-on 2.8 installed for Word
-03:23:11  Blocked on the way to Word's sign-in: 
-03:23:27  PASS Blocked-sites log records refused pages
-03:23:27  PASS Cmd+Tab bound to the app switcher
-03:23:28  PASS Bing image search blocked
-03:23:32  Opening Writer
-03:23:32  PASS Writer is one of the apps (local)
-03:23:32  PASS An app started outside the session refuses (and holds nothing)
-03:23:32  PASS The ghost menu's switch to Writer (the panel) answers
-03:24:19  PASS Writer opens on its own screen (from the ghost menu's switch)
-03:24:19  PASS No LibreOffice start screen
-03:24:19  PASS Writer runs without network (a network space of its own)
-03:24:19  PASS Writer's network space is empty
-03:24:20  PASS Only LibreOffice Writer installed (no Calc, Impress, Draw, Base, Math)
-03:24:20  PASS Writing folder with Backups
-03:24:20  PASS Writer set up for the paper look and focus mode
-03:24:20  PASS Macros and add-ons switched off for Writer
-03:24:27  PASS Panel finds the USB stick
-03:24:30  PASS Writer's documents copied to the USB stick (read back from the stick)
-03:24:30  PASS USB stick let go after the copy
-03:24:43  PASS Panel from the ghost opens at the left, under the bar
-03:24:55  PASS Panel from the wifi opens at the right, under the bar
-03:25:06  PASS The panel stays open, and closes when you switch away from it
-03:25:08  Restarting with unsaved typing in Writer
-03:25:29  ssh ready after 15s
-03:26:00  PASS The panel's Restart saved Writer's named document first (typed, unsaved)
-03:26:00  PASS And saved the untitled one into Writing
-03:26:00  PASS LibreOffice closed cleanly: no recovery window waiting
-03:26:00  PASS The lid sleeps within 5 s of a wake (logind's hold-off)
-03:26:00  Checking the handover from 1.4
-03:26:00  PASS Old 1.4 files removed
-03:26:00  PASS carrel command is the package's
-03:26:01  PASS Keyholder boot password kept; normal boot still password-free
-03:26:01  PASS Admin account record kept
-03:26:01  PASS Browser profile (Google sign-in) kept
-03:26:01  PASS Saved Wi-Fi networks kept
-03:26:01  Updating from the panel
-03:26:02  PASS Updates tab finds a newer Haint Blue
-03:26:02  PASS Update started with one click, no password ("locked": true)
-03:26:06  PASS Update ran from the panel and finished
-03:26:06  Done (passed)
+04:33:56  Downloading the Debian 13 image
+04:34:04  Starting the virtual machine
+04:34:24  ssh ready after 20s
+04:34:25  PASS Debian 13 machine up
+04:34:25  Installing Haint Blue 1.4 (script version)
+04:35:43  PASS Haint Blue 1.4 installed
+04:35:52  Old-install stand-in: plymouth-themes and plymouth-label installed
+04:35:52  Rebooting; filming startup
+04:37:12  PASS Startup stays on paper after the boot screen (no dark moment caught)
+04:37:13  ssh ready after 1s
+04:38:43  PASS 1.4 running before the update
+04:38:44  Locking (keyholder passwords)
+04:39:49  PASS Keyholder lock set
+04:39:49  Installing the Haint Blue package with the setup script
+04:40:47  PASS Haint Blue 1.81.12 package installed
+04:40:47  PASS Broadcom's driver (installed everywhere by 1.4) removed: no Broadcom chip here
+04:40:47  Handing the VM's network to NetworkManager, as on a laptop
+04:40:48  Rebooting; filming startup
+04:42:08  PASS Startup stays on paper after the boot screen (no dark moment caught)
+04:42:08  ssh ready after 0s
+04:43:39  Answering the first-start question
+04:43:39  PASS First start asks which app to open (panel showing)
+04:43:39  PASS Chose Docs for power-on
+04:44:52  PASS Paper look on the sign-in page (0 red pixels)
+04:44:52  PASS carrel-splash.service puts the startup picture up in a real start (the driver's card after 0 ms, its screen after 1 ms)
+04:44:52  Checking the running machine
+04:44:53  PASS Haint Blue's sway installed, and apt keeps it (1.10.1-2+carrel1.81.12)
+04:44:54  PASS Haint Blue's wlroots installed, and apt keeps it (0.18.2-3+carrel1.81.12)
+04:44:54  PASS Sway starts with the boot screen's picture
+04:44:55  PASS Sway's startup cover is there to lift
+04:44:55  PASS carrel boot-report shows the startup's steps
+04:44:55  PASS carrel boot-report --record marks the next start to record
+04:44:56  PASS Warm tint arrives as the startup logo lifts
+04:44:57  PASS Sway lifts the logo with the colour change ('startup_cover off gamma')
+04:44:57  PASS Startup progress pictures go on the logo ('startup_cover layer')
+04:44:58  PASS Startup progress pictures go with the logo
+04:45:06  PASS A notice floats on top without taking the keyboard
+04:45:07  PASS No text plugin for the boot screen (system or startup image)
+04:45:07  PASS The boot screen is in the startup image (Plymouth, its drawing plugin, Haint Blue's theme)
+04:45:07    (plymouth-start ran in the running system as well)
+04:45:08  PASS Screen brightness through the graphics driver (acpi_backlight=native)
+04:45:08  PASS Maintenance has the same brightness control
+04:45:08  PASS No text-console screen layer on a normal start (the driver's first picture is the boot screen's)
+04:45:08  PASS Maintenance keeps its text console layer
+04:45:08  PASS Screen brightness comes back in a fade (carrel-backlight)
+04:45:08  PASS Top bar visible on screen
+04:45:08  PASS Quill at the top left of the bar
+04:45:09  PASS Trackpad settings saved from the panel
+04:45:09  PASS greetd running
+04:45:09  PASS carrel-panel running
+04:45:09  PASS NetworkManager running
+04:45:10  PASS No failed services
+04:45:10  PASS Startup finished
+04:45:10  PASS Haint Blue screen (sway) running as writer
+04:45:10  PASS Docs (Chromium app window) running
+04:45:11  PASS Docs window on screen
+04:45:11  PASS Top bar showing
+04:45:14  PASS Top bar: app icons (Docs bright), Wi-Fi and the time
+04:45:15  PASS Paper-mode add-on installed in the browser
+04:45:15  PASS No sway error bar
+04:45:15  PASS Panel answers on 127.0.0.1:8099
+04:45:15  PASS Paper-mode add-on served
+04:45:15  PASS Paper look and focus mode on from the start
+04:45:16  PASS Browser lock in place
+04:45:16  PASS Internet pictures blocked
+04:45:16  PASS Boot screen set up
+04:45:16  PASS Maintenance entry in boot menu
+04:45:16  PASS Boot menu: 'Start Haint Blue' (no Debian entries)
+04:45:17  PASS Power-on screens set up (1280x800)
+04:45:17  PASS Silent start: black power-on screen and hand-off to Linux, one second for Esc
+04:45:17  PASS Dark text console (light on the panel's grey)
+04:45:17  PASS Kernel updates held
+04:45:17  PASS writer has no admin rights
+04:45:18  PASS carrel version reports 1.81.12
+04:45:23  Checking the screen going down
+04:45:29  PASS Shutting down: the logo page back over the screen, untinted
+04:45:30  PASS Shutting down: the warm tint stays off
+04:45:35  PASS Startup progress on the logo: the bar, the ghost and the step's line
+04:45:54  PASS Dark: the shut-down screen is the logo on dark gray (the look chosen after sway started)
+04:45:59  PASS Dark: the startup progress in its dark colors
+04:46:07  Checking the sound
+04:46:08  sound: {"card": "Intel", "level": 7, "muted": false, "changed": 0}
+04:46:08  PASS A sound card and its volume ({"card": "Intel", "level": 7, "muted": false, "changed": 0})
+04:46:10  PASS Volume up key: two steps (6 to 8 of 16)
+04:46:14  PASS The top bar shows the volume for a moment (283 then 166 bright pixels)
+04:46:21  PASS Mute key: sound off, and the speaker with a slash stays in the bar
+04:46:26  PASS The start sound plays
+04:46:30  PASS The sounds reach the speakers (573440 to 1605632 bytes recorded)
+04:46:30  PASS Sounds off in the panel: none play
+04:46:30  Checking the backlight curtain
+04:46:31  PASS The backlight curtain is in the startup image (its script and its program)
+04:46:31  PASS The curtain left QEMU's screen alone (not Intel graphics: nothing to do)
+04:46:32  PASS Sway says when the startup screen is on the panel (the curtain's cue: sway)
+04:46:34  PASS carrel-splash-done ends well with no boot screen running (Macs: plymouth.enable=0)
+04:46:34  PASS Browser can use Bluetooth (phone passkeys)
+04:46:34  PASS Google's passkey pages allowed
+04:46:34  Switching to Word
+04:47:51  PASS Cmd+Tab's switch opens Word on its own screen
+04:47:52  PASS Word's screen is showing
+04:47:52  PASS Docs still open behind it
+04:47:52  PASS Word runs in its own browser profile
+04:47:52  PASS Look add-on 2.9 installed for Word
+04:47:52  Blocked on the way to Word's sign-in: 
+04:48:08  PASS Blocked-sites log records refused pages
+04:48:09  PASS Cmd+Tab bound to the app switcher
+04:48:09  PASS Bing image search blocked
+04:48:13  Opening Writer
+04:48:13  PASS Writer is one of the apps (local)
+04:48:14  PASS An app started outside the session refuses (and holds nothing)
+04:48:14  PASS The ghost menu's switch to Writer (the panel) answers
+04:49:00  PASS Writer opens on its own screen (from the ghost menu's switch)
+04:49:00  PASS No LibreOffice start screen
+04:49:01  PASS Writer runs without network (a network space of its own)
+04:49:01  PASS Writer's network space is empty
+04:49:01  PASS Only LibreOffice Writer installed (no Calc, Impress, Draw, Base, Math)
+04:49:01  PASS Writing folder with Backups
+04:49:01  PASS Writer set up for the paper look and focus mode
+04:49:02  PASS Macros and add-ons switched off for Writer
+04:49:08  PASS Panel finds the USB stick
+04:49:11  PASS Writer's documents copied to the USB stick (read back from the stick)
+04:49:11  PASS USB stick let go after the copy
+04:49:25  PASS Panel from the ghost opens at the left, under the bar
+04:49:37  PASS Panel from the wifi opens at the right, under the bar
+04:49:48  PASS The panel stays open, and closes when you switch away from it
+04:49:49  Restarting with unsaved typing in Writer
+04:51:06  FAIL Couldn't type into Writer through its pipe: step: saved it as a named document (writer-typed.txt, writer-typing.png)
+04:51:06  PASS The lid sleeps within 5 s of a wake (logind's hold-off)
+04:51:06  Checking the handover from 1.4
+04:51:06  PASS Old 1.4 files removed
+04:51:06  PASS carrel command is the package's
+04:51:06  PASS Keyholder boot password kept; normal boot still password-free
+04:51:07  PASS Admin account record kept
+04:51:07  PASS Browser profile (Google sign-in) kept
+04:51:07  PASS Saved Wi-Fi networks kept
+04:51:07  Updating from the panel
+04:51:07  PASS Updates tab finds a newer Haint Blue
+04:51:08  PASS Update started with one click, no password ("locked": true)
+04:51:11  PASS Update ran from the panel and finished
+04:51:12  Done (failed)
