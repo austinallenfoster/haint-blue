@@ -12,4 +12,4 @@ carrel: Haint Blue installed
 carrel: the firmware's memory: 25 variables
 carrel: carrel-startup-disk: cleared 3 of macOS's firmware entries: Boot0000, Boot0001, Boot0002; startup chime muted
 carrel: carrel-startup-disk: removed start entries for partitions that are gone or going (the installer's): 0080, 0081 (and from BootOrder)
-carrel: carrel-startup-disk: startup disk set to /dev/sda1 (partition 1, e86790c4-0657-4ecf-bcaf-a584f4411f36; the full path, from where Linux finds the disk)
+carrel: carrel-startup-disk: startup disk set to /dev/sda1 (partition 1, cd5e605a-45d0-4897-acc7-ac4e729813d6; the full path, from where Linux finds the disk)
