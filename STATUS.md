@@ -236,6 +236,13 @@ Updated 2026-12-09. Short and current: what's released, verified, open, waiting.
    Gemini request block (1.81.12) stopping part of Docs' load. Can't reproduce here (no Docs
    from this workspace; look-real is signed out: no tabs panel). Asked Austin: does it clear
    if he waits; the same in Paper; the same with the tabs panel closed before focus mode.
+   Austin: never fixes itself; moving the pointer (no click) turns white areas Haint-Blue as
+   if all selected; a reload or closing the tabs panel fixes it (closing still leaves parts
+   missing); focus mode again fixes all. So a drawing problem, not loading (the page is there,
+   bits come back on a redraw): lead suspect Chrome redrawing Docs' full editor under the
+   look's whole-page SVG filter with the tabs panel open; the Gemini block now less likely.
+   Paper not yet answered. To reproduce in look-real: a public test document with tabs
+   (if signed-out viewers get the tabs panel); a GPU-only Chrome fault may not show there.
    Not started (he hears what a bug is before work starts). Its logs say nothing about Docs:
    a report carries the journal and Writer's log, not the browser's. Austin's idea, not
    started: the report asks before adding a screenshot (preview, off by default; the Worker
