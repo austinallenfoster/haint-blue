@@ -12,8 +12,9 @@ Updated 2026-12-09. Short and current: what's released, verified, open, waiting.
 ## Versions
 
 - `main`: **1.66** (official, on R2 `latest/`).
-- `test/next`: **1.81.13** (CI pending; out ~10 min after the push, still being tested until
-  green): QA's review of 1.81.7–1.81.12. Writer's ghost hands the keys back to the page on
+- `test/next`: **1.81.13** (CI green: both VMs, both installers; look-real green; Writer lab
+  green with its Switch-to check corrected on `writer-dev`, landed without a rerun; test
+  release): QA's review of 1.81.7–1.81.12. Writer's ghost hands the keys back to the page on
   "Switch to…" and when Writer's screen shows with it focused; one ghost at a time; its card
   reads the toolbars' state in the background. The shutdown close leaves LibreOffice's
   Document Recovery alone (closing it meant "Discard"; the close waited 15 s), and logs counts,
@@ -68,6 +69,18 @@ Updated 2026-12-09. Short and current: what's released, verified, open, waiting.
 
 ## Verified
 
+- In CI (1.81.13): both VMs: typed on Writer's screen, then the panel's Restart from Docs'
+  screen: the named and the untitled documents saved. Writer lab (Debian 13, sway 1.10,
+  LibreOffice 26.8.3): with the ghost's card open sway's focus is the ghost; "Switch to
+  Microsoft Word", then back: the focus is the document (read from sway: a virtual keyboard
+  types nothing into GTK windows in a headless sway, there or here, so the first lab run's
+  typing check failed for that, not the fix). Dark chosen with Docs' screen showing: Writer's
+  page dark (10%) when its screen shows. After a crash, Writer behind Docs: the close returns
+  at once (0 s), the recovery window stays, and the next start offers the recovery again. The
+  close with Docs showing: both documents saved, LibreOffice exits 0. look-real green.
+- Locally (1.81.13): the same Switch-to flow in headless sway 1.9 with a real click and
+  1.81.12's ghost as the control: back on Writer's screen the focus was the ghost; with
+  1.81.13's, the document.
 - Locally (1.81.13; sway 1.9 headless, GTK on Python 3.12): the ghost focused (as by a click),
   Writer's screen left and shown again: the document has the keys; `back_to_writing()` (as
   "Switch to…" calls it): the document; with a floating LibreOffice window up: that window; a
@@ -209,7 +222,7 @@ Updated 2026-12-09. Short and current: what's released, verified, open, waiting.
 
 ## Open, in this order
 
-1. **Next:** 1.81.13's CI (Writer lab: QA's new cases). Then QA on 1.81.13. QA's notes to
+1. **Next:** QA on 1.81.13. QA's notes to
    watch: Docs' Gemini requests blocked on docs.google.com (the list blocks them for Drive
    only): error banners in Docs? Austin on 1.81.12/13: does Docs still stop
    scrolling after focus mode goes off from the ghost? (His report, 1.81.11, both looks: it
