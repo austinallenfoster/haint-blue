@@ -41,9 +41,21 @@ update URL (`http://127.0.0.1:8099/paper-update.xml`). `@@PORT@@` in the sources
   Docs draws some prompts on its page canvas, where no style reaches.
 - The window's own scrollbar and the space outside the root element take no CSS filter: Dark
   colours them directly (`SCROLLBAR`, `min-height: 100vh`).
-- Never one filter over a whole Docs page (`html { filter }`): on the Macs (Chromium on their
-  graphics chip, under sway) Docs' full editor came out half drawn after focus mode went off,
-  both looks (report #1, 1.81.13). Docs' pages take the look on body's children, as Word's
-  do (1.81.14); CI's Chromium draws either way right, so `tests/look-tabs.py` checks the
-  look is in parts and that nothing moved, not the Mac's fault itself. A filter makes its
-  element hold its fixed-position children: Docs places those by script and they stayed put.
+- Never one filter over a whole Docs document page (`html { filter }`): on the Macs (Chromium on
+  their graphics chip, under sway) Docs' full editor came out half drawn after focus mode went
+  off, both looks (report #1, 1.81.13). Docs' document page takes the look on body's children
+  (1.81.14); cc can't clip a url() filter's surface tightly (`HasFilterThatMovesPixels`), so keep
+  the visible filtered parts few. A filter makes its element the containing block and stacking
+  context of everything inside (only the root is exempt): 1.81.14 left Docs' toolbar unclickable
+  right of the zoom list on the 11" (a later part painted over it) and would move pop-ups kept
+  in empty static wrappers. Since 1.81.15: empty static wrappers hand the look to their children
+  (`data-haint-parts`, marked by script and a MutationObserver), `#docs-chrome` is lifted
+  (`position: relative; z-index: 1`), html and body take the look's colours (white, the focus
+  desk) directly, and Docs' home page and every other docs.google.com page keep `html { filter }`
+  (never Word's frame handling: a big frame there flipped it). CI's Chromium is signed out (no
+  toolbar row) and draws either way right: `tests/look-tabs.py` (a click grid over
+  `#docs-chrome`, pop-ups against Color) and `look-test.sh`'s parts cases check what CI can.
+- The keyholder's probe, for Austin's testing on a Mac: `sudo touch /var/lib/carrel/look-probe`
+  (the panel says `probe`), then Alt+click anywhere in Docs or Word shows what's there (element,
+  ancestors, its part's position, z-index and filter) and holds the click back; `sudo rm` it
+  after. Temporary (QA, 1.81.14): take it out once the toolbar is confirmed.

@@ -13,7 +13,7 @@ open, the File menu where it opens and taking clicks, Docs' fixed-position parts
 were, the ghost there, and Dark dark. Needs the internet and Playwright:
     xvfb-run python3 tests/look-tabs.py OUTDIR
 """
-import http.server, json, shutil, sys, tempfile, threading, time
+import http.server, json, os, shutil, sys, tempfile, threading, time
 from pathlib import Path
 from PIL import Image
 from playwright.sync_api import sync_playwright
@@ -39,6 +39,8 @@ class Panel(http.server.BaseHTTPRequestHandler):
 threading.Thread(target=http.server.ThreadingHTTPServer(("127.0.0.1", PORT), Panel).serve_forever, daemon=True).start()
 ext = Path(tempfile.mkdtemp()) / "ext"
 shutil.copytree(ROOT / "assets/paper-ext", ext)
+if os.environ.get("LOOK_JS"):     # another add-on script to test (look-dev: an older one, as the control)
+    shutil.copy(os.environ["LOOK_JS"], ext / "look.js")
 for f in list(ext.glob("*.js")) + list(ext.glob("*.json")):
     f.write_text(f.read_text().replace("@@PORT@@", str(PORT)))
 
@@ -73,7 +75,65 @@ MENU = r"""() => { const b = document.querySelector('#docs-file-menu').getBoundi
   if (!m) return null; const r = m.getBoundingClientRect(), hit = document.elementFromPoint(r.left + 30, r.top + 20);
   return { button: [b.left, b.bottom].map(Math.round), menu: [r.left, r.top, r.width, r.height].map(Math.round), hit: !!(hit && m.contains(hit)) }; }"""
 
-seen = {}
+# Every 16 px of Docs' title bar, menus and toolbar (#docs-chrome) must be Docs' own there (or a
+# menu, a tooltip, our ghost): Austin, 1.81.14, the 11": everything right of the zoom list in
+# the toolbar took no clicks (QA: a later part painted over it once each part had its own filter).
+GRID = r"""() => {
+  const c = document.querySelector('#docs-chrome'); if (!c) return { n: 0, count: 0, misses: ['no #docs-chrome'] };
+  const r = c.getBoundingClientRect(), misses = []; let n = 0;
+  const name = (e) => e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + (typeof e.className === 'string' && e.className.trim() ? '.' + e.className.trim().split(/\s+/).slice(0, 2).join('.') : '');
+  const chain = (e) => { const out = []; while (e && e !== document.body && out.length < 8) { out.push(name(e)); e = e.parentElement; } return out.join(' < '); };
+  const part = (e) => { while (e && e.parentElement && e.parentElement !== document.body) e = e.parentElement; return e; };
+  const ok = (e) => !!e && (c.contains(e) || !!e.closest('.goog-menu, .jfk-tooltip, [role=tooltip], [role=menu], .haint-ghost, .haint-menu, .haint-tour'));
+  for (let y = r.top + 8; y < Math.min(r.bottom, innerHeight) - 1; y += 16)
+    for (let x = r.left + 8; x < Math.min(r.right, innerWidth) - 1; x += 16) {
+      n++; const e = document.elementFromPoint(x, y);
+      if (!ok(e)) { const t = part(e), cs = t && t.nodeType === 1 ? getComputedStyle(t) : null;
+        misses.push(Math.round(x) + ',' + Math.round(y) + ': ' + (e ? chain(e) : 'nothing') + '  [part ' + (t ? name(t) : '-') + (cs ? ' ' + cs.position + ' z' + cs.zIndex : '') + ']'); }
+    }
+  return { n, count: misses.length, misses: misses.slice(0, 30) };
+}"""
+# Docs' pop-ups as each look shows them: where, and whether a click in one lands in it.
+POPUPS = r"""() => [...document.querySelectorAll('.goog-menu, .modal-dialog, [role=dialog], [role=alertdialog], [role=tooltip], .jfk-tooltip, .docs-material-bubble, .appsElementsSnackbarContainer > *')]
+  .filter((e) => { const r = e.getBoundingClientRect(), cs = getComputedStyle(e); return r.width > 20 && r.height > 12 && cs.visibility !== 'hidden' && cs.display !== 'none' && +cs.opacity > 0.1; })
+  .map((e) => { const r = e.getBoundingClientRect(), h = document.elementFromPoint(r.left + r.width / 2, r.top + Math.min(r.height / 2, 14));
+    return { key: (e.getAttribute('role') || '') + '.' + (typeof e.className === 'string' ? e.className.trim().split(/\s+/)[0] : '') + (e.id ? '#' + e.id : ''),
+             rect: [r.left, r.top, r.width, r.height].map(Math.round), hit: !!(h && e.contains(h)) }; })"""
+# What 1.81.14 changed for Docs' parts: body's children, whether each was already the
+# containing block and stacking context for what it holds, and what inside it is placed against
+# the window (absolute with no positioned ancestor in the part, or fixed): QA, 1.81.14.
+PARTS = r"""() => [...document.body.children].filter((e) => !/^(SCRIPT|STYLE|LINK|NOSCRIPT|TEMPLATE)$/.test(e.tagName)).map((e) => {
+  const cs = getComputedStyle(e), r = e.getBoundingClientRect(); let abs = 0, fixed = 0;
+  for (const d of e.querySelectorAll('*')) { const p = getComputedStyle(d).position;
+    if (p === 'fixed') fixed++;
+    else if (p === 'absolute') { let a = d.parentElement; while (a && a !== e && getComputedStyle(a).position === 'static') a = a.parentElement; if (a === e && cs.position === 'static') abs++; } }
+  return (e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + (typeof e.className === 'string' && e.className.trim() ? '.' + e.className.trim().split(/\s+/)[0] : '')).padEnd(48)
+    + ' ' + [r.left, r.top, r.width, r.height].map(Math.round).join(',') + ' ' + cs.position + ' z' + cs.zIndex + ' ' + cs.display
+    + ' placed-against-window: abs ' + abs + ', fixed ' + fixed + (e.hasAttribute('data-haint-parts') ? ' [wrapper: its children filtered]' : '') + (e.hasAttribute('data-haint-lift') ? ' [lifted]' : ''); }).join('\n')"""
+ACTIONS = [   # (name, how): what a writer does that opens one of Docs' pop-ups
+    ("the File menu", lambda pg: pg.click("#docs-file-menu")),
+    ("the Help menu", lambda pg: pg.click("#docs-help-menu")),
+    ("the Tools menu", lambda pg: pg.click("#docs-tools-menu")),
+    ("Tools > Word count", lambda pg: (pg.click("#docs-tools-menu"), time.sleep(0.8),
+                                       pg.click(".goog-menuitem:has-text('Word count')", timeout=4000))),
+    ("the page's right-click menu", lambda pg: pg.mouse.click(700, 400, button="right")),
+    ("the title's tooltip", lambda pg: pg.hover("#docs-title-widget, .docs-title-input", timeout=4000)),
+]
+
+
+def popups_after(page, how):
+    page.keyboard.press("Escape"); page.mouse.move(700, 600); time.sleep(0.6)
+    try:
+        how(page)
+    except Exception as e:
+        return None, str(e).splitlines()[0]
+    time.sleep(1.5)
+    got = page.evaluate(POPUPS)
+    page.keyboard.press("Escape"); time.sleep(0.3); page.keyboard.press("Escape"); page.mouse.move(700, 600); time.sleep(0.5)
+    return got, ""
+
+
+seen, pops = {}, {}
 with sync_playwright() as p:
     ctx = p.chromium.launch_persistent_context(tempfile.mkdtemp(), headless=False, viewport={"width": W, "height": H},
         args=[f"--disable-extensions-except={ext}", f"--load-extension={ext}", "--no-sandbox"])
@@ -110,6 +170,29 @@ with sync_playwright() as p:
         check(f"{look}: the File menu opens under File and takes clicks",
               bool(m) and m["hit"] and abs(m["menu"][0] - m["button"][0]) <= 4 and abs(m["menu"][1] - m["button"][1]) <= 6, str(m))
         seen[look] = (info, m)
+        if look == "color":
+            (OUT / "tabs-parts.txt").write_text(page.evaluate(PARTS))
+            print("      body's parts (Color):\n" + "\n".join("        " + l for l in (OUT / "tabs-parts.txt").read_text().splitlines()), flush=True)
+        g = page.evaluate(GRID)
+        (OUT / f"tabs-{look}-grid.txt").write_text(json.dumps(g, indent=1))
+        check(f"{look}: every point of Docs' title bar and menus takes Docs' own clicks", g["n"] > 50 and g["count"] == 0,
+              f'{g["count"]} of {g["n"]} covered' + ("".join("\n        " + x for x in g["misses"][:12]) if g["count"] else ""))
+        pops[look] = {}
+        for name, how in ACTIONS:
+            got, err = popups_after(page, how)
+            pops[look][name] = (got, err)
+            if look == "color":
+                print(f"      {name}: " + (err or json.dumps(got)), flush=True)
+                continue
+            base, berr = pops["color"].get(name, (None, "not tried"))
+            if base is None or not base:
+                print(f"note  {look}: {name}: nothing to compare (Color: {berr or 'no pop-up'})", flush=True)
+                continue
+            mine = {x["key"]: x for x in (got or [])}
+            bad = [f'{b["key"]} {b["rect"]} -> ' + (f'{mine[b["key"]]["rect"]} hit {mine[b["key"]]["hit"]}' if b["key"] in mine else "missing")
+                   for b in base if b["key"] not in mine or mine[b["key"]]["hit"] != b["hit"]
+                   or any(abs(u - v) > 3 for u, v in zip(mine[b["key"]]["rect"], b["rect"]))]
+            check(f"{look}: {name}: its pop-ups where they are without the look, taking clicks", not bad, "; ".join(bad))
         if look != "color":
             check(f"{look}: the look is on Docs' parts, not the whole window",
                   info["htmlFilter"] == "none" and (info["partsFilter"] or "none") != "none",

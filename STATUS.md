@@ -12,7 +12,17 @@ Updated 2026-12-09. Short and current: what's released, verified, open, waiting.
 ## Versions
 
 - `main`: **1.66** (official, on R2 `latest/`).
-- `test/next`: **1.81.14** (CI green: both VMs, both installers; look-real green with the new
+- `test/next`: **1.81.15** (pushed 2026-12-09; CI running): QA's review of 1.81.13–1.81.14.
+  Docs' toolbar unclickable right of the zoom list (Austin, 1.81.14, the 11"): `#docs-chrome`
+  lifted above the page's other parts. Empty static wrappers hand the look to their children
+  (pop-ups in them stay put); Docs' home page and other docs.google.com pages back on
+  `html { filter }`, never Word's frame handling (a big frame flipped Docs). Focus mode's desk
+  under html and body in the look's colours (Dark's was light). Report logs: the close's
+  counts kept, quoted names out whole, each line's time and program kept. Writer's ghost starts
+  without its lock if the lock can't be had. The keyholder's probe (temporary): with
+  /var/lib/carrel/look-probe, Alt+click in Docs or Word shows what's under the pointer. VM
+  test: the stall branch no longer re-shows Writer's screen. Add-on 2.12.
+  1.81.14 (CI green: both VMs, both installers; look-real green with the new
   tabs check; test release; Austin on the 11": "Seems like everything is fixed"): report #1. Docs' pages take the
   look on their parts (body's children), not as one filter over the whole window, as Word's
   pages always have (add-on 2.11). New check: `tests/look-tabs.py` in look-real (Austin's
@@ -76,6 +86,18 @@ Updated 2026-12-09. Short and current: what's released, verified, open, waiting.
 
 ## Verified
 
+- Locally (1.81.15): `look-test.sh`'s new parts cases fail on 1.81.14's add-on (a palette in an
+  empty wrapper 60 px down, a fixed snackbar at 673 px from the bottom, not 20, a bubble below
+  the title bar under the page, a big frame turning Word's handling on, Dark's focus desk light)
+  and pass on 2.12; the probe: Alt+click shows the button and holds the click, off it clicks;
+  `report-test.py`'s new name case fails on the old scrubber, passes now; the ghost started with
+  no runtime folder gets -1 (starts) and logs it. All of `look-test.sh` (33), `addon-bg-test.js`.
+- In CI on look-dev (run 48362564031, real Docs signed out, Austin's test document, 1.81.14's
+  add-on against 2.12): no cover over `#docs-chrome` in either (0 of 340 points): signed out
+  there's no toolbar row, so the Mac's dead toolbar can't show in CI; the File, Help and Tools
+  menus and Word count where they are in Color, taking clicks, in Paper and Dark, both. Body's
+  parts (Color): `#docs-chrome` static with 4 pop-ups placed against the window,
+  `#docs-sidebar-container` (0 px, static) with 2, `#docs-editor-container` 2 fixed.
 - On Austin's 11" (1.81.14, 2026-12-09): Docs after focus mode goes off with the tabs panel
   open (report #1): "Seems like everything is fixed"; the scroll freeze after focus off too:
   "the scroll works now". Not fixed: the hover lag on Docs' home page.
@@ -239,18 +261,22 @@ Updated 2026-12-09. Short and current: what's released, verified, open, waiting.
 
 ## Open, in this order
 
-1. **Next: QA on 1.81.13 and 1.81.14**, then Austin's okay to merge 2.0 (Austin, 2026-12-09:
-   "Those two changes would make this ready to release").
-   - 1.81.14 (add-on 2.11): Docs' pages (a document, Docs' home) take the look on body's
-     children, not `html { filter }`: Docs' menus, pop-ups, comments, dialogs and the edges in
-     Dark to look over. Fixed report #1 on Austin's 11" (Docs' editor half drawn after focus
-     off with the tabs panel open, both looks; never in CI) and his scroll freeze after focus
-     off ("the scroll works now"). Issue #1 closed in the reports repo.
-   - 1.81.13: QA's review of 1.81.7–1.81.12 (see Versions).
+1. **Next: Austin on 1.81.15 (the 11")**: Docs, focus off: the whole toolbar clickable (right
+   of the zoom list too), menus and pop-ups where they belong, in Paper and Dark; Dark's focus
+   desk dark. If anything there is still dead: as keeper, `sudo touch /var/lib/carrel/look-probe`,
+   Alt+click the dead spot, photograph the label, then `sudo rm /var/lib/carrel/look-probe`
+   (testing only). Then QA on 1.81.15, then Austin's okay to merge 2.0 (Austin, 2026-12-09:
+   "Those two changes would make this ready to release"). Take the probe out before 2.0 if
+   the toolbar is confirmed (or say why it stays).
+   - QA on 1.81.13–1.81.14 (2026-12-09), done in 1.81.15: items 1–6 and the toolbar. Item 7
+     (cc's HasFilterThatMovesPixels) noted in `assets/paper-ext/CLAUDE.md`; item 8 (real
+     typing in headless sway through a held-open keyboard) was tried in 1.81.13 and reached no
+     GTK window (`tests/CLAUDE.md`). Not done from QA's list: the link bubble and a chip card's
+     snackbar (the test document has neither; signed out, right-click and the title's tooltip
+     showed no pop-up in CI either).
    - QA's notes to watch: Docs' Gemini requests blocked from docs.google.com (the list blocks
-     them for Drive only): error banners in Docs? Parts Docs adds to body later (menus,
-     dialogs, toasts) take the look through the same rule; anything Docs puts outside body
-     would show unfiltered (none seen).
+     them for Drive only): error banners in Docs? Word's Copilot catch-all against a document
+     title button inside a toolbar (a document named "Copilot test" in Word: its title shows?).
    - Still on Austin's list: Writer's ghost only on Writer's screen (switch apps, focus on from
      the panel over Docs, a wake); no Gemini in Docs or Copilot in Word; Word's home page
      scrollbar dark in Dark; Dark in all three apps; Shut down or Restart in Dark (the logo on

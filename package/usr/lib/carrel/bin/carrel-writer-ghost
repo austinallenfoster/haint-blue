@@ -596,17 +596,23 @@ def only_ghost():
     """One ghost at a time (QA, 1.81.12: one left from a carrel-writer that was killed would sit
     under the new one). The newest stays: carrel-writer stops the old one as it starts a new one,
     so a ghost still holding the lock after a second is left over, and goes. Returns the lock's
-    file descriptor (kept open while the ghost runs), or None."""
+    file descriptor (kept open while the ghost runs), -1 when the lock can't be had at all (the
+    ghost starts anyway: it's the way back out of focus mode; QA, 1.81.13), or None when an
+    older ghost won't go."""
     run = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
     try:
         fd = os.open(os.path.join(run, "carrel-writer-ghost.lock"), os.O_RDWR | os.O_CREAT, 0o600)
-    except OSError:
-        return None
+    except OSError as e:
+        log(f"no ghost lock ({e}): starting without it")
+        return -1
     for i in range(40):
         try:
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
             break
-        except BlockingIOError:
+        except OSError as e:
+            if not isinstance(e, BlockingIOError):
+                log(f"no ghost lock ({e}): starting without it")
+                return -1
             if i == 10:
                 try:
                     pid = int(os.pread(fd, 16, 0).decode().strip() or 0)
@@ -619,8 +625,11 @@ def only_ghost():
             time.sleep(0.1)
     else:
         return None
-    os.ftruncate(fd, 0)
-    os.pwrite(fd, str(os.getpid()).encode(), 0)
+    try:
+        os.ftruncate(fd, 0)
+        os.pwrite(fd, str(os.getpid()).encode(), 0)
+    except OSError:
+        pass                                 # the lock still holds; only the next ghost's check is blind
     return fd
 
 

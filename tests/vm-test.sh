@@ -343,8 +343,9 @@ check_writer_saved_at_restart() {
   # there, "Untitled 2", but LibreOffice never answered the call); 1.81.2's first run stalled
   # in the same step. On a Mac a document opens with Writer's screen showing.
   # If it stalls even so (QA, 1.81.12): LibreOffice's own stacks, then whether the call returns
-  # once Writer's screen is shown again. Then the restart from Docs' screen, Writer behind it,
-  # as most restarts and shutdowns are.
+  # late (slow) or never (hung) in 30 s more. (Showing Writer's screen again told nothing: the
+  # typing runs there already; QA, 1.81.13.) Then the restart from Docs' screen, Writer behind
+  # it, as most restarts and shutdowns are.
   writer_sway "workspace writer" >/dev/null 2>&1; sleep 2
   vm "cat > /tmp/typing.py" <<'PY'
 import faulthandler, os, sys, time
@@ -388,15 +389,14 @@ PY
     vm "sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q elfutils >/dev/null 2>&1; p=\$(pgrep -u writer -x soffice.bin | head -n 1);
         echo \"soffice.bin \$p\"; sudo eu-stack -p \$p 2>&1 | head -n 400;
         for t in /proc/\$p/task/*; do echo \"== \$t \$(sudo cat \$t/comm) wchan \$(sudo cat \$t/wchan)\"; sudo cat \$t/stack; done" > "$OUT/writer-typing-stacks.txt" 2>&1 || true
-    writer_sway "workspace writer" >/dev/null 2>&1
     local after=""
     for t in $(seq 1 30); do
       vm "grep -q 'typed, unsaved: True True' /tmp/writer-typed.txt" 2>/dev/null && { after=1; break; }
       sleep 1
     done
     vm "cat /tmp/writer-typed.txt" > "$OUT/writer-typed.txt" 2>&1 || true
-    echo "the call returned after Writer's screen was shown again: ${after:-no} (${t} s)" >> "$OUT/writer-typed.txt"
-    flunk "Couldn't type into Writer through its pipe: $(grep '^step:' "$OUT/writer-typed.txt" | tail -n 1); returned once shown again: ${after:-no} (writer-typed.txt, writer-typing-stacks.txt, writer-typing.png)"; return 1; fi
+    echo "the call returned late, within 30 s more: ${after:-no} (${t} s)" >> "$OUT/writer-typed.txt"
+    flunk "Couldn't type into Writer through its pipe: $(grep '^step:' "$OUT/writer-typed.txt" | tail -n 1); returned late: ${after:-no} (writer-typed.txt, writer-typing-stacks.txt, writer-typing.png)"; return 1; fi
   vm "cat /tmp/writer-typed.txt" > "$OUT/writer-typed.txt" 2>&1 || true
   writer_sway "workspace docs" >/dev/null 2>&1; sleep 2          # restarting from Docs' screen
   vm "$api -d '{}' http://127.0.0.1:8099/api/reboot" >/dev/null 2>&1 || true

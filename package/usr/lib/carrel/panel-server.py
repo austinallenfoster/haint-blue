@@ -58,6 +58,7 @@ PAPER_FILE = os.path.join(STATE_DIR, "paper-mode")   # before 1.12: "on" = the p
 LOOK_FILE = os.path.join(STATE_DIR, "look")           # paper or dark (color before 1.81.11)
 FOCUS_FILE = os.path.join(STATE_DIR, "focus")         # on: Docs and Word show just the page
 TOUR_FILE = os.path.join(STATE_DIR, "tour-seen")      # the focus-mode tour was shown (once, any app)
+PROBE_FILE = os.path.join(STATE_DIR, "look-probe")    # the keyholder's testing aid in Docs and Word (Alt+click)
 # Paper and Dark (Austin, 1.81.11: Color "adds nothing"). A Mac left on Color, and anything
 # still asking for it (an older add-on, carrel.conf's LOOK), gets Paper.
 LOOKS = ("paper", "dark")
@@ -186,18 +187,28 @@ def report_url():
         return ""
 
 
-# Document names in a report's copy of the logs: Writer's log names what it saved ("saved
-# Before the restart.docx", QA on 1.81.6), and a report says nothing written is sent.
-SAVED_NAME = re.compile(r"\b(saved(?: a new document as)?) [^\n]+")
-# A name may hold apostrophes and colons ("Grandma's recipes.docx", "Ch. 1: Home.odt"): from the
-# last slash, or the line's first character after a space, to the extension. (Before 1.81.13 it
-# stopped at an apostrophe or colon and left the start of the name: QA, 1.81.12.) It can take a
-# log line's start with it; never a name's.
-DOC_NAME = re.compile(r"[^\s/\"][^\n/\"]*?\.(?:docx?|dotx?|odt|ott|fodt|rtf|txt|md|pdf|html?|epub|pages)\b", re.I)
+# Document names in a report's copy of the logs: Writer's log named what it saved before 1.81.13
+# ("saved Before the restart.docx", "saved a new document as …", QA on 1.81.6), and a report says
+# nothing written is sent. Since 1.81.13 the close logs counts ("saved 2 documents, 1 new one
+# into Writing"), which stay (QA, 1.81.14: the old pattern ate them).
+SAVED_NAME = re.compile(r"\b(saved(?: a new document as)?) (?!\d+ documents?, \d+ new ones? into Writing)[^\n]+")
+# A name may hold apostrophes, colons and quotes ("Grandma's recipes.docx", "Ch. 1: Home.odt",
+# 'The "Big" Chapter.docx'): from the last slash, or the message's first character after a
+# space, to the extension. It can take the message's first words with it, never a name's start
+# (before 1.81.13 apostrophes and colons, before 1.81.15 quotes, left a name's start: QA).
+DOC_NAME = re.compile(r"[^\s/\"][^\n/]*?\.(?:docx?|dotx?|odt|ott|fodt|rtf|txt|md|pdf|html?|epub|pages)\b", re.I)
+# A line's time and program stay: the journal's "2026-12-09T08:23:44-06:00 host program[123]: "
+# and Writer's log's "08:24:16 " (QA, 1.81.14: a line with a name and no slash lost them).
+LINE_START = re.compile(r"^(?:\d{4}-\d\d-\d\dT\S+ \S+ [^\s:]+: |\d\d:\d\d(?::\d\d)? )")
 
 
 def without_names(text):
-    return DOC_NAME.sub("<a document>", SAVED_NAME.sub(r"\1 <a document>", text))
+    out = []
+    for line in text.split("\n"):
+        m = LINE_START.match(line)
+        head, rest = (line[:m.end()], line[m.end():]) if m else ("", line)
+        out.append(head + DOC_NAME.sub("<a document>", SAVED_NAME.sub(r"\1 <a document>", rest)))
+    return "\n".join(out)
 
 
 def report_logs():
@@ -999,7 +1010,8 @@ def look_status():
     if look not in LOOKS:
         look = "paper"
     return {"look": look, "focus": _read_state(FOCUS_FILE, "on") == "on", "looks": list(LOOKS),
-            "addon": addon_version(), "tour": "seen" if os.path.exists(TOUR_FILE) else "new"}
+            "addon": addon_version(), "tour": "seen" if os.path.exists(TOUR_FILE) else "new",
+            "probe": os.path.exists(PROBE_FILE)}
 
 
 def addon_version():

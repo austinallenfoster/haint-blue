@@ -35,6 +35,8 @@
   move 1 1` with an LD_PRELOAD library whose destructor `pause()`s keeps a virtual pointer
   alive; then `swaymsg seat seat0 cursor set X Y`, `cursor press button1`, `cursor release
   button1` (the Writer lab's ghost case; QA's method). Pictures with `grim`.
+- Typing through a held-open virtual keyboard (`wlrctl keyboard` with the pause() library) still
+  reached no GTK window in headless sway here (1.81.13, sway 1.9): check focus through sway.
 - The Writer lab's sway needs a bar that takes the top 22 px (sway.conf puts Writer's tab bar
   at y 22): no tray, a status command that keeps running; the lab checks it. Until 1.81.7 a
   malformed bar block made swaynag's banner do that by chance.

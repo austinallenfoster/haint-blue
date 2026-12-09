@@ -42,7 +42,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     .then((d) => { freshen(d && d.addon); return d; })
     .then((d) => {
       if (msg === "paper?") return reply(d.look === "paper");   // a page still running 1.2's script
-      reply({ look: d.look, focus: !!d.focus, toolbar: toolbarShown.has(tab), tour: d.tour });
+      reply({ look: d.look, focus: !!d.focus, toolbar: toolbarShown.has(tab), tour: d.tour, probe: !!d.probe });
     })
     .catch(() => reply(msg === "paper?" ? false : { look: "color", focus: false, toolbar: false }));
   return true; // reply comes later

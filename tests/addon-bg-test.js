@@ -17,7 +17,7 @@ const check = (ok, what) => { console.log((ok ? "ok    " : "FAIL  ") + what); if
 
 // The panel's answers, and what the add-on asked of it.
 const PANEL = {
-  "/api/look": { look: "paper", focus: true, looks: ["paper", "color"], addon: "9.9", tour: "new" },
+  "/api/look": { look: "paper", focus: true, looks: ["paper", "color"], addon: "9.9", tour: "new", probe: true },
   "/api/apps": { apps: [{ id: "docs" }, { id: "writer", local: true }] },
   "/api/switch": { ok: true },
   "/api/tour": { ok: true },
@@ -64,6 +64,7 @@ function ask(msg) {
   check(reply && reply.look === "paper" && reply.focus === true && reply.toolbar === false,
     `the look reply: look, focus and toolbar (${JSON.stringify(reply)})`);
   check(reply && reply.tour === "new", "the look reply carries the panel's tour state (2.3 dropped it)");
+  check(reply && reply.probe === true, "the look reply carries the keyholder's probe setting");
   // Every field look.js reads off the panel's settings (`last.<field>`) is in the reply.
   const read = [...new Set([...look.matchAll(/\blast\.(\w+)/g)].map((m) => m[1]))];
   const missing = read.filter((f) => !(reply && f in reply));

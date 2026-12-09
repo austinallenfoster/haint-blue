@@ -153,6 +153,16 @@ names = p.without_names("10:04 opened /home/writer/Writing/Grandma's recipes.doc
                         "10:07 focus on (from the panel)")
 check("Grandma" not in names and "Ch. 1" not in names and "Home" not in names and "focus on (from the panel)" in names,
       "names with an apostrophe or a colon are taken out whole")
+# QA, 1.81.14: the close's counts stay; a name with quotes goes whole; a line keeps its time and
+# program though a name in it has no slash before it.
+names = p.without_names("10:08 closing for the shutdown: saved 2 documents, 1 new one into Writing\n"
+                        "10:09 opened The \"Big\" Chapter.docx\n"
+                        "2026-12-09T08:23:44-06:00 writerdeck carrel-writer[813]: opened My poem.docx\n"
+                        "08:24:16 closing for the shutdown: saved a new document as Notes.odt")
+check("saved 2 documents, 1 new one into Writing" in names and "Big" not in names and "Chapter" not in names
+      and "2026-12-09T08:23:44-06:00 writerdeck carrel-writer[813]: " in names and "My poem" not in names
+      and "08:24:16 closing for the shutdown: saved a new document as <a document>" in names and "Notes" not in names,
+      "counts kept, quoted names out whole, each line's time and program kept")
 check(not any("greetd" in a for a in ran if a[0] == "journalctl"), "the session's own log isn't sent")
 
 # A half-written report is kept as it's typed (the panel closes when you click away) and goes
