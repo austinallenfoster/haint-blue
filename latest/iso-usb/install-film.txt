@@ -1,2 +1,2 @@
-10830 frames in 219.62 s (49.3 a second); the install screen's own paper: 0.961; 0 dark frames at the end (going down)
+8757 frames in 160.27 s (54.6 a second); the install screen's own paper: 0.961; 0 dark frames at the end (going down)
 RESULT: the install screen in every frame

@@ -1,25 +1,25 @@
-Dec 08 19:57:21 carrel-test systemd[1]: Started carrel-panel.service - Haint Blue panel (Wi-Fi, Bluetooth, paper mode, shut down) on 127.0.0.1:8099.
-Dec 08 19:57:22 carrel-test systemd[1]: Starting greetd.service - Greeter daemon...
-Dec 08 19:57:22 carrel-test systemd[1]: Started greetd.service - Greeter daemon.
-Dec 08 19:57:22 carrel-test greetd[803]: pam_unix(greetd:session): session opened for user writer(uid=1001) by writer(uid=0)
-Dec 08 19:58:03 carrel-test chpasswd[2239]: pam_unix(chpasswd:chauthtok): password changed for keeper
-Dec 08 19:58:03 carrel-test passwd[2244]: password for 'root' changed by 'root'
-Dec 08 19:58:03 carrel-test passwd[2249]: password for 'writer' changed by 'root'
-Dec 08 19:58:04 carrel-test python3[735]: carrel-panel: maintenance terminal opened for keeper
-Dec 08 19:58:10 carrel-test systemd[1]: Stopping carrel-panel.service - Haint Blue panel (Wi-Fi, Bluetooth, paper mode, shut down) on 127.0.0.1:8099...
-Dec 08 19:58:10 carrel-test systemd[1]: carrel-panel.service: Deactivated successfully.
-Dec 08 19:58:10 carrel-test systemd[1]: Stopped carrel-panel.service - Haint Blue panel (Wi-Fi, Bluetooth, paper mode, shut down) on 127.0.0.1:8099.
-Dec 08 19:58:10 carrel-test systemd[1]: carrel-panel.service: Consumed 679ms CPU time, 90.2M memory peak.
-Dec 08 19:58:10 carrel-test systemd[1]: Started carrel-panel.service - Haint Blue panel (Wi-Fi, Bluetooth, paper mode, shut down) on 127.0.0.1:8099.
-Dec 08 19:58:21 carrel-test systemd[1]: Stopping greetd.service - Greeter daemon...
-Dec 08 19:58:21 carrel-test systemd[1]: greetd.service: Deactivated successfully.
-Dec 08 19:58:21 carrel-test systemd[1]: Stopped greetd.service - Greeter daemon.
-Dec 08 19:58:21 carrel-test systemd[1]: Starting greetd.service - Greeter daemon...
-Dec 08 19:58:21 carrel-test systemd[1]: Started greetd.service - Greeter daemon.
-Dec 08 19:58:21 carrel-test greetd[3153]: pam_unix(greetd-greeter:session): session opened for user writer(uid=1001) by writer(uid=0)
-Dec 08 19:59:08 carrel-test systemd[1]: Stopping greetd.service - Greeter daemon...
-Dec 08 19:59:08 carrel-test systemd[1]: greetd.service: Deactivated successfully.
-Dec 08 19:59:08 carrel-test systemd[1]: Stopped greetd.service - Greeter daemon.
-Dec 08 19:59:16 carrel-test systemd[1]: Starting greetd.service - Greeter daemon...
-Dec 08 19:59:16 carrel-test systemd[1]: Started greetd.service - Greeter daemon.
-Dec 08 19:59:16 carrel-test greetd[5312]: pam_unix(greetd-greeter:session): session opened for user writer(uid=1001) by writer(uid=0)
+Dec 08 20:40:16 carrel-test systemd[1]: Started carrel-panel.service - Haint Blue panel (Wi-Fi, Bluetooth, paper mode, shut down) on 127.0.0.1:8099.
+Dec 08 20:40:17 carrel-test systemd[1]: Starting greetd.service - Greeter daemon...
+Dec 08 20:40:17 carrel-test systemd[1]: Started greetd.service - Greeter daemon.
+Dec 08 20:40:17 carrel-test greetd[801]: pam_unix(greetd:session): session opened for user writer(uid=1001) by writer(uid=0)
+Dec 08 20:40:59 carrel-test chpasswd[2250]: pam_unix(chpasswd:chauthtok): password changed for keeper
+Dec 08 20:40:59 carrel-test passwd[2255]: password for 'root' changed by 'root'
+Dec 08 20:40:59 carrel-test passwd[2260]: password for 'writer' changed by 'root'
+Dec 08 20:41:00 carrel-test python3[736]: carrel-panel: maintenance terminal opened for keeper
+Dec 08 20:41:06 carrel-test systemd[1]: Stopping carrel-panel.service - Haint Blue panel (Wi-Fi, Bluetooth, paper mode, shut down) on 127.0.0.1:8099...
+Dec 08 20:41:06 carrel-test systemd[1]: carrel-panel.service: Deactivated successfully.
+Dec 08 20:41:06 carrel-test systemd[1]: Stopped carrel-panel.service - Haint Blue panel (Wi-Fi, Bluetooth, paper mode, shut down) on 127.0.0.1:8099.
+Dec 08 20:41:06 carrel-test systemd[1]: carrel-panel.service: Consumed 683ms CPU time, 90.1M memory peak.
+Dec 08 20:41:06 carrel-test systemd[1]: Started carrel-panel.service - Haint Blue panel (Wi-Fi, Bluetooth, paper mode, shut down) on 127.0.0.1:8099.
+Dec 08 20:41:17 carrel-test systemd[1]: Stopping greetd.service - Greeter daemon...
+Dec 08 20:41:17 carrel-test systemd[1]: greetd.service: Deactivated successfully.
+Dec 08 20:41:17 carrel-test systemd[1]: Stopped greetd.service - Greeter daemon.
+Dec 08 20:41:17 carrel-test systemd[1]: Starting greetd.service - Greeter daemon...
+Dec 08 20:41:17 carrel-test systemd[1]: Started greetd.service - Greeter daemon.
+Dec 08 20:41:17 carrel-test greetd[3169]: pam_unix(greetd-greeter:session): session opened for user writer(uid=1001) by writer(uid=0)
+Dec 08 20:42:05 carrel-test systemd[1]: Stopping greetd.service - Greeter daemon...
+Dec 08 20:42:05 carrel-test systemd[1]: greetd.service: Deactivated successfully.
+Dec 08 20:42:05 carrel-test systemd[1]: Stopped greetd.service - Greeter daemon.
+Dec 08 20:42:12 carrel-test systemd[1]: Starting greetd.service - Greeter daemon...
+Dec 08 20:42:12 carrel-test systemd[1]: Started greetd.service - Greeter daemon.
+Dec 08 20:42:12 carrel-test greetd[5353]: pam_unix(greetd-greeter:session): session opened for user writer(uid=1001) by writer(uid=0)

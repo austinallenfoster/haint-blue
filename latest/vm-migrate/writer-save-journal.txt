@@ -1,8 +1,8 @@
-Dec 09 01:54:16 carrel-test systemd[1]: Started carrel-writer-save.service - Haint Blue: Writer saved and closed before the Mac shuts down or restarts.
-Dec 09 01:54:16 carrel-test python3[720]: ready: Writer is saved and closed before any shutdown
-Dec 09 02:02:49 carrel-test runuser[16388]: pam_unix(runuser:session): session opened for user writer(uid=1001) by (uid=0)
-Dec 09 02:02:49 carrel-test runuser[16388]: pam_unix(runuser:session): session closed for user writer
-Dec 09 02:02:49 carrel-test python3[720]: Writer saved and closed for the shutdown (0.8 s)
-Dec 09 02:02:49 carrel-test systemd[1]: Stopping carrel-writer-save.service - Haint Blue: Writer saved and closed before the Mac shuts down or restarts...
-Dec 09 02:02:49 carrel-test systemd[1]: carrel-writer-save.service: Deactivated successfully.
-Dec 09 02:02:49 carrel-test systemd[1]: Stopped carrel-writer-save.service - Haint Blue: Writer saved and closed before the Mac shuts down or restarts.
+Dec 09 02:37:07 carrel-test systemd[1]: Started carrel-writer-save.service - Haint Blue: Writer saved and closed before the Mac shuts down or restarts.
+Dec 09 02:37:07 carrel-test python3[721]: ready: Writer is saved and closed before any shutdown
+Dec 09 02:45:40 carrel-test runuser[15612]: pam_unix(runuser:session): session opened for user writer(uid=1001) by (uid=0)
+Dec 09 02:45:41 carrel-test runuser[15612]: pam_unix(runuser:session): session closed for user writer
+Dec 09 02:45:41 carrel-test python3[721]: Writer saved and closed for the shutdown (0.9 s)
+Dec 09 02:45:41 carrel-test systemd[1]: Stopping carrel-writer-save.service - Haint Blue: Writer saved and closed before the Mac shuts down or restarts...
+Dec 09 02:45:41 carrel-test systemd[1]: carrel-writer-save.service: Deactivated successfully.
+Dec 09 02:45:41 carrel-test systemd[1]: Stopped carrel-writer-save.service - Haint Blue: Writer saved and closed before the Mac shuts down or restarts.
