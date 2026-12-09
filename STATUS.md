@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-08. Short and current: what's released, verified, open, waiting.
+Updated 2026-12-09. Short and current: what's released, verified, open, waiting.
 
 **Before finishing any task, update this file:**
 - [ ] Versions: what's on `test/next` and `main`, and whether CI is green.
@@ -12,8 +12,7 @@ Updated 2026-12-08. Short and current: what's released, verified, open, waiting.
 ## Versions
 
 - `main`: **1.66** (official, on R2 `latest/`).
-- `test/next`: **1.81.10** (CI pending; out ~10 min after the push, still being tested until
-  green): the lid sleeps when closed just after a wake (logind's hold-off 5 s, not 30; takes
+- `test/next`: **1.81.10** (CI green, test release): the lid sleeps when closed just after a wake (logind's hold-off 5 s, not 30; takes
   effect at the next restart after the update). 1.81.9 (CI green, Writer lab green): the open Writer follows the panel's look and focus mode (Austin on the 11", 1.81.8:
   Dark to Paper changed Docs and Word, Writer only at its next start); no forced GTK theme.
   1.81.8 (CI green, confirmed on Austin's Mac but for that; Writer lab green with two fixes to the lab itself, run on
@@ -45,6 +44,7 @@ Updated 2026-12-08. Short and current: what's released, verified, open, waiting.
 
 ## Verified
 
+- In CI (1.81.10): main CI green; both VMs read logind's `HoldoffTimeoutUSec` as 5 s.
 - In CI (1.81.9): main CI green (both VMs, both installers).
 - In CI (1.81.9, Writer lab, LibreOffice 26.8.3): the open Writer follows the panel's look
   (its page 100% bright in Paper, 10% in Dark, 100% in Paper again) and focus mode (off: the
@@ -155,21 +155,12 @@ Updated 2026-12-08. Short and current: what's released, verified, open, waiting.
 
 ## Open, in this order
 
-1. **Next:** 1.81.10's CI (VM: logind's hold-off reads 5 s). Austin on the 11", after the
-   update and a restart: close the lid a few seconds after a wake: asleep within 5 s (the
-   Apple logo goes dark). His log (1.81.8): 20:24:32 woke, 20:24:33 "Lid closed" with no
-   "Suspending" (logind's default 30 s hold-off after a wake), 20:24:42 opened again: never
-   slept; he saw the logo stay lit. Nothing holds sleep (only delay locks). s2idle;
-   `/proc/acpi/wakeup`: LID0 and XHC1 (USB keyboard and trackpad: why a click wakes it)
-   enabled. Lid-open wake: it doesn't (Austin: "I had to click"; logind's "Lid opened" is
-   the kernel's re-read after the click's wake). His counters across a 22 s sleep (lid
-   opened, then a click; kernel 6.12.118): only gpe4E (the EC's GPE, `ACPI: EC: GPE=0x4e`;
-   busy whenever awake: battery reads are EC transactions) and gpe6D (+1: PCH PME, the USB
-   click) moved. The lid has no GPE of its own: its events come through the EC. In 6.12 an
-   EC event during s2idle is handled in-band (ec.c `acpi_ec_dispatch_gpe`) and a lid-open
-   Notify wakes (button.c: `device_init_wakeup`, `acpi_pm_wakeup_event`), so the EC seems to
-   send no lid event while asleep. Next: his run with `/sys/power/pm_debug_messages` on
-   (do "ACPI EC GPE status set/dispatched" lines appear when the lid opens?).
+1. **Next:** Austin testing 1.81.10 on the 11" (2026-12-09), after the update and a
+   restart: close the lid a few seconds after a wake: asleep within 5 s (the Apple logo goes
+   dark). Austin: "Click to wake is fine for now as long as the 5 second sleeping works"
+   (lid-open wake parked, under Later). His log
+   (1.81.8): 20:24:32 woke, 20:24:33 "Lid closed" with no "Suspending" (logind's default
+   30 s hold-off after a wake), 20:24:42 opened again: never slept.
    Austin: bind the Worker's `LIMITS` KV and paste the new `worker.js` (it refuses reports
    without the binding; README step 5), then send a test report from a Mac. Then Austin on the Macs: Dark in all three apps (Writer's after it reopens); a
    report, online and offline (it goes once back on Wi-Fi). And 1.81.3's: the panel closes
@@ -180,11 +171,8 @@ Updated 2026-12-08. Short and current: what's released, verified, open, waiting.
   `REPO` and `GITHUB_TOKEN`; the `LIMITS` binding still to add). On a Mac: Dark in Word, not
   in focus mode (the top page around Word's frame), and a sent report's logs (no document
   names; QA asked what the journal brings in). Then QA on 1.81.7.
-2. **2.0, still to build:** waking from sleep
-   (lid open, trackpad click): waiting on Austin's photo of `/proc/acpi/wakeup`,
-   `/sys/power/mem_sleep` and the USB wakeup flags (lid sleeps, opening doesn't wake, a key
-   does; s2idle, not deep).
-   - Watch: the runners' package installs stalled 30–40 min on Ubuntu's mirrors (1.81.3's
+2. **CI to watch:**
+   - The runners' package installs stalled 30–40 min on Ubuntu's mirrors (1.81.3's
      USB installer job, 1.81.4's VM jobs). 1.81.5 bounds each try in `tests/ci-apt.sh` (7–8
      min, then retry); its log says how long the install took.
    - Watch: 1.81.2's first CI run hung for an hour on the fresh VM while the test typed into
@@ -214,6 +202,22 @@ Updated 2026-12-08. Short and current: what's released, verified, open, waiting.
   aren't supported (separate repo; not started).
 
 ## Later (not now)
+
+- **Waking on lid open** (Austin, 2026-12-09: click to wake is fine for now). A click or
+  key wakes it (s2idle; `/proc/acpi/wakeup`'s XHC1 and LID0 enabled). Opening the lid
+  can't, in s2idle, on the 11" (kernel 6.12.118): with `/sys/power/pm_debug_messages` on, a
+  17 s sleep with the lid opened partway through logged a single SCI wake (IRQ 9, "ACPI non-EC GPE wakeup": the
+  click's USB PME, gpe6D). The EC's GPE (0x4e) is armed for wake in s2idle (ec.c
+  `acpi_ec_set_gpe_wake_mask`, `ec_no_wakeup` off by default), and any SCI while asleep
+  logs "Triggering wakeup from IRQ 9" then "ACPI EC GPE status set" or "Rearming ACPI SCI
+  for wakeup" (sleep.c `acpi_s2idle_wake`, 6.12): none. So Apple's controller sends no lid
+  event while the Mac is in s2idle; nothing on our side can catch it. The way left is deep
+  sleep (S3, what macOS uses). 1.1 chose s2idle on reports that MacBooks wake from S3 only
+  with the power button (`grub.d/carrel.cfg`); reports on 2013–2015 Airs (Launchpad
+  1483054, 1559882) have the lid waking them from S3, but resuming at once after a close
+  unless XHC1 wake is off (then no click or key wake). Untested: whether the 11" wakes on
+  lid open from S3 (`echo deep > /sys/power/mem_sleep`, until the next restart; then with
+  `echo XHC1 > /proc/acpi/wakeup`) and resumes cleanly (screen, brightness, trackpad, Wi-Fi).
 
 - **CI speed-ups** (QA, measured on run 47700101035: push to results ~20 min; the long pole is
   `iso-test usb`, 13.5 min, mostly fixed sleeps). When Austin says go: end each wait as soon
