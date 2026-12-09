@@ -1,3 +1,0 @@
-start entries: 
-BootOrder: 
-OK: no start entries for erased partitions; the startup disk is Haint Blue's EFI partition (5886b5d9-956b-45f9-bcee-3a71356c1f01); chime muted
