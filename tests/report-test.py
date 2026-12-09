@@ -163,6 +163,13 @@ check("saved 2 documents, 1 new one into Writing" in names and "Big" not in name
       and "2026-12-09T08:23:44-06:00 writerdeck carrel-writer[813]: " in names and "My poem" not in names
       and "08:24:16 closing for the shutdown: saved a new document as <a document>" in names and "Notes" not in names,
       "counts kept, quoted names out whole, each line's time and program kept")
+# Docs' layout snapshots from the look add-on go with a report, the last six (QA, 1.81.14).
+for i in range(8):
+    p.keep_layout({"snap": {"at": 3, "n": i, "covered": i == 7, "hit": "div#docs-editor-container"}})
+logs = p.report_logs()
+check("== Docs' layout" in logs and '"n":7' in logs and '"covered":true' in logs and '"n":1,' not in logs,
+      "the last six layout snapshots go with a report")
+check(p.keep_layout({"snap": "words"}) == {"ok": False}, "a snapshot that isn't one is refused")
 check(not any("greetd" in a for a in ran if a[0] == "journalctl"), "the session's own log isn't sent")
 
 # A half-written report is kept as it's typed (the panel closes when you click away) and goes

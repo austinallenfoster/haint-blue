@@ -132,21 +132,39 @@
     || cs.isolation === "isolate" || cs.mixBlendMode !== "normal" || /transform|opacity|filter/.test(cs.willChange)
     || /paint|layout|strict|content/.test(cs.contain) || cs.perspective !== "none";
   let partsWatch = null;
+  // A wrapper: static, no box of its own, and nothing in it laid out in the page's flow (only
+  // pop-ups, absolute or fixed, or nothing shown). Checked again each time, never kept: an
+  // element empty while Docs loads (its writing area, once, in CI) is a part once it isn't.
+  function isWrapper(e, cs, depth) {
+    if (cs.position !== "static" || depth > 3) return false;
+    const r = e.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0) return false;
+    for (const c of e.children) {
+      if (NOT_SHOWN.test(c.tagName)) continue;
+      const k = getComputedStyle(c);
+      if (k.display === "none" || k.position === "absolute" || k.position === "fixed") continue;
+      if (!isWrapper(c, k, depth + 1)) return false;
+    }
+    return true;
+  }
   function markParts(parent, depth) {
     for (const e of parent.children) {
-      if (NOT_SHOWN.test(e.tagName) || e.hasAttribute("data-haint-parts")) {
-        if (e.hasAttribute("data-haint-parts") && depth < 4) markParts(e, depth + 1);
+      if (NOT_SHOWN.test(e.tagName)) continue;
+      const cs = getComputedStyle(e);
+      if (isWrapper(e, cs, depth)) {
+        if (!e.hasAttribute("data-haint-parts")) {
+          e.setAttribute("data-haint-parts", "");
+          if (partsWatch) partsWatch.observe(e, { childList: true });
+        }
+        markParts(e, depth + 1);
         continue;
       }
-      const cs = getComputedStyle(e);
-      if (cs.position !== "static") continue;
-      const r = e.getBoundingClientRect();
-      if ((r.width === 0 || r.height === 0) && depth < 4) {
-        e.setAttribute("data-haint-parts", "");
-        markParts(e, depth + 1);
-        if (partsWatch) partsWatch.observe(e, { childList: true });
-      } else if (depth === 0 && e.id === "docs-chrome" && !stacks(cs)) {
-        e.setAttribute("data-haint-lift", "");
+      if (e.hasAttribute("data-haint-parts")) e.removeAttribute("data-haint-parts");
+      // Docs' title bar and menus above the parts after them: static, as Docs makes it, it's
+      // lifted whole; if Docs ever positions it with no z-index, it's only raised (QA, 1.81.14).
+      if (depth === 0 && e.id === "docs-chrome" && !e.hasAttribute("data-haint-lift") && !e.hasAttribute("data-haint-lift-z")) {
+        if (cs.position === "static" && !stacks(cs)) e.setAttribute("data-haint-lift", "");
+        else if (cs.position !== "static" && cs.zIndex === "auto") e.setAttribute("data-haint-lift-z", "");
       }
     }
   }
@@ -163,7 +181,7 @@
     if (DOCS_PARTS) {
       if (document.body) { markParts(document.body, 0); watchParts(); }
       return `body > :not([data-haint-parts]), [data-haint-parts] > :not([data-haint-parts]) { filter: ${v} !important; }`
-        + `\n[data-haint-lift] { position: relative !important; z-index: 1 !important; }`
+        + `\n[data-haint-lift] { position: relative !important; z-index: 1 !important; } [data-haint-lift-z] { z-index: 1 !important; }`
         + `\nhtml, body { background-color: ${LOOK_WHITE[look] || "#ffffff"} !important; }`
         + `\n:root { --haint-desk: ${LOOK_DESK[look] || DESK}; }`;
     }
@@ -303,6 +321,7 @@
   function toggleToolbar() {
     toolbarShown = !toolbarShown;              // at once; the background part remembers it
     asked();
+    hopWhy = "the ghost";
     if (DOCS || DOCS_HOME) { try { sessionStorage.setItem("haintToolbar", toolbarShown ? "1" : ""); } catch (err) { /* */ } }
     apply(Object.assign({}, last, { toolbar: toolbarShown }));
     send({ q: "toolbar", show: toolbarShown });
@@ -598,6 +617,7 @@
   // press of the ghost button, or focus mode turned on or off, is someone asking, and starts
   // the count again (1.67 counted those too: a fourth toggle within 30 seconds was refused).
   const DOCS_PAGE = DOCS && TOP && /\/(edit|view)$/.test(PATH);
+  let hopWhy = "the panel";                    // what turned focus mode on or off, for the layout snapshot
   function docsMinimal() { return /\/view$/.test(PATH) && new URLSearchParams(location.search).get("rm") === "minimal"; }
   function docsGo(minimal) {
     const u = new URL(location.href);
@@ -609,6 +629,7 @@
       if (t.length >= 3) { broken = true; return; }
       sessionStorage.setItem("haintHops", JSON.stringify(t.concat(now)));
     } catch (err) { /* no storage: go anyway */ }
+    try { sessionStorage.setItem("haintFrom", `${hopWhy}: focus ${minimal ? "on" : "off"}`); } catch (err) { /* */ }
     location.replace(u.href);
   }
   function asked() { try { sessionStorage.removeItem("haintHops"); } catch (err) { /* */ } }
@@ -727,6 +748,37 @@
     } catch (e) { /* the add-on is reloading */ }
   }
   function check() { send({ q: "look" }, (s) => s && apply(Object.assign({ fromBackground: true }, s))); }
+  // Docs' layout as this page has it, 3 s and 10 s after it starts, kept by the panel for the next
+  // report (QA, 1.81.14): the faults Austin met signed in on the 11" (a half-drawn editor, a
+  // toolbar that took no clicks) are what CI, signed out, never sees. Boxes and element names
+  // only, never words; "covered" says the toolbar's middle isn't the toolbar's.
+  function layoutSnap(at) {
+    const box = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round); };
+    const c = document.getElementById("docs-chrome"), bar = c && c.querySelector("[role=toolbar]");
+    let hit = null, covered = null;
+    const br = bar && bar.getBoundingClientRect();
+    if (br && br.width > 0 && br.height > 0) {               // (focus mode puts the toolbar away)
+      const r = br, e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2), names = [];
+      for (let n = e; n && n !== document.documentElement && names.length < 6; n = n.parentElement) names.push(probeName(n));
+      hit = names.join(" < "); covered = !(e && c.contains(e));
+    }
+    let from = "";
+    try { from = sessionStorage.getItem("haintFrom") || ""; } catch (err) { /* */ }
+    return { addon: window.__haintLook, at, page: docsMinimal() ? "minimal" : "edit", look: last.look || null, from,
+             window: [innerWidth, innerHeight], chrome: box(c), chromeHeight: c ? c.style.height || null : null, toolbar: box(bar),
+             editorContainer: box(document.getElementById("docs-editor-container")), editor: box(document.getElementById("docs-editor")),
+             page_: box(document.querySelector(".kix-appview-editor")), tabsPanel: box(document.querySelector(".left-sidebar-container")),
+             parts: document.querySelectorAll("[data-haint-parts]").length, lifted: !!(c && (c.hasAttribute("data-haint-lift") || c.hasAttribute("data-haint-lift-z"))),
+             hit, covered };
+  }
+  if (DOCS_PAGE) {
+    for (const at of [3, 10]) {
+      setTimeout(() => {
+        try { send({ q: "layout", snap: layoutSnap(at) }); } catch (e) { /* a page going away */ }
+        if (at === 10) try { sessionStorage.removeItem("haintFrom"); } catch (err) { /* */ }
+      }, at * 1000);
+    }
+  }
   if (NO_AI.length) put(noAiStyle, true);     // at once, before the page draws
   check();
   setInterval(check, 2000);

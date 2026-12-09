@@ -24,6 +24,12 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     reply({ ok: true });
     return false;
   }
+  // Docs' layout as a page saw it (QA, 1.81.14): the panel keeps the last few for a report.
+  if (msg && msg.q === "layout" && msg.snap && typeof msg.snap === "object") {
+    fetch(PANEL + "/api/layout", { method: "POST", headers: HEADERS, body: JSON.stringify({ snap: msg.snap }) }).catch(() => {});
+    reply({ ok: true });
+    return false;
+  }
   // The ghost button's menu: the writing apps (to switch to another), and switching.
   if (msg && msg.q === "apps") {
     fetch(PANEL + "/api/apps", { headers: HEADERS, cache: "no-store" })

@@ -325,7 +325,7 @@ frame_page frame-paper paper; frame_run frame-paper "holder=rgb(255,255,255) bod
 # (#docs-chrome lifted), and a big frame Docs adds later (Share, a picker) is filtered with its
 # part, not handled as Word's frame (QA, 1.81.14). In focus mode the desk is the look's (Dark's
 # was light: QA). LOOKJS picks another add-on script (the control: git show HEAD~1:...).
-parts_page() {   # name, look, focus
+parts_page() {   # name, look, focus[, late: the writing area empty at first, filled 0.5 s later][, cover: a part over the toolbar]
   cat > "$T/$1.html" <<HTML
 <!doctype html><html><head>
 <meta http-equiv="Content-Security-Policy" content="require-trusted-types-for 'script'">
@@ -333,16 +333,21 @@ parts_page() {   # name, look, focus
 window.__haintHost = "docs.google.com";
 window.__haintPath = new URLSearchParams(location.search).get("rm") === "minimal" ? "/document/d/test/view" : "/document/d/test/edit";
 try { sessionStorage.setItem("haintToolbar", "$3" === "true" ? "" : "1"); } catch (e) {}
+window.__sent = [];
 window.chrome = { runtime: { lastError: null, getURL: (p) => p,
-  sendMessage: (m, cb) => cb(m.q === "look" ? { look: "$2", focus: $3, toolbar: false } : { ok: true }) } };
+  sendMessage: (m, cb) => { window.__sent.push(m); cb(m.q === "look" ? { look: "$2", focus: $3, toolbar: false } : { ok: true }); } } };
 </script><script src="${LOOKJS:-$PWD/assets/paper-ext/look.js}"></script></head>
-<body style="margin:0"><div id="docs-chrome" style="height:60px;background:#fff">menus
+<body style="margin:0"><div id="docs-chrome" style="height:60px;background:#fff">menus <div role="toolbar" style="display:inline-block;width:600px;height:30px">tools</div>
   <div id="bubble" style="position:absolute;top:50px;left:100px;width:200px;height:120px;z-index:991;background:#fff">bubble</div></div>
 <div id="docs-palettes" style="position:static"><div id="palette" style="position:absolute;top:200px;left:400px;width:150px;height:100px;background:#fff">palette</div>
   <div id="snack" style="position:fixed;bottom:20px;left:20px;width:200px;height:40px;background:#fff">snackbar</div></div>
-<div id="docs-editor-container" style="height:600px;background:#eee"><div id="docs-editor" style="height:560px"><div class="kix-appview-editor" style="height:300px">the page</div></div></div>
+<div id="docs-editor-container" style="background:#eee"></div>
 <pre id="out"></pre>
 <script>
+function editor() { const c = document.getElementById("docs-editor-container"), e = document.createElement("div"); e.id = "docs-editor"; e.style.height = "560px";
+  const k = document.createElement("div"); k.className = "kix-appview-editor"; k.style.height = "300px"; e.appendChild(k); c.appendChild(e); }
+if ("${4:-false}" === "true") setTimeout(editor, 500); else editor();
+if ("${5:-false}" === "true") { const v = document.createElement("div"); v.id = "cover"; v.style.cssText = "position:absolute;top:0;left:200px;width:900px;height:60px;z-index:5"; document.body.appendChild(v); }
 setTimeout(() => { const w = document.createElement("div"); w.id = "share"; w.style.cssText = "position:fixed;top:100px;left:300px";
   const f = document.createElement("iframe"); f.style.cssText = "width:400px;height:400px;border:0"; w.appendChild(f); document.body.appendChild(w); }, 500);
 setTimeout(() => {
@@ -354,7 +359,8 @@ setTimeout(() => {
   document.getElementById("out").textContent = "PARTS html=" + flt(document.documentElement) + " editor=" + flt(document.getElementById("docs-editor-container"))
     + " palette=" + Math.round(p.left) + "," + Math.round(p.top) + " snack-bottom=" + Math.round(innerHeight - s.bottom)
     + " bubble=" + hit("bubble") + " share=" + flt(document.getElementById("share"))
-    + " desk=" + getComputedStyle(document.body).backgroundColor.replace(/ /g, "");
+    + " desk=" + getComputedStyle(document.body).backgroundColor.replace(/ /g, "")
+    + " snap=" + ((window.__sent.find((m) => m.q === "layout") || {}).snap ? "covered:" + window.__sent.find((m) => m.q === "layout").snap.covered : "none");
 }, 3500);</script></body></html>
 HTML
 }
@@ -365,11 +371,16 @@ parts_run() {   # name, expected (focus mode opens Docs' minimal editor: ?rm=min
     --virtual-time-budget=6000 --dump-dom "file://$T/$1.html$q" 2>/dev/null | grep -oE 'PARTS [^<]*' | head -n 1 || true)
   if [[ $got == "PARTS $2" ]]; then echo "ok    $1: $2"; else echo "FAIL  $1: wanted '$2', got '$got'"; fail=1; fi
 }
-parts_page parts-paper paper false; parts_run parts-paper "html=none editor=look palette=400,200 snack-bottom=20 bubble=top share=look desk=rgb(255,255,255)"
-parts_page parts-dark dark false;   parts_run parts-dark "html=none editor=look palette=400,200 snack-bottom=20 bubble=top share=look desk=rgb(31,31,31)"
-parts_page parts-dark-focus dark true;   parts_run parts-dark-focus "html=none editor=look palette=400,200 snack-bottom=20 bubble=hidden share=look desk=rgb(52,52,52)"
-parts_page parts-paper-focus paper true; parts_run parts-paper-focus "html=none editor=look palette=400,200 snack-bottom=20 bubble=hidden share=look desk=rgb(227,227,227)"
-parts_page parts-color-focus color true; parts_run parts-color-focus "html=none editor=none palette=400,200 snack-bottom=20 bubble=hidden share=none desk=rgb(227,224,218)"
+parts_page parts-paper paper false; parts_run parts-paper "html=none editor=look palette=400,200 snack-bottom=20 bubble=top share=look desk=rgb(255,255,255) snap=covered:false"
+parts_page parts-dark dark false;   parts_run parts-dark "html=none editor=look palette=400,200 snack-bottom=20 bubble=top share=look desk=rgb(31,31,31) snap=covered:false"
+parts_page parts-dark-focus dark true;   parts_run parts-dark-focus "html=none editor=look palette=400,200 snack-bottom=20 bubble=hidden share=look desk=rgb(52,52,52) snap=covered:null"
+parts_page parts-paper-focus paper true; parts_run parts-paper-focus "html=none editor=look palette=400,200 snack-bottom=20 bubble=hidden share=look desk=rgb(227,227,227) snap=covered:null"
+parts_page parts-color-focus color true; parts_run parts-color-focus "html=none editor=none palette=400,200 snack-bottom=20 bubble=hidden share=none desk=rgb(227,224,218) snap=covered:null"
+# CI, 1.81.15: Docs' writing area was empty for a moment as it loaded, was taken for a wrapper,
+# and stayed unfiltered (bright in Dark): wrappers are checked again each time.
+parts_page parts-dark-late dark false true;   parts_run parts-dark-late "html=none editor=look palette=400,200 snack-bottom=20 bubble=top share=look desk=rgb(31,31,31) snap=covered:false"
+# The layout snapshot says when something lies over the toolbar.
+parts_page parts-color-cover color false false true; parts_run parts-color-cover "html=none editor=none palette=400,200 snack-bottom=20 bubble=top share=none desk=rgba(0,0,0,0) snap=covered:true"
 
 # The keyholder's probe (QA, 1.81.14): with the panel's probe on, Alt+click shows what's under
 # the pointer and holds the click back; off, Alt+click is an ordinary click.

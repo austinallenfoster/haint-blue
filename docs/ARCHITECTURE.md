@@ -102,12 +102,37 @@ password and never need the terminal.
 ### 5. The look add-on (`assets/paper-ext`)
 
 An MV3 Chromium extension, force-installed by policy, signed with `paper-ext.pem` (id
-`ehcgponipmpiacffpejjhfacobbbnkoi`). `look.js` (content script in Docs and Word) draws the
-paper look and focus mode (Docs: its minimal editor at `/view?rm=minimal`, entered with
-`docsGo` and guarded against redirect loops; Word: its bars hidden), the ghost button's
-menu and the first-run tour. `bg.js` relays to the panel (look settings, apps, switching,
-the tour's "seen" mark, the blocked-pages log). `signin-rules.json` sends Google's
-post-sign-in page to Docs.
+`ehcgponipmpiacffpejjhfacobbbnkoi`; CI signs with the `PAPER_EXT_KEY` secret). `look.js`
+(content script in Docs and Word) draws the looks, focus mode, the ghost button's menu and
+the first-run tour; `bg.js` relays to the panel (`/api/look` every 2 s, apps, switching,
+the tour's mark, the blocked-pages log, layout snapshots). `signin-rules.json` sends Google's
+post-sign-in page to Docs; `noai-rules.json` blocks Docs' Gemini requests.
+
+- **The looks** are SVG `url(#haint-paper|dark)` filters: Paper is grayscale with blues
+  turned Haint Blue; Dark is Paper turned light-for-dark by one more matrix. Where they go:
+  - Docs' document page: on body's children, never one filter on `html` (on the Macs' GPU,
+    Chromium left Docs' full editor half drawn under a whole-window filter: report #1).
+    A filter makes its element the containing block and stacking context of everything in
+    it, so empty static wrappers (Docs keeps pop-ups in them) pass the look to their children
+    (`data-haint-parts`, checked again on every pass and on body's mutations), and
+    `#docs-chrome` (title bar, menus, toolbar) is lifted above the later parts (a later part
+    once covered the toolbar). html and body get the look's colours directly.
+  - Docs' home page and other docs.google.com pages: one filter on `html`.
+  - Word: its outer page filters body's children except the big frame; the frame filters
+    itself. Never Word's frame handling on docs.google.com.
+  - What no filter covers (the window's own scrollbar, space outside the root) is coloured
+    directly in Dark.
+- **Focus mode**: Docs opens its own minimal editor (`/view?rm=minimal`) via `docsGo`, with a
+  loop guard; the ghost's "Focus mode" toggles it per tab (`sessionStorage haintToolbar`).
+  Docs' focus mode is colours only: changing Docs' layout broke clicks and scrolling (1.66).
+  Word: its bars hidden.
+- **No AI**: `NO_AI` hides Gemini's and Copilot's places (Stevo's AI Blocklist, plus a button
+  naming them inside a toolbar or menu bar only, never the writer's own words).
+- **Layout snapshots**: a Docs document page sends its layout 3 s and 10 s after it starts
+  (boxes and element names, never words; what's at the toolbar's middle, `covered` if not the
+  toolbar's; why it loaded). The panel keeps six in memory; reports carry them.
+- **The keyholder's probe** (temporary, for Austin's testing): `/var/lib/carrel/look-probe`
+  present → `/api/look` says `probe` → Alt+click shows what's under the pointer.
 
 Updates: Chromium doesn't switch to a new add-on while the old one is in use, and an open
 app page always uses it (it asks for the look every 2 s), so a downloaded update waits for
@@ -141,6 +166,32 @@ the add-on). CI runs every test (`.github/workflows/ci.yml`) and publishes: pack
 GitHub releases (pre-releases for `test/next`; `carrel update` downloads from there) and
 installer files to R2 (`tools/r2-publish.sh`), which the website hands out through signed
 links.
+
+### 8. Reports ("Report a problem")
+
+The panel's page keeps each report in `/var/lib/carrel/reports` (with the version, the Mac's
+model and Haint Blue's own logs: its journal units, failed services, Writer's log, the Docs
+layout snapshots; document names scrubbed; never the session's output) and sends it when
+online, oldest first, every 15 min, to a Cloudflare Worker (`tools/report-worker/worker.js`,
+address in `package/usr/lib/carrel/report-url`). The Worker needs `REPO`, `GITHUB_TOKEN` and
+a KV binding `LIMITS` (10 a day per address, 200 in all, each report filed once) and opens
+one issue per report in the private repo `austinallenfoster/haint-blue-reports`, as Austin
+(his token). Claude reads and closes those issues with `gh api` (REST only; GraphQL is
+refused in these sessions). A scheduled task, "Haint Blue reports summary" (every other day,
+7:03 Central), reads new ones read-only and sends Austin a summary.
+
+## Never
+
+- Weaken the lock, even behind the keyholder's password; never add sites beyond the apps'.
+- Stop Writer like a crash (SIGTERM, killall): shutdowns go through logind and
+  `carrel-writer-save`. Never close LibreOffice's Document Recovery window (closing = Discard).
+- Start an app from outside the sway session (`carrel-app` holds the lock): `swaymsg exec`.
+- Put one CSS filter on a whole Docs document page, or change Docs' layout in focus mode.
+- Remove the firmware start entry the Mac started from, or touch firmware variables when the
+  disks' ids can't be read.
+- Ask a writer to use a terminal; terminal steps are for Austin's testing and say so.
+- Read or use `paper-ext.pem`; add `Co-Authored-By`/`Claude-Session` lines (CI rejects them).
+- Push while a CI run is in progress (it cancels it), or merge to `main` without Austin.
 
 ## Why these choices
 

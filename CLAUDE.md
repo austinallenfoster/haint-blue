@@ -80,6 +80,16 @@ VM and installer tests (`tests/vm-test.sh`, `tests/iso-test.sh`) need KVM: CI on
 
 ## Austin's standing rules
 
+- How he works: he tests test releases on his Macs (the 11" 2015 Air, MacBookAir7,1, and a
+  2017 13" Air) by updating from the panel and restarting, and relays reviews from the QA
+  chat (pasted or attached). A QA review becomes the next 1.81.x: do every item or say why
+  not, verify claims against real docs and logs (no guessing), and give each bug a test that
+  fails without the fix (say when only his Mac can show it).
+- His time and tokens are short: reply briefly in plain words, ask at most what's needed,
+  don't narrate steps. Say "out, still being tested" for a test release until CI is green.
+- "Report a problem" issues: tell him what a bug is before working on it; close an issue
+  only once he confirms the fix (STATUS, "Reports").
+- Look things up yourself (search first): never stall work on his approval.
 - The keyholder's username is `keeper` everywhere.
 - Website images: never draw them; find existing ones or give him a prompt for an image tool.
 - His iPhone allows only claude.ai: send screenshots and files through the chat.

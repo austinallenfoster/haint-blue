@@ -76,5 +76,7 @@ function ask(msg) {
   check(sw && sw.ok === true && asked.some(([m, p]) => m === "POST" && p === "/api/switch"), "switching asks the panel");
   await ask({ q: "tour-seen" });
   check(asked.some(([m, p]) => m === "POST" && p === "/api/tour"), "the tour seen: the panel is told");
+  await ask({ q: "layout", snap: { at: 3, covered: false } });
+  check(asked.some(([m, p]) => m === "POST" && p === "/api/layout"), "a page's layout snapshot goes to the panel");
   process.exit(fail);
 })();

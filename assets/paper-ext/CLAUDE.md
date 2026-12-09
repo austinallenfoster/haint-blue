@@ -49,7 +49,9 @@ update URL (`http://127.0.0.1:8099/paper-update.xml`). `@@PORT@@` in the sources
   context of everything inside (only the root is exempt): 1.81.14 left Docs' toolbar unclickable
   right of the zoom list on the 11" (a later part painted over it) and would move pop-ups kept
   in empty static wrappers. Since 1.81.15: empty static wrappers hand the look to their children
-  (`data-haint-parts`, marked by script and a MutationObserver), `#docs-chrome` is lifted
+  (`data-haint-parts`, marked by script and a MutationObserver; checked again every time, never
+  kept: 1.81.15 kept the mark, and Docs' writing area, empty for a moment as it loaded, stayed
+  unfiltered, bright in Dark), `#docs-chrome` is lifted (only raised if Docs ever positions it)
   (`position: relative; z-index: 1`), html and body take the look's colours (white, the focus
   desk) directly, and Docs' home page and every other docs.google.com page keep `html { filter }`
   (never Word's frame handling: a big frame there flipped it). CI's Chromium is signed out (no
@@ -59,3 +61,12 @@ update URL (`http://127.0.0.1:8099/paper-update.xml`). `@@PORT@@` in the sources
   (the panel says `probe`), then Alt+click anywhere in Docs or Word shows what's there (element,
   ancestors, its part's position, z-index and filter) and holds the click back; `sudo rm` it
   after. Temporary (QA, 1.81.14): take it out once the toolbar is confirmed.
+- Layout snapshots (1.81.16): a Docs document page sends its layout (boxes and element names,
+  never words; what's at the toolbar's middle, `covered` if it isn't the toolbar's) 3 s and
+  10 s after it starts; the panel keeps the last six in memory and a report carries them. For
+  signed-in faults CI can't see. A synthetic `resize` doesn't re-lay Docs out (Closure's
+  ViewportSizeMonitor drops same-size events: QA): fix layout with CSS, not by poking Docs.
+- Updates and an open tab: the downloaded add-on waits for the next start; if it does switch in
+  (within a minute of a start), `bg.js` reloads pages still on the old script, so a page never
+  runs half one and half the other (`tests/addon-update-e2e.py`). The panel's update says
+  "Restart to finish" with "Restart now".

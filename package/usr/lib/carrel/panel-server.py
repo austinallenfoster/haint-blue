@@ -6,6 +6,7 @@ Runs as root (via systemd) so the writer account never needs admin rights:
 it can join, switch and forget Wi-Fi networks, and pair keyboards, mice and
 trackpads over Bluetooth, through this panel, and nothing else.
 """
+import collections
 import glob
 import json
 import os
@@ -211,6 +212,20 @@ def without_names(text):
     return "\n".join(out)
 
 
+# Docs' layout as the look add-on saw it, 3 s and 10 s after each document page started (QA,
+# 1.81.14): the signed-in faults CI never sees (Austin's half-drawn editor, a dead toolbar).
+# Boxes and element names, never words; the last few, in memory, go with a report.
+LAYOUTS = collections.deque(maxlen=6)
+
+
+def keep_layout(body):
+    snap = body.get("snap")
+    if not isinstance(snap, dict):
+        return {"ok": False}
+    LAYOUTS.append(time.strftime("%H:%M:%S ") + json.dumps(snap, separators=(",", ":"))[:2500])
+    return {"ok": True}
+
+
 def report_logs():
     """Haint Blue's own recent logs: its services and programs this start, what has failed,
     and Writer's log, with document names taken out; never what's in a document. Not the
@@ -232,6 +247,7 @@ def report_logs():
             parts.append("== Writer ==\n" + "".join(fh.readlines()[-150:]))
     except (OSError, KeyError):
         pass
+    parts.append("== Docs' layout (the look add-on, last few page starts) ==\n" + ("\n".join(LAYOUTS) or "(none)"))
     text = without_names("\n\n".join(parts))
     return text[-48000:]
 
@@ -1488,6 +1504,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, set_look(body))
         if path == "/api/report":              # "Report a problem"
             return self.send(200, save_report(body))
+        if path == "/api/layout":              # Docs' layout as the look add-on saw it, for reports
+            return self.send(200, keep_layout(body))
         if path == "/api/tour":                # the focus-mode tour was shown: not again, in any app
             _write_state(TOUR_FILE, "seen")
             return self.send(200, {"ok": True})

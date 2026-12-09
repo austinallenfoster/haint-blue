@@ -118,6 +118,8 @@ ACTIONS = [   # (name, how): what a writer does that opens one of Docs' pop-ups
                                        pg.click(".goog-menuitem:has-text('Word count')", timeout=4000))),
     ("the page's right-click menu", lambda pg: pg.mouse.click(700, 400, button="right")),
     ("the title's tooltip", lambda pg: pg.hover("#docs-title-widget, .docs-title-input", timeout=4000)),
+    ("the cloud icon's bubble", lambda pg: pg.hover("#docs-chrome :is([aria-label*='status' i], [data-tooltip*='status' i], "
+                                                     "[aria-label*='saved' i], [data-tooltip*='saved' i], .docs-save-indicator-badge)", timeout=4000)),
 ]
 
 
