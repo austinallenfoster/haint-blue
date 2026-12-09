@@ -42,9 +42,13 @@ mirror the installed system.
   keyboard there, so GTK never sees focus). The welcome is exempt. The keyholder's terminal is
   sticky (follows across apps) until `exit`.
 - Writer's ghost is `bin/carrel-writer-ghost`, a tiny window sway keeps on Writer's screen
-  (assign, no_focus, floating; bottom right, as the add-on's ghost sits in Docs and Word:
-  `bin/carrel-panel-place` adds the rule with the screen's size, so it opens there; floating
-  windows open in the middle, where it showed for a second first until 1.81.11). Its Focus mode switch works live through LibreOffice's pipe. Drawing needs
+  (assign, no_focus, floating; bottom right, as the add-on's ghost sits in Docs and Word).
+  **sway moves a floating window that's moved (`move [absolute] position`, a rule's or a
+  command's) onto the screen showing at that spot** (`container_floating_move_to`): so the
+  ghost moves itself only while Writer's screen shows, and a stray one goes back first; until
+  it's placed it draws nothing and takes no clicks (floating windows open in the middle).
+  1.81.11's rule moved it as it opened and it landed on Docs' or Word's screen. The same holds
+  for any floating window with a screen of its own (Writer's tab bar opens only on Writer's). Its Focus mode switch works live through LibreOffice's pipe. Drawing needs
   `python3-gi-cairo`. It matches the add-on's ghost row for row (look.js makeButton,
   buildMenu, menuItem, focusSwitch): change both together. Keep its window 40 px: a bigger one
   takes clicks near the corner from the page, even with an input region (QA, sway 1.9). Its

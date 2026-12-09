@@ -103,9 +103,16 @@
   // can't be filtered (the frame inside would be too), so in Dark their own white showed as a
   // band wherever the frame doesn't reach (QA, 1.81.6). Paper keeps white white.
   const LOOK_WHITE = { dark: "#1f1f1f" };      // white under the dark filter: 255 × 0.12
+  // The window's own scrollbar isn't the page's and takes no filter: in Dark it stood light
+  // beside a dark page (Word's home page, Austin, 1.81.11). Its colours are set as they're to
+  // look; scrollbars inside the page keep their own (filtered) colours.
+  const SCROLLBAR = { dark: "html { scrollbar-color: #5f5f5f #1f1f1f !important; } :where(body) { scrollbar-color: auto; }" };
   function lookCss(look) {
     const v = LOOKS[look];
     if (!v) return "";
+    return lookFilterCss(look, v) + (SCROLLBAR[look] ? "\n" + SCROLLBAR[look] : "");
+  }
+  function lookFilterCss(look, v) {
     const frame = bigFrame();
     // (A page shorter than the window, a sign-in page say: the window's space below it isn't
     // the page's own and takes no filter, so in Dark it showed white under the page.)
@@ -118,6 +125,33 @@
   // ("Something went wrong"), and every app in it is one Haint Blue doesn't open. Put away.
   const tidyStyle = document.createElement("style");
   tidyStyle.textContent = `[aria-label="Google apps"], a[href^="https://www.google.com/intl/"][href*="/about/products"] { display: none !important; }`;
+  // No AI (Austin, 1.81.12: Haint Blue says so, and Gemini showed up in Docs): Gemini's and
+  // Copilot's buttons, menus, prompt bars and pop-ups put away, in every look and mode, in every
+  // frame. Their places come from Stevo's AI Blocklist (github.com/Stevoisiak/Stevos-AI-Blocklist,
+  // MIT, as of 2026-12-08), plus any button or menu item that names them. The add-on's network
+  // rules (noai-rules.json) also block Docs' Gemini requests, so a prompt left over can't answer.
+  // Docs draws some things on its page canvas, where no style reaches them.
+  const NO_AI = HOST === "docs.google.com" ? [
+    "#docs-sidekick-gen-ai-promo-button-container", "#docs-sidekick-button-container",
+    ".superfab-aitextgeneratormenu-button", "#docs-gemini-menu", ".ai-standard-menu-item",
+    ".apps-menuitem:has(.goog-menuitem-label[aria-label=\"Gemini 2\"])",
+    ".apps-menuitem:has([aria-label=\"Audio buttons f5\"], [aria-label=\"Audio buttons New f5\"])",
+    ".apps-menuitem:has([aria-label=\"Audio f6\"], [aria-label=\"Audio New f6\"])", "#textToSpeechToolbarButton",
+    ".WithHideTransition.kixWizBarkickWrapper",                         // "Write with Gemini" bar
+    ".appsElementsCalloutIsPrimary.appsElementsCalloutAnchorPaddingContainer",
+    ".inlineFabBubbleContainerRefineButtonContainer",                  // "Refine" on a selection
+    ".building-blocks-sidekick-entrypoint-button", ".building-blocks-promo-container",
+    ":is(button, [role=button], [role=menuitem], [role=tab]):is([aria-label*=\"Gemini\" i], [data-tooltip*=\"Gemini\" i])",
+  ] : (WORD_TOP || WORD_FRAME) ? [
+    "#CopilotDABContainer",                                             // the floating Copilot button
+    ":has(> * > #CopilotChat-group)",                                   // its ribbon group
+    "[aria-label=\"Explore Copilot section.\"]", "[role=region][aria-label=\"Try Copilot\"]",
+    "[aria-label=\"copilot\"]",
+    ":is(button, [role=button], [role=menuitem], [role=tab]):is([aria-label*=\"Copilot\" i], [title*=\"Copilot\" i])",
+  ] : [];
+  const noAiStyle = document.createElement("style");
+  // (One rule each: a selector a browser doesn't know would void a whole list.)
+  noAiStyle.textContent = NO_AI.map((sel) => sel + " { display: none !important; }").join("\n");
   const accentStyle = document.createElement("style");
   accentStyle.textContent = `::selection { background: rgba(127, 182, 187, 0.45); }`;
 
@@ -542,6 +576,7 @@
     }
     put(accentStyle, look !== "color");
     if (TOP && (DOCS || DOCS_HOME)) put(tidyStyle, true);
+    if (NO_AI.length) put(noAiStyle, true);
     // Focus mode: only on the apps' own pages, only once the page has drawn itself.
     if (s.toolbar !== undefined && s.fromBackground && !DOCS && !DOCS_HOME) toolbarShown = !!s.toolbar;
     const wantFocus = FOCUS_APP && s.focus && !toolbarShown && !broken;
@@ -593,6 +628,7 @@
     } catch (e) { /* the add-on is reloading */ }
   }
   function check() { send({ q: "look" }, (s) => s && apply(Object.assign({ fromBackground: true }, s))); }
+  if (NO_AI.length) put(noAiStyle, true);     // at once, before the page draws
   check();
   setInterval(check, 2000);
   document.addEventListener("DOMContentLoaded", check);

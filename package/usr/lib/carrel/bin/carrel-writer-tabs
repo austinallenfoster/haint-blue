@@ -129,7 +129,9 @@ class TabBar(Gtk.Window):
                 self.box.pack_start(self.tab(d), False, False, 0)
             self.box.show_all()
             GLib.timeout_add(300, self.where)
-        if want_bar and not self.get_visible():
+        # It opens only while Writer's screen shows: sway's rule that puts it at the top moves it,
+        # and a floating window moved goes onto the screen showing (as Writer's ghost did, 1.81.11).
+        if want_bar and shown and not self.get_visible():
             self.show_all()
         elif not want_bar and self.get_visible():
             self.hide()

@@ -327,6 +327,31 @@ echo "frames $frames, in the middle in $seen_mid, corner differs by $in_corner p
 if (( seen_mid == 0 && in_corner > 100 )); then ok "Writer's ghost starts in its corner: never in the middle ($frames frames filmed)"
 else bad "Writer's ghost showed in the middle as it started, or never came ($(cat "$OUT/ghost-first-frames.txt"))"; fi
 pkill -u writer -f carrel-writer-ghost; sleep 1
+# Started while another app's screen shows (focus mode turned on from the panel over Docs; Austin,
+# 1.81.11: it went onto Word's screen, and Writer's had none): it stays on Writer's screen, and
+# is in its corner when Writer's screen shows. Then a stray one (as 1.81.11 left it on a Mac)
+# goes back at the next switch.
+ghost_at() { asw "swaymsg -t get_tree" | python3 -c '
+import json, sys
+def walk(n, ws):
+    if n.get("type") == "workspace": ws = n.get("name")
+    if n.get("app_id") == "io.carrel.writer-ghost":
+        r = n["rect"]; print(ws, r["x"] + r["width"], r["y"] + r["height"]); return True
+    return any(walk(c, ws) for c in n.get("nodes", []) + n.get("floating_nodes", []))
+walk(json.load(sys.stdin), None)'; }
+asw "swaymsg workspace docs" >/dev/null; sleep 1
+su writer -c "HOME=$H XDG_RUNTIME_DIR=$XR SWAYSOCK=$SOCK WAYLAND_DISPLAY=$WD python3 -I /usr/lib/carrel/bin/carrel-writer-ghost" > "$OUT/ghost-away.log" 2>&1 &
+sleep 5; away=$(ghost_at)
+asw "swaymsg workspace writer" >/dev/null; sleep 3; back=$(ghost_at)
+asw "swaymsg '[app_id=\"^io\\.carrel\\.writer-ghost\$\"] move container to workspace docs'" >/dev/null; sleep 1
+asw "swaymsg workspace docs" >/dev/null; sleep 3; stray=$(ghost_at)
+asw "swaymsg workspace writer" >/dev/null; sleep 2
+echo "started with Docs showing: $away; Writer shown: $back; after a stray move and a switch: $stray" > "$OUT/ghost-away.txt"
+read -r _ bx by <<<"$back"
+if [[ $away == writer* && $back == writer* && $bx == $((wx + ww - 18)) && $by == $((wy + wh - 18)) && $stray == writer* ]]; then
+  ok "Writer's ghost started while Docs showed stays on Writer's screen, in its corner there; a stray one goes back"
+else bad "Writer's ghost left Writer's screen, or isn't in its corner (ghost-away.txt)"; fi
+pkill -u writer -f carrel-writer-ghost; sleep 1
 
 # The panel's look and focus mode, followed by the open Writer (Austin, 1.81.8: Dark to Paper
 # changed Docs and Word, and Writer only at its next start). The page in the middle of the

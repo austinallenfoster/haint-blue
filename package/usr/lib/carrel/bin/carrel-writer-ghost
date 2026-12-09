@@ -122,6 +122,36 @@ def sway_has_rules():
         return True                          # can't tell: as before
 
 
+WORKSPACE = "writer"                         # Writer's screen (sway.conf's assign)
+
+
+def ghost_workspace():
+    """The screen (workspace) the ghost's window is on, or None if sway doesn't have it."""
+    try:
+        tree = json.loads(swaymsg("-t", "get_tree"))
+    except ValueError:
+        return None
+
+    def walk(n, ws):
+        if n.get("type") == "workspace":
+            ws = n.get("name")
+        if n.get("app_id") == APP_ID:
+            return ws
+        for c in n.get("nodes", []) + n.get("floating_nodes", []):
+            found = walk(c, ws)
+            if found:
+                return found
+        return None
+    return walk(tree, None)
+
+
+def workspace_showing(name):
+    try:
+        return any(w.get("name") == name and w.get("visible") for w in json.loads(swaymsg("-t", "get_workspaces")))
+    except ValueError:
+        return False
+
+
 def ghost_focused():
     """Whether sway's focus is on the ghost (its menu took the keys)."""
     try:
@@ -331,7 +361,7 @@ class Label(Gtk.Window):
 class Ghost(Gtk.Window):
     def __init__(self):
         super().__init__(title="Haint Blue")
-        self.hover, self.lifted, self.quiet = False, False, False
+        self.hover, self.lifted, self.quiet, self.placed = False, False, False, False
         self.menu, self.menu_closed = None, 0.0
         self.set_default_size(SIZE, SIZE)
         self.set_resizable(False)
@@ -346,6 +376,7 @@ class Ghost(Gtk.Window):
         area.add_events(Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.ENTER_NOTIFY_MASK |
                         Gdk.EventMask.LEAVE_NOTIFY_MASK)
         area.connect("draw", self.draw)
+        area.connect("size-allocate", self.input_until_placed)
         area.connect("enter-notify-event", lambda *_: self.set_hover(True))
         area.connect("leave-notify-event", self.left)
         area.connect("button-press-event", self.clicked)
@@ -353,7 +384,14 @@ class Ghost(Gtk.Window):
         self.add(area)
         self.label = Label(self)
         self.connect("map-event", lambda *_: GLib.timeout_add(300, self.place))
-        threading.Thread(target=self.follow_outputs, daemon=True).start()
+        threading.Thread(target=self.follow_sway, daemon=True).start()
+
+    def input_until_placed(self, *_):
+        """Until it's in its corner, the ghost takes no clicks (it isn't drawn either): sway
+        opens a floating window in the middle of its screen."""
+        win = self.get_window()
+        if win is not None and not self.placed:
+            win.input_shape_combine_region(cairo.Region(), 0, 0)
 
     def left(self, *_):
         self.quiet = False
@@ -377,6 +415,8 @@ class Ghost(Gtk.Window):
         cr.set_operator(cairo.OPERATOR_CLEAR)
         cr.paint()
         cr.set_operator(cairo.OPERATOR_OVER)
+        if not self.placed:
+            return False                    # nothing until it's in its corner
         cr.push_group()
         cr.set_source_rgb(*INK)
         cr.arc(SIZE / 2, SIZE / 2, SIZE / 2, 0, 6.2832)
@@ -394,24 +434,48 @@ class Ghost(Gtk.Window):
         return False
 
     def place(self):
-        """The bottom right corner of the screen Writer is on, as the web ghost sits."""
+        """The bottom right corner of the screen Writer is on, as the web ghost sits. Only while
+        Writer's screen shows: sway puts a floating window that's moved onto the screen showing
+        at that spot, so a ghost started or placed while Docs or Word showed (focus mode turned on
+        from the panel there, a wake) went onto their screen, and Writer's had none (Austin,
+        1.81.11). One found on another screen goes back to Writer's first."""
         try:
+            where = ghost_workspace()
+            if where is None:
+                return False
+            if where != WORKSPACE:
+                swaymsg(f'[app_id="^{re.escape(APP_ID)}$"] move container to workspace {WORKSPACE}')
+            if not workspace_showing(WORKSPACE):
+                return False                 # placed when Writer's screen shows (follow_sway)
             outs = json.loads(swaymsg("-t", "get_outputs"))
             out = next((o for o in outs if o.get("focused")), None) or next(o for o in outs if o.get("active"))
             r = out["rect"]
             lift = STATUS_BAR if self.lifted else 0
             swaymsg(f'[app_id="^{re.escape(APP_ID)}$"] move absolute position '
                     f'{r["x"] + r["width"] - SIZE - MARGIN} {r["y"] + r["height"] - SIZE - MARGIN - lift}')
+            if not self.placed:
+                self.placed = True
+                win = self.get_window()
+                if win is not None:                               # clicks again, all of it
+                    win.input_shape_combine_region(cairo.Region(cairo.RectangleInt(0, 0, SIZE, SIZE)), 0, 0)
+                self.area.queue_draw()
         except (ValueError, StopIteration, KeyError):
             pass
         return False
 
-    def follow_outputs(self):
+    def follow_sway(self):
+        """Placed again when the screen changes (outputs), and when the screen shown changes
+        (workspaces): Writer's showing, or a ghost on another app's screen to bring back."""
         try:
-            proc = subprocess.Popen(["swaymsg", "-t", "subscribe", "-m", '["output"]'],
+            proc = subprocess.Popen(["swaymsg", "-t", "subscribe", "-m", '["output", "workspace"]'],
                                     stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
-            for _ in proc.stdout:
-                GLib.idle_add(self.place)
+            for line in proc.stdout:
+                try:
+                    event = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(event, dict) and "success" not in event:     # (not the reply)
+                    GLib.idle_add(self.place)
         except OSError:
             pass
 

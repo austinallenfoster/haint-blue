@@ -12,8 +12,14 @@ Updated 2026-12-09. Short and current: what's released, verified, open, waiting.
 ## Versions
 
 - `main`: **1.66** (official, on R2 `latest/`).
-- `test/next`: **1.81.11** (CI green, Writer lab and look-real green; test release): Austin's
-  last three for 2.0. Two looks, Paper and Dark (Color gone; a Mac on Color
+- `test/next`: **1.81.12** (CI pending; out ~10 min after the push, still being tested until
+  green): Writer's ghost stays on Writer's screen (Austin, 1.81.11: it went onto Word's and
+  Docs' screens, Writer's had none; it moves only while Writer's screen shows, unseen and
+  unclickable until placed; a stray one goes back; Writer's tab bar opens only on Writer's
+  screen); no AI: Gemini's places in Docs and Copilot's in Word hidden, Docs' Gemini requests
+  blocked (add-on 2.9); in Dark the window's own scrollbar dark (Word's home page).
+  1.81.11 (CI green, Writer lab and look-real green; test release; Austin: "the dark mode works
+  with the haint blue colors. Looks very nice."): Austin's last three for 2.0. Two looks, Paper and Dark (Color gone; a Mac on Color
   gets Paper); Dark is Paper light for dark (Docs and Word: grays and Haint Blue only, add-on
   2.8); in Dark the screen around the apps goes dark (sway's background and edges) and so do
   the startup and shut-down screens (each look's picture from carrel-boot-screen; the shut-down
@@ -51,6 +57,13 @@ Updated 2026-12-09. Short and current: what's released, verified, open, waiting.
 
 ## Verified
 
+- Locally (1.81.12): Writer's ghost in headless sway 1.9: 1.81.11's, started with Docs'
+  screen showing, ended on Docs' screen; 1.81.12's stays on Writer's (unseen on Docs'), is in
+  its corner when Writer's shows, stays there through an output change while Word's shows, and
+  one moved onto Word's by hand goes back at the next switch; started with Writer's showing,
+  filmed: never in the middle. `look-test.sh`: Gemini's places hidden in Docs (Paper and Dark),
+  Copilot's in Word, other buttons and the page left; the add-on loads with its new network
+  rule (the sign-in case).
 - In CI (1.81.11): main CI green (both VMs, both installers; sway built with the new
   `startup_cover picture`). Both VMs: Dark chosen in the panel after sway started, then the
   shut-down screen is the logo on dark gray; the startup progress in its dark colors.
@@ -178,7 +191,12 @@ Updated 2026-12-09. Short and current: what's released, verified, open, waiting.
 
 ## Open, in this order
 
-1. **Next:** Austin on a Mac with 1.81.11, after the update and a restart: the panel shows Paper and Dark only, ⌘⌥E switches
+1. **Next:** 1.81.12's CI (Writer lab: the ghost started with Docs' screen showing). Austin:
+   in Docs, focus mode on, Dark: is the gray beside the page dark now (on 1.81.10 it stayed
+   light: his photos)? Then on 1.81.12: Writer's ghost only on Writer's screen (switch apps,
+   focus mode on from the panel over Docs, a wake); no Gemini in Docs (its bottom bar, buttons,
+   menus) or Copilot in Word; Word's home page scrollbar dark in Dark.
+   Earlier: Austin on a Mac with 1.81.11, after the update and a restart: the panel shows Paper and Dark only, ⌘⌥E switches
    them; Dark in Docs, Word and Writer (grays, Haint Blue links and selections); the
    background behind the apps dark; Shut down or Restart in Dark: the logo on dark gray going
    down and coming up (from the splash on); Writer's ghost straight in its corner at Writer's

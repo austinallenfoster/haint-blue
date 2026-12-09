@@ -275,6 +275,43 @@ frame_run() {
   if [[ $got == "FRAME $2" ]]; then echo "ok    $1: $2"; else echo "FAIL  $1: wanted '$2', got '$got'"; fail=1; fi
 }
 frame_page frame-dark dark;   frame_run frame-dark "holder=rgb(31,31,31) body=rgb(31,31,31) bar=url app=none"
+
+# No AI (1.81.12): Gemini's places in Docs and Copilot's in Word put away, in any look, while
+# the page, other buttons and Haint Blue's own ghost stay.
+noai_page() {   # name, host, path, look
+  cat > "$T/$1.html" <<HTML
+<!doctype html><html><head><script>
+window.__haintHost = "$2"; window.__haintPath = "$3";
+window.chrome = { runtime: { lastError: null, getURL: (p) => p,
+  sendMessage: (m, cb) => cb(m.q === "look" ? { look: "$4", focus: false, toolbar: false } : { ok: true }) } };
+</script><script src="$PWD/assets/paper-ext/look.js"></script></head>
+<body><div id="docs-editor-container"><div id="docs-editor" style="height:600px"><div class="kix-appview-editor" style="height:300px">the page</div></div></div>
+<div id="docs-sidekick-button-container">Gemini</div><button aria-label="Ask Gemini">sparkle</button>
+<div class="WithHideTransition kixWizBarkickWrapper">Write with Gemini</div>
+<div id="CopilotDABContainer">Copilot</div><div><div><div id="CopilotChat-group">Copilot</div></div></div>
+<button aria-label="Bold">B</button><pre id="out"></pre>
+<script>setTimeout(() => {
+  const shown = (e) => !!e && e.getClientRects().length > 0;
+  const q = (s) => document.querySelector(s);
+  const r = [["gemini", shown(q("#docs-sidekick-button-container")) || shown(q("[aria-label='Ask Gemini']")) || shown(q(".kixWizBarkickWrapper"))],
+             ["copilot", shown(q("#CopilotDABContainer")) || shown(q("#CopilotChat-group"))],
+             ["bold", shown(q("[aria-label=Bold]"))], ["page", shown(q(".kix-appview-editor"))]];
+  document.getElementById("out").textContent = "NOAI " + r.map(([k, v]) => k + "=" + (v ? "shown" : "hidden")).join(" ");
+}, 3500);</script></body></html>
+HTML
+}
+noai_run() {
+  local got
+  got=$("$CHROME" --headless=new --no-sandbox --disable-gpu --allow-file-access-from-files \
+    --virtual-time-budget=6000 --dump-dom "file://$T/$1.html" 2>/dev/null | grep -oE 'NOAI [^<]*' | head -n 1 || true)
+  if [[ $got == "NOAI $2" ]]; then echo "ok    $1: $2"; else echo "FAIL  $1: wanted '$2', got '$got'"; fail=1; fi
+}
+noai_page noai-docs docs.google.com /document/d/x/edit paper
+noai_run noai-docs "gemini=hidden copilot=shown bold=shown page=shown"
+noai_page noai-docs-dark docs.google.com /document/d/x/edit dark
+noai_run noai-docs-dark "gemini=hidden copilot=shown bold=shown page=shown"
+noai_page noai-word usc-word-edit.officeapps.live.com /we/wordeditorframe.aspx paper
+noai_run noai-word "gemini=shown copilot=hidden bold=shown page=shown"
 frame_page frame-paper paper; frame_run frame-paper "holder=rgb(255,255,255) body=rgb(255,255,255) bar=url app=none"
 
 # The add-on's sign-in rule: Google's last sign-in hop to an account page (SetOSID; the lock

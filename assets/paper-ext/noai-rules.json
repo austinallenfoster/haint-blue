@@ -1,0 +1,12 @@
+[
+  {
+    "id": 1,
+    "priority": 1,
+    "action": { "type": "block" },
+    "condition": {
+      "urlFilter": "||appsgenaiserver-pa.clients6.google.com/v1/genai/",
+      "initiatorDomains": ["docs.google.com"],
+      "resourceTypes": ["xmlhttprequest", "ping", "websocket", "other"]
+    }
+  }
+]

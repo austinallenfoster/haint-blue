@@ -1,18 +1,18 @@
 #!/usr/bin/python3 -I
-"""Tell sway where the panel goes: under the top bar, below what was clicked (and where
-Writer's ghost goes: the bottom right corner). From the ghost
+"""Tell sway where the panel goes: under the top bar, below what was clicked. From the ghost
 (the home page and its pages): at the left edge. From Wi-Fi, Bluetooth or an update note: at
 the right edge, under those icons (they sit close to the right, so the panel lines up with
 the edge rather than running off the screen).
 
 Added as window rules once the screen is known (at the start of the Haint Blue screen), so
-the panel opens in its place rather than in the middle and then moving."""
+the panel opens in its place rather than in the middle and then moving. (Not Writer's ghost:
+a window moved by a rule as it opens goes onto the screen showing then, and Writer's ghost often
+opens while another app's screen shows; it places itself, carrel-writer-ghost.)"""
 import json
 import subprocess
 import time
 
 WIDTH, BAR, MARGIN = 560, 22, 8
-GHOST, GHOST_MARGIN = 40, 18          # as carrel-writer-ghost's SIZE and MARGIN
 
 
 def outputs():
@@ -35,9 +35,3 @@ if outs:
                      ("^Haint Blue settings$", r["x"] + MARGIN)):
         subprocess.run(["swaymsg", f'for_window [app_id="io.carrel.panel" title="{title}"] move absolute position {x} {y}'],
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    # Writer's ghost (carrel-writer-ghost, 40 px, 18 px from the corner): in its corner from its
-    # first frame. Placed only by itself, it showed in the middle of the screen for about a second
-    # first, as floating windows open there (Austin, 1.81.10, on Writer's first start).
-    gx, gy = r["x"] + r["width"] - GHOST - GHOST_MARGIN, r["y"] + r["height"] - GHOST - GHOST_MARGIN
-    subprocess.run(["swaymsg", f'for_window [app_id="^io\\.carrel\\.writer-ghost$"] move absolute position {gx} {gy}'],
-                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
