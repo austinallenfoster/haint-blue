@@ -493,8 +493,9 @@ else ok "After a power cut (empty lock files): the document opens, editable, wit
 NAMED="$H/Writing/Before the restart.docx"
 type_into() {   # $1: words. Into the named document (made first if it isn't there) and a new one
   su writer -c "cd $H && HOME=$H XDG_RUNTIME_DIR=$XR python3 -I - '$NAMED' '$1'" <<'PY'
-import os, sys, time, uno
+import os, sys, threading, time, uno, unohelper
 from com.sun.star.beans import PropertyValue
+from com.sun.star.awt import XCallback
 named, words = sys.argv[1], sys.argv[2]
 local = uno.getComponentContext()
 resolver = local.ServiceManager.createInstanceWithContext("com.sun.star.bridge.UnoUrlResolver", local)
@@ -505,16 +506,28 @@ for _ in range(60):
         time.sleep(0.5)
 desktop = ctx.ServiceManager.createInstanceWithContext("com.sun.star.frame.Desktop", ctx)
 word = PropertyValue(); word.Name, word.Value = "FilterName", "MS Word 2007 XML"
-if os.path.exists(named):
-    doc = desktop.loadComponentFromURL(uno.systemPathToFileUrl(named), "_default", 0, ())
-else:
-    doc = desktop.loadComponentFromURL("private:factory/swriter", "_blank", 0, ())
-    doc.getText().insertString(doc.getText().getEnd(), "Saved before. ", False)
-    doc.storeAsURL(uno.systemPathToFileUrl(named), (word,))
-doc.getText().insertString(doc.getText().getEnd(), words + " (named)", False)
-new = desktop.loadComponentFromURL("private:factory/swriter", "_blank", 0, ())
-new.getText().insertString(new.getText().getEnd(), words + " (untitled)", False)
-print("typed:", doc.isModified(), new.isModified())
+def typing():   # on LibreOffice's main thread, as in vm-test.sh (the Writer pipe stall)
+    if os.path.exists(named):
+        doc = desktop.loadComponentFromURL(uno.systemPathToFileUrl(named), "_default", 0, ())
+    else:
+        doc = desktop.loadComponentFromURL("private:factory/swriter", "_blank", 0, ())
+        doc.getText().insertString(doc.getText().getEnd(), "Saved before. ", False)
+        doc.storeAsURL(uno.systemPathToFileUrl(named), (word,))
+    doc.getText().insertString(doc.getText().getEnd(), words + " (named)", False)
+    new = desktop.loadComponentFromURL("private:factory/swriter", "_blank", 0, ())
+    new.getText().insertString(new.getText().getEnd(), words + " (untitled)", False)
+    print("typed:", doc.isModified(), new.isModified(), flush=True)
+done = threading.Event()
+class OnMain(unohelper.Base, XCallback):
+    def notify(self, _data):
+        try:
+            typing()
+        except Exception as e:
+            print("failed:", repr(e), flush=True)
+        finally:
+            done.set()
+ctx.ServiceManager.createInstanceWithContext("com.sun.star.awt.AsyncCallback", ctx).addCallback(OnMain(), None)
+done.wait(120)
 PY
 }
 start_writer() {

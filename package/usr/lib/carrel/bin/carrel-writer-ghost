@@ -192,6 +192,35 @@ def office():
     return ctx, ctx.ServiceManager.createInstanceWithContext("com.sun.star.frame.Desktop", ctx)
 
 
+def on_main(ctx, fn, seconds=10):
+    """fn on LibreOffice's main thread, as the writer's own clicks are, and its result.
+    Called straight through the pipe, LibreOffice runs a call on the pipe's thread, and
+    anything that builds menus or bars there (a document's frame, a toolbar) checks Paste by
+    reading the clipboard in GTK's nested loop off the main thread, which can hang LibreOffice
+    for good (carrel-writer's on_main). AsyncCallback posts to its
+    message queue; calls made back from notify run on that thread."""
+    import threading
+    import unohelper
+    from com.sun.star.awt import XCallback
+    done, box = threading.Event(), {}
+
+    class OnMain(unohelper.Base, XCallback):
+        def notify(self, _data):
+            try:
+                box["value"] = fn()
+            except Exception as e:
+                box["error"] = e
+            finally:
+                done.set()
+
+    ctx.ServiceManager.createInstanceWithContext("com.sun.star.awt.AsyncCallback", ctx).addCallback(OnMain(), None)
+    if not done.wait(seconds):
+        raise TimeoutError("LibreOffice's main thread didn't take the call")
+    if "error" in box:
+        raise box["error"]
+    return box.get("value")
+
+
 def frames(desktop):
     fs = desktop.getFrames()
     return [fs.getByIndex(i) for i in range(fs.getCount())]
@@ -210,19 +239,22 @@ def toolbars_showing():
 def show_toolbars(show):
     """Focus mode off (show) or on, in every open document, at once."""
     try:
-        _ctx, desktop = office()
-        for frame in frames(desktop):
-            lm = frame.LayoutManager
-            for bar in BARS:
-                if show:
-                    if lm.getElement(bar) is None:
-                        lm.createElement(bar)
-                    lm.showElement(bar)
-                else:
-                    lm.hideElement(bar)
-            ctl = frame.getController()
-            if ctl is not None and hasattr(ctl, "getViewSettings"):
-                ctl.getViewSettings().setPropertyValue("ShowHoriRuler", show)
+        ctx, desktop = office()
+
+        def toggle():
+            for frame in frames(desktop):
+                lm = frame.LayoutManager
+                for bar in BARS:
+                    if show:
+                        if lm.getElement(bar) is None:
+                            lm.createElement(bar)
+                        lm.showElement(bar)
+                    else:
+                        lm.hideElement(bar)
+                ctl = frame.getController()
+                if ctl is not None and hasattr(ctl, "getViewSettings"):
+                    ctl.getViewSettings().setPropertyValue("ShowHoriRuler", show)
+        on_main(ctx, toggle)
         log(f"focus mode {'off' if show else 'on'} (the toolbars {'back' if show else 'away'})")
     except Exception as e:
         log(f"couldn't change the toolbars: {e}")
@@ -238,7 +270,10 @@ def open_documents():
         folder = PropertyValue()
         folder.Name, folder.Value = "FolderName", uno.systemPathToFileUrl(os.path.join(HOME, "Writing"))
         helper = ctx.ServiceManager.createInstanceWithContext("com.sun.star.frame.DispatchHelper", ctx)
-        helper.executeDispatch(frame, ".uno:Open", "", 0, (folder,))
+        # Not waited for: the Open dialog stays up on the main thread until the writer closes it.
+        on_main(ctx, lambda: helper.executeDispatch(frame, ".uno:Open", "", 0, (folder,)), seconds=0.5)
+    except TimeoutError:
+        pass
     except Exception as e:
         log(f"couldn't open the open dialog: {e}")
 

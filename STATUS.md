@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-09. Short and current: what's released, verified, open, waiting. A new
+Updated 2026-12-09 (1.81.17). Short and current: what's released, verified, open, waiting. A new
 session starts here (with `CLAUDE.md`, and `docs/ARCHITECTURE.md` for structural work). Older
 version notes, past checks and research: `docs/history.md`. Keep this file about 100 lines:
 move what stops being current there.
@@ -15,11 +15,13 @@ move what stops being current there.
 ## Versions
 
 - `main`: **1.66** (official, on R2 `latest/`). Customers update from 1.7.
-- `test/next`: **1.81.16**: test release out, NOT green (the migrate VM's Writer stall,
-  item 4; everything else passed, run 48376231917). Docs' wrappers checked again each time
-  (1.81.15 left Docs' writing area unfiltered); layout snapshots in reports; add-on 2.13.
-  Before it: 1.81.15 (superseded), 1.81.14 (green, confirmed on the 11"), 1.81.1–1.81.13 (the
-  2.0 batch, all green): notes in `docs/history.md`.
+- `test/next`: **1.81.17**: out, still being tested. The Writer pipe stall (item 4): every
+  pipe call that touches Writer's windows now runs on LibreOffice's main thread
+  (AsyncCallback), in the tests and the product (the panel's look and focus mode, the ghost's
+  focus mode and Open). Before it: 1.81.16 (out; NOT green only for that stall, run
+  48376231917; Docs' wrappers checked again, layout snapshots in reports, add-on 2.13),
+  1.81.15 (superseded), 1.81.14 (green, confirmed on the 11"), 1.81.1–1.81.13 (the 2.0
+  batch, all green): notes in `docs/history.md`.
 - Versions stay 1.81.x until 2.0. Austin wants everything released together as 2.0 after
   his Mac checks and QA; he decides when `main` gets it.
 
@@ -38,9 +40,9 @@ Current facts only; each version's checks are in `docs/history.md`.
 
 ## Open, in this order
 
-1. **Next: Austin on 1.81.16 (out) on the 11", and the migrate VM's clipboard stall
-   (item 4) to get CI green** (push 1.81.17 with the fix). Docs checks don't wait for the
-   stall (it's in Writer's test path). Ask Austin for these, signed in (QA's list):
+1. **Next: 1.81.17's CI green, then Austin on 1.81.17 on the 11".** Besides QA's list
+   below: Writer's look and focus switches (panel and ghost) and the ghost's Open still work
+   and never freeze Writer (they now run on LibreOffice's main thread). Ask Austin for these, signed in (QA's list):
    - Docs after focus off, tabs panel open and closed: the whole toolbar clicks (right of the
      zoom list too); report #1's steps; Paper and Dark.
    - Docs' pop-ups: right-click menu, a link's bubble, a chip card's copy and its snackbar
@@ -58,12 +60,14 @@ Current facts only; each version's checks are in `docs/history.md`.
 3. **Hover highlights lag on Docs' home page** (Word's are fine; still on 1.81.14). Docs' home
    is on one filter again since 1.81.15. Likely the look's filter itself over a page of
    thumbnails. Not started: tell Austin the plan first (a lighter look on Docs' home page?).
-4. **The migrate VM's Writer stall (blocks a green CI).** Typing into Writer through its pipe
-   hangs at the second new document: LibreOffice reads the clipboard while attaching the
-   document's frame (`TransferableDataHelper::CreateFromClipboard` in a nested GLib loop) and
-   the clipboard's owner never answers (stacks: `ci-results`, runs/48376231917/vm-migrate/).
-   Find the owner in the VM; check whether a Mac can hang the same way; fix test or product.
-   Full notes: `docs/history.md` ("The Writer pipe stall").
+4. **The Writer pipe stall: fixed in 1.81.17, waiting on CI.** LibreOffice runs a pipe
+   call on the pipe's own thread; opening a document there built its menu bar, whose Paste
+   check called `gtk_clipboard_wait_for_targets` (a nested GLib loop) off the main thread,
+   and it never returned (stacks: `ci-results`, runs/48376231917/vm-migrate/). The
+   product's pipe calls built toolbars the same way. Fix: `on_main` (AsyncCallback; calls
+   made back from notify run on the main thread: checked locally with gdb, LibreOffice
+   24.2). `carrel-writer-close` (the save before shutdown) stays on the pipe thread on
+   purpose, so it works even if the main thread is stuck. If the stall returns: elsewhere.
 5. **Watch:** Docs error banners from the Gemini block (`noai-rules.json` blocks it from
    docs.google.com; Stevo's list only from Drive); the first-run tour, not yet seen by someone
    new; a stale Chromium `SingletonLock` after a long-press power-off; Ubuntu mirror stalls in

@@ -351,8 +351,9 @@ check_writer_saved_at_restart() {
 import faulthandler, os, sys, time
 faulthandler.dump_traceback_later(170, exit=True)
 def step(s): print("step:", s, flush=True)
-import uno
+import threading, uno, unohelper
 from com.sun.star.beans import PropertyValue
+from com.sun.star.awt import XCallback
 named = os.path.expanduser("~writer/Writing/Before the restart.docx")
 local = uno.getComponentContext()
 resolver = local.ServiceManager.createInstanceWithContext("com.sun.star.bridge.UnoUrlResolver", local)
@@ -364,16 +365,36 @@ for _ in range(60):
 step("connected")
 desktop = ctx.ServiceManager.createInstanceWithContext("com.sun.star.frame.Desktop", ctx)
 word = PropertyValue(); word.Name, word.Value = "FilterName", "MS Word 2007 XML"
-doc = desktop.loadComponentFromURL("private:factory/swriter", "_blank", 0, ())
-step("a new document")
-doc.getText().insertString(doc.getText().getEnd(), "Saved before. ", False)
-doc.storeAsURL(uno.systemPathToFileUrl(named), (word,))
-step("saved it as a named document")
-doc.getText().insertString(doc.getText().getEnd(), "Typed before the restart. (named)", False)
-new = desktop.loadComponentFromURL("private:factory/swriter", "_blank", 0, ())
-step("another new document")
-new.getText().insertString(new.getText().getEnd(), "Typed before the restart. (untitled)", False)
-print("typed, unsaved:", doc.isModified(), new.isModified())
+# On LibreOffice's main thread, as a writer's own typing and clicks are (AsyncCallback: its
+# message queue; calls made back from notify run on that thread). Called straight through the
+# pipe, LibreOffice runs them on the pipe's thread: opening a document builds its menus there,
+# and the Paste check reads the clipboard in GTK's nested loop off the main thread, which hung
+# for good now and then (1.81.2, 1.81.12, 1.81.16's migrate VM; STATUS, the Writer pipe stall).
+def typing():
+    doc = desktop.loadComponentFromURL("private:factory/swriter", "_blank", 0, ())
+    step("a new document")
+    doc.getText().insertString(doc.getText().getEnd(), "Saved before. ", False)
+    doc.storeAsURL(uno.systemPathToFileUrl(named), (word,))
+    step("saved it as a named document")
+    doc.getText().insertString(doc.getText().getEnd(), "Typed before the restart. (named)", False)
+    new = desktop.loadComponentFromURL("private:factory/swriter", "_blank", 0, ())
+    step("another new document")
+    new.getText().insertString(new.getText().getEnd(), "Typed before the restart. (untitled)", False)
+    print("typed, unsaved:", doc.isModified(), new.isModified(), flush=True)
+done, failed = threading.Event(), []
+class OnMain(unohelper.Base, XCallback):
+    def notify(self, _data):
+        try:
+            step("on LibreOffice's main thread")
+            typing()
+        except Exception as e:
+            failed.append(repr(e))
+        finally:
+            done.set()
+ctx.ServiceManager.createInstanceWithContext("com.sun.star.awt.AsyncCallback", ctx).addCallback(OnMain(), None)
+done.wait(160)
+if failed:
+    print("failed:", failed[0], flush=True)
 PY
   vm "chmod a+r /tmp/typing.py; sudo -u writer sh -c 'timeout 180 python3 -I /tmp/typing.py < /dev/null > /tmp/writer-typed.txt 2>&1 &'" < /dev/null >/dev/null 2>&1
   local typed="" t

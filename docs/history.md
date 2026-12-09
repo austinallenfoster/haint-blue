@@ -286,6 +286,9 @@ As STATUS had it: Docs' Gemini requests blocked from docs.google.com (`noai-rule
    clipboard in the VM (the VM test copying in Docs? Chromium in the background?) and whether
    a Mac can hang the same way when Writer opens a document with an unanswering clipboard
    owner (never seen on a Mac yet); then fix the test or the product, and get CI green.
+   **1.81.17:** every pipe call that touches windows runs on LibreOffice's main thread
+   (`on_main`, AsyncCallback), in the tests and the product; the save at shutdown stays on
+   the pipe thread so it still works if the main thread is stuck.
 
 
 ### Later items in full (2026-12-09)

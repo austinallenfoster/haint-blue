@@ -388,6 +388,35 @@ def office():
     return uno, ctx, ctx.ServiceManager.createInstanceWithContext("com.sun.star.frame.Desktop", ctx)
 
 
+def on_main(ctx, fn, seconds=10):
+    """fn on LibreOffice's main thread, as the writer's own clicks are, and its result.
+    Called straight through the pipe, LibreOffice runs a call on the pipe's thread, and
+    anything that builds menus or bars there (a document's frame, a toolbar) checks Paste by
+    reading the clipboard in GTK's nested loop off the main thread, which can hang LibreOffice
+    for good (seen in CI, 1.81.16: STATUS, the Writer pipe stall). AsyncCallback posts to its
+    message queue; calls made back from notify run on that thread."""
+    import threading
+    import unohelper
+    from com.sun.star.awt import XCallback
+    done, box = threading.Event(), {}
+
+    class OnMain(unohelper.Base, XCallback):
+        def notify(self, _data):
+            try:
+                box["value"] = fn()
+            except Exception as e:
+                box["error"] = e
+            finally:
+                done.set()
+
+    ctx.ServiceManager.createInstanceWithContext("com.sun.star.awt.AsyncCallback", ctx).addCallback(OnMain(), None)
+    if not done.wait(seconds):
+        raise TimeoutError("LibreOffice's main thread didn't take the call")
+    if "error" in box:
+        raise box["error"]
+    return box.get("value")
+
+
 def prop(uno, name, value):
     p = uno.createUnoStruct("com.sun.star.beans.PropertyValue")
     p.Name, p.Value = name, value
@@ -426,13 +455,18 @@ def apply_look(look):
     if frame is None:
         raise RuntimeError("no window yet")
     helper = ctx.ServiceManager.createInstanceWithContext("com.sun.star.frame.DispatchHelper", ctx)
-    helper.executeDispatch(frame, ".uno:ChangeTheme", "", 0,
-                           (prop(uno, "NewTheme", "COLOR_SCHEME_LIBREOFFICE_AUTOMATIC"),))
+    on_main(ctx, lambda: helper.executeDispatch(
+        frame, ".uno:ChangeTheme", "", 0, (prop(uno, "NewTheme", "COLOR_SCHEME_LIBREOFFICE_AUTOMATIC"),)))
 
 
 def apply_focus(focus):
-    """Focus mode in every open document, at once (the toolbars, status bar and ruler)."""
-    _uno, _ctx, desktop = office()
+    """Focus mode in every open document, at once (the toolbars, status bar and ruler), on
+    LibreOffice's main thread (on_main: building a toolbar checks Paste)."""
+    _uno, ctx, desktop = office()
+    on_main(ctx, lambda: set_focus(desktop, focus))
+
+
+def set_focus(desktop, focus):
     frames = desktop.getFrames()
     for i in range(frames.getCount()):
         frame = frames.getByIndex(i)
