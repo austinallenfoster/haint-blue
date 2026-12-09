@@ -54,6 +54,9 @@ mirror the installed system.
   sway; this workspace has 1.9. The menu is a Gtk.Menu styled as the
   card. After a pick, the typing goes back to the page only if the ghost still has the focus.
   Without sway's rules for it loaded (an update before its restart) it doesn't start.
+- The lid: `logind.conf.d/carrel.conf` (suspend on close; `HoldoffTimeoutSec=5s`, so a lid
+  closed just after a wake still sleeps: logind's default ignores the lid for 30 s after a
+  start or wake). logind reads it at start: a change takes effect at the next restart.
 - The brightness keys run `bin/carrel-brightness`, which tells the bar (a tick, as for the
   volume): the sun (U+E006 in the icon font, `tools/icon-font`) with the volume's meter.
 - The looks: Paper, Color and Dark (`/var/lib/carrel/look`). Dark is a filter in the add-on

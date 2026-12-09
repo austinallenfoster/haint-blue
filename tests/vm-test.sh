@@ -923,6 +923,11 @@ check_switching
 check_writer
 check_panel_place
 check_writer_saved_at_restart
+# The lid after a wake: logind waits 5 s, not its default 30 (a lid closed just after a wake
+# still sleeps; Austin's 11", 1.81.8). Read from logind itself, after the restart above.
+holdoff=$(vm "busctl get-property org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager HoldoffTimeoutUSec" 2>&1)
+if [[ $holdoff == "t 5000000" ]]; then pass "The lid sleeps within 5 s of a wake (logind's hold-off)"
+else flunk "logind's lid hold-off isn't 5 s ($holdoff)"; fi
 [[ $SCENARIO == migrate ]] && check_migration
 if [[ $SCENARIO == fresh ]]; then
   # Time zone and health check from the panel, then the lock the way the panel does it.

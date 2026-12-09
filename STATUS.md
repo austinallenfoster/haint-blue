@@ -12,8 +12,9 @@ Updated 2026-12-08. Short and current: what's released, verified, open, waiting.
 ## Versions
 
 - `main`: **1.66** (official, on R2 `latest/`).
-- `test/next`: **1.81.9** (Writer lab green; main CI pending; the test release is out, still
-  being tested until green): the open Writer follows the panel's look and focus mode (Austin on the 11", 1.81.8:
+- `test/next`: **1.81.10** (CI pending; out ~10 min after the push, still being tested until
+  green): the lid sleeps when closed just after a wake (logind's hold-off 5 s, not 30; takes
+  effect at the next restart after the update). 1.81.9 (CI green, Writer lab green): the open Writer follows the panel's look and focus mode (Austin on the 11", 1.81.8:
   Dark to Paper changed Docs and Word, Writer only at its next start); no forced GTK theme.
   1.81.8 (CI green, confirmed on Austin's Mac but for that; Writer lab green with two fixes to the lab itself, run on
   `writer-dev` and landed here without a rerun: its own profile for the pasted-text
@@ -44,6 +45,7 @@ Updated 2026-12-08. Short and current: what's released, verified, open, waiting.
 
 ## Verified
 
+- In CI (1.81.9): main CI green (both VMs, both installers).
 - In CI (1.81.9, Writer lab, LibreOffice 26.8.3): the open Writer follows the panel's look
   (its page 100% bright in Paper, 10% in Dark, 100% in Paper again) and focus mode (off: the
   toolbars, no ghost; on: no toolbars, the ghost back).
@@ -153,15 +155,14 @@ Updated 2026-12-08. Short and current: what's released, verified, open, waiting.
 
 ## Open, in this order
 
-1. **Next:** 1.81.9's main CI. Austin's 11" lid, from his photos (1.81.8): before the first
-   sleep the lid works (logind: "Lid closed", then "Suspending"); after a wake, closing the lid
-   leaves no "Lid closed" at all: logind never hears it (not its 30 s hold-off; nothing holds
-   sleep: only delay locks). s2idle; `/proc/acpi/wakeup`: LID0 and XHC1 (the USB keyboard and
-   trackpad: why a click wakes it) enabled. Opening the lid doesn't wake it either: likely
-   the same cause, the lid's ACPI event lost across s2idle. Waiting on his run of: the lid
-   state from the firmware (`/proc/acpi/button/lid/LID0/state`) before and while closed after
-   a wake, and the ACPI GPE counters. If the firmware says "closed" with no event, a watcher
-   that puts it to sleep when the firmware says closed after a wake; if not, look at the EC.
+1. **Next:** 1.81.10's CI (VM: logind's hold-off reads 5 s). Austin on the 11", after the
+   update and a restart: close the lid a few seconds after a wake: asleep within 5 s (the
+   Apple logo goes dark). His log (1.81.8): 20:24:32 woke, 20:24:33 "Lid closed" with no
+   "Suspending" (logind's default 30 s hold-off after a wake), 20:24:42 opened again: never
+   slept; he saw the logo stay lit. Nothing holds sleep (only delay locks). s2idle;
+   `/proc/acpi/wakeup`: LID0 and XHC1 (USB keyboard and trackpad: why a click wakes it)
+   enabled. Lid-open wake: his 20:24:31 "Lid opened" came just before the resume finished;
+   ask whether opening alone woke it.
    Austin: bind the Worker's `LIMITS` KV and paste the new `worker.js` (it refuses reports
    without the binding; README step 5), then send a test report from a Mac. Then Austin on the Macs: Dark in all three apps (Writer's after it reopens); a
    report, online and offline (it goes once back on Wi-Fi). And 1.81.3's: the panel closes
