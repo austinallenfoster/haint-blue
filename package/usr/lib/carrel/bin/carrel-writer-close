@@ -22,6 +22,7 @@ still has the work.
 """
 import datetime
 import glob
+import json
 import os
 import pwd
 import subprocess
@@ -74,9 +75,11 @@ def connect(uno, seconds=3):
 
 
 def save_all(uno, desktop):
-    """Saves every changed document; returns what it did, for the log."""
+    """Saves every changed document; returns what it did, for the log: counts, never names
+    (a sent report carries this log; QA, 1.81.12: names with an apostrophe slipped past the
+    report's filter)."""
     from com.sun.star.beans import PropertyValue
-    done = []
+    saved = new = failed = 0
     docs = desktop.getComponents().createEnumeration()
     while docs.hasMoreElements():
         doc = docs.nextElement()
@@ -85,17 +88,19 @@ def save_all(uno, desktop):
                 continue
             if doc.hasLocation() and not doc.isReadonly():
                 doc.store()
-                done.append("saved " + os.path.basename(uno.fileUrlToSystemPath(doc.getLocation())))
+                saved += 1
             else:
                 os.makedirs(WRITING, exist_ok=True)
                 path = untitled_path()
                 prop = PropertyValue()
                 prop.Name, prop.Value = "FilterName", WORD
                 doc.storeAsURL(uno.systemPathToFileUrl(path), (prop,))
-                done.append("saved a new document as " + os.path.basename(path))
+                new += 1
         except Exception as e:                       # the rest still get saved
-            done.append(f"couldn't save a document: {e}")
-    return done
+            failed += 1
+            log(f"couldn't save a document ({type(e).__name__})")
+    return [f"saved {saved} document{'s' if saved != 1 else ''}, {new} new one{'s' if new != 1 else ''} "
+            f"into Writing{f', {failed} not saved' if failed else ''}"]
 
 
 DEADLINE = 15                           # seconds in all (carrel-writer-save waits 17)
@@ -116,12 +121,52 @@ def sway_socket():
     return ""
 
 
-def close_dialogs():
-    """Writer's dialogs float (its documents don't): closed as by their close button."""
+def lo_windows():
+    """LibreOffice's windows in the writer's sway: (con id, app id, title, floating)."""
     sock = sway_socket()
     if not sock:
+        return []
+    try:
+        tree = json.loads(subprocess.run(["swaymsg", "-s", sock, "-t", "get_tree"],
+                                         capture_output=True, text=True, timeout=5).stdout)
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return []
+    found = []
+
+    def walk(n, floating):
+        app = n.get("app_id") or ""
+        if app.startswith("libreoffice-") or app == "soffice":
+            found.append((n.get("id"), app, n.get("name") or "", floating))
+        for c in n.get("nodes", []):
+            walk(c, floating)
+        for c in n.get("floating_nodes", []):
+            walk(c, True)
+    walk(tree, False)
+    return found
+
+
+def recovery_waiting():
+    """LibreOffice's Document Recovery is up (after a crash, Writer reopened behind another app's
+    screen and never visited): nothing has been written since, and its recovery data has the
+    work. Closing that window means "Discard" (it asks to be sure; one more close would answer).
+    So the shutdown leaves LibreOffice as it is (QA, 1.81.12)."""
+    wins = lo_windows()
+    if any(app == "soffice" and "recover" in title.lower() for _id, app, title, _f in wins):
+        return True
+    # (A LibreOffice window that's no document's, and no document open: the same moment, if its
+    # title were ever another.)
+    return any(app == "soffice" for _id, app, _t, _f in wins) and not any(app.startswith("libreoffice-") for _id, app, _t, _f in wins)
+
+
+def close_dialogs():
+    """Writer's dialogs float (its documents don't): closed as by their close button. Never the
+    Document Recovery window (closing it discards the recovery data)."""
+    sock = sway_socket()
+    ids = [cid for cid, app, title, floating in lo_windows()
+           if floating and not (app == "soffice" and "recover" in title.lower())]
+    if not sock or not ids:
         return False
-    r = subprocess.run(["swaymsg", "-s", sock, '[app_id="^(libreoffice-|soffice$)" floating] kill'],
+    r = subprocess.run(["swaymsg", "-s", sock, "; ".join(f"[con_id={cid}] kill" for cid in ids)],
                        capture_output=True, text=True, timeout=5)
     return r.returncode == 0
 
@@ -149,6 +194,10 @@ def close(state):
 
 def main():
     if not running():
+        return 0
+    if recovery_waiting():
+        log("LibreOffice's document recovery is waiting (Writer reopened after a crash, nothing "
+            "written since): left as it is for the next start")
         return 0
     started = time.monotonic()
     left = lambda: DEADLINE - (time.monotonic() - started)

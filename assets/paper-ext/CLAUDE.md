@@ -33,8 +33,10 @@ update URL (`http://127.0.0.1:8099/paper-update.xml`). `@@PORT@@` in the sources
   toggles, the menu, the tour); `tests/look-real.py` runs on real Docs and Word in CI
   (`look-real.yml`) and pushes screenshots to the `look-results` branch.
 - No AI: `look.js` hides Gemini's places in Docs and Copilot's in Word (`NO_AI`, one rule per
-  selector; from Stevo's AI Blocklist, MIT, plus any button or menu item naming them), and
-  `noai-rules.json` blocks Docs' Gemini requests (`appsgenaiserver-pa.clients6.google.com/v1/genai/`).
+  selector; from Stevo's AI Blocklist, MIT, plus a button naming them inside a toolbar or menu
+  bar only: never where the writer's own words show, a tab's name or a spelling suggestion),
+  and `noai-rules.json` blocks Docs' Gemini requests (`appsgenaiserver-pa.clients6.google.com/v1/genai/`;
+  the list blocks it for Drive, Docs is ours: watch for error banners).
   Google and Microsoft rename things: when Austin sees AI again, check the list's latest rules.
   Docs draws some prompts on its page canvas, where no style reaches.
 - The window's own scrollbar and the space outside the root element take no CSS filter: Dark

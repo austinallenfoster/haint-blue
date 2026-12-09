@@ -128,9 +128,12 @@
   // No AI (Austin, 1.81.12: Haint Blue says so, and Gemini showed up in Docs): Gemini's and
   // Copilot's buttons, menus, prompt bars and pop-ups put away, in every look and mode, in every
   // frame. Their places come from Stevo's AI Blocklist (github.com/Stevoisiak/Stevos-AI-Blocklist,
-  // MIT, as of 2026-12-08), plus any button or menu item that names them. The add-on's network
-  // rules (noai-rules.json) also block Docs' Gemini requests, so a prompt left over can't answer.
-  // Docs draws some things on its page canvas, where no style reaches them.
+  // MIT, as of 2026-12-08), plus a button naming them in a toolbar or menu bar: only there, never
+  // where Docs or Word shows the writer's own words (a document's or tab's name, a spelling
+  // suggestion) that might say "Gemini" (QA, 1.81.12). The add-on's network rules
+  // (noai-rules.json) also block Docs' Gemini requests (the list blocks that address for Drive;
+  // Docs is our own addition), so a prompt left over can't answer. Docs draws some things on its
+  // page canvas, where no style reaches them.
   const NO_AI = HOST === "docs.google.com" ? [
     "#docs-sidekick-gen-ai-promo-button-container", "#docs-sidekick-button-container",
     ".superfab-aitextgeneratormenu-button", "#docs-gemini-menu", ".ai-standard-menu-item",
@@ -141,13 +144,13 @@
     ".appsElementsCalloutIsPrimary.appsElementsCalloutAnchorPaddingContainer",
     ".inlineFabBubbleContainerRefineButtonContainer",                  // "Refine" on a selection
     ".building-blocks-sidekick-entrypoint-button", ".building-blocks-promo-container",
-    ":is(button, [role=button], [role=menuitem], [role=tab]):is([aria-label*=\"Gemini\" i], [data-tooltip*=\"Gemini\" i])",
+    ":is(#docs-toolbar-wrapper, #docs-menubar, [role=toolbar], [role=menubar]) :is(button, [role=button]):is([aria-label*=\"Gemini\" i], [data-tooltip*=\"Gemini\" i])",
   ] : (WORD_TOP || WORD_FRAME) ? [
     "#CopilotDABContainer",                                             // the floating Copilot button
     ":has(> * > #CopilotChat-group)",                                   // its ribbon group
     "[aria-label=\"Explore Copilot section.\"]", "[role=region][aria-label=\"Try Copilot\"]",
     "[aria-label=\"copilot\"]",
-    ":is(button, [role=button], [role=menuitem], [role=tab]):is([aria-label*=\"Copilot\" i], [title*=\"Copilot\" i])",
+    ":is([role=toolbar], [role=menubar], [role=tablist]) :is(button, [role=button], [role=tab]):is([aria-label*=\"Copilot\" i], [title*=\"Copilot\" i])",
   ] : [];
   const noAiStyle = document.createElement("style");
   // (One rule each: a selector a browser doesn't know would void a whole list.)

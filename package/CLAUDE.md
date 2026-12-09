@@ -37,6 +37,9 @@ mirror the installed system.
   untitled one into Writing) and closes LibreOffice through its pipe (`--accept`, a file in
   /tmp: the panel's private /tmp can't reach it, so the panel only calls `systemctl`).
   `/run/carrel-writer-closing` keeps carrel-app and carrel-writer from reopening it meanwhile.
+  With LibreOffice's Document Recovery up (a crash, Writer reopened behind another app's
+  screen, never visited) the close does nothing: closing that window means "Discard", and the
+  shutdown's SIGTERM keeps the recovery data. Its log counts what it saved, never names.
 - The panel window closes when sway says the focus went elsewhere (another window, another
   app's screen), not on GTK's focus events: the same on a Mac and in headless tests (no
   keyboard there, so GTK never sees focus). The welcome is exempt. The keyholder's terminal is
@@ -58,6 +61,11 @@ mirror the installed system.
   of its parent), where a popup without a grab didn't show. CI's Writer lab runs Debian 13's
   sway; this workspace has 1.9. The menu is a Gtk.Menu styled as the
   card. After a pick, the typing goes back to the page only if the ghost still has the focus.
+  A click gives the ghost sway's focus, and sway gives a screen back its last focus: "Switch
+  to…" hands the keys to the page before it leaves, and Writer's screen shown with the ghost
+  focused hands them to a floating LibreOffice window (a dialog, the recovery window) or the
+  document (QA, 1.81.12: back on Writer's screen, typing went nowhere). One ghost at a time
+  (a lock in the runtime folder; a newer one makes an older one go).
   Without sway's rules for it loaded (an update before its restart) it doesn't start.
 - The lid: `logind.conf.d/carrel.conf` (suspend on close; `HoldoffTimeoutSec=5s`, so a lid
   closed just after a wake still sleeps: logind's default ignores the lid for 30 s after a

@@ -342,10 +342,13 @@ check_writer_saved_at_restart() {
   # migrate run stalled opening the second new document through the pipe (its window was
   # there, "Untitled 2", but LibreOffice never answered the call); 1.81.2's first run stalled
   # in the same step. On a Mac a document opens with Writer's screen showing.
+  # If it stalls even so (QA, 1.81.12): LibreOffice's own stacks, then whether the call returns
+  # once Writer's screen is shown again. Then the restart from Docs' screen, Writer behind it,
+  # as most restarts and shutdowns are.
   writer_sway "workspace writer" >/dev/null 2>&1; sleep 2
-  vm "sudo -u writer timeout 90 python3 -I -" > "$OUT/writer-typed.txt" 2>&1 <<'PY'
+  vm "cat > /tmp/typing.py" <<'PY'
 import faulthandler, os, sys, time
-faulthandler.dump_traceback_later(75, exit=True)
+faulthandler.dump_traceback_later(170, exit=True)
 def step(s): print("step:", s, flush=True)
 import uno
 from com.sun.star.beans import PropertyValue
@@ -371,11 +374,31 @@ step("another new document")
 new.getText().insertString(new.getText().getEnd(), "Typed before the restart. (untitled)", False)
 print("typed, unsaved:", doc.isModified(), new.isModified())
 PY
-  if ! grep -q "typed, unsaved: True True" "$OUT/writer-typed.txt"; then
+  vm "chmod a+r /tmp/typing.py; sudo -u writer sh -c 'timeout 180 python3 -I /tmp/typing.py < /dev/null > /tmp/writer-typed.txt 2>&1 &'" < /dev/null >/dev/null 2>&1
+  local typed="" t
+  for t in $(seq 1 75); do
+    vm "grep -q 'typed, unsaved: True True' /tmp/writer-typed.txt" 2>/dev/null && { typed=1; break; }
+    sleep 1
+  done
+  if [[ -z $typed ]]; then
     shot writer-typing
     writer_sway "-t get_tree" > "$OUT/sway-tree-writer-typing.json" 2>/dev/null || true
     vm "sudo sh -c 'cat /run/user/\$(id -u writer)/carrel-writer.log; pgrep -a -u writer soffice'" > "$OUT/writer-typing-log.txt" 2>&1 || true
-    flunk "Couldn't type into Writer through its pipe: $(grep '^step:' "$OUT/writer-typed.txt" | tail -n 1) (writer-typed.txt, writer-typing.png)"; return 1; fi
+    # Where LibreOffice is: every thread's stack (eu-stack, installed only now), and the kernel's.
+    vm "sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q elfutils >/dev/null 2>&1; p=\$(pgrep -u writer -x soffice.bin | head -n 1);
+        echo \"soffice.bin \$p\"; sudo eu-stack -p \$p 2>&1 | head -n 400;
+        for t in /proc/\$p/task/*; do echo \"== \$t \$(sudo cat \$t/comm) wchan \$(sudo cat \$t/wchan)\"; sudo cat \$t/stack; done" > "$OUT/writer-typing-stacks.txt" 2>&1 || true
+    writer_sway "workspace writer" >/dev/null 2>&1
+    local after=""
+    for t in $(seq 1 30); do
+      vm "grep -q 'typed, unsaved: True True' /tmp/writer-typed.txt" 2>/dev/null && { after=1; break; }
+      sleep 1
+    done
+    vm "cat /tmp/writer-typed.txt" > "$OUT/writer-typed.txt" 2>&1 || true
+    echo "the call returned after Writer's screen was shown again: ${after:-no} (${t} s)" >> "$OUT/writer-typed.txt"
+    flunk "Couldn't type into Writer through its pipe: $(grep '^step:' "$OUT/writer-typed.txt" | tail -n 1); returned once shown again: ${after:-no} (writer-typed.txt, writer-typing-stacks.txt, writer-typing.png)"; return 1; fi
+  vm "cat /tmp/writer-typed.txt" > "$OUT/writer-typed.txt" 2>&1 || true
+  writer_sway "workspace docs" >/dev/null 2>&1; sleep 2          # restarting from Docs' screen
   vm "$api -d '{}' http://127.0.0.1:8099/api/reboot" >/dev/null 2>&1 || true
   sleep 5
   wait_ssh 300 || { flunk "The machine didn't come back after the panel's Restart"; return 1; }

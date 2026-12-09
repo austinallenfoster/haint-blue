@@ -12,7 +12,17 @@ Updated 2026-12-09. Short and current: what's released, verified, open, waiting.
 ## Versions
 
 - `main`: **1.66** (official, on R2 `latest/`).
-- `test/next`: **1.81.12** (CI green after a rerun of the migrate VM, which first stalled
+- `test/next`: **1.81.13** (CI pending; out ~10 min after the push, still being tested until
+  green): QA's review of 1.81.7–1.81.12. Writer's ghost hands the keys back to the page on
+  "Switch to…" and when Writer's screen shows with it focused; one ghost at a time; its card
+  reads the toolbars' state in the background. The shutdown close leaves LibreOffice's
+  Document Recovery alone (closing it meant "Discard"; the close waited 15 s), and logs counts,
+  not names. Report logs: names with apostrophes or colons taken out whole. No AI: the
+  catch-alls only in toolbars and menu bars (add-on 2.10). Tests: VM types on Writer's screen,
+  catches a stall with LibreOffice's stacks, restarts from Docs' screen; Writer lab: Switch
+  to… then typing, Dark chosen with Docs showing, the recovery at shutdown, the close with
+  Docs showing.
+  1.81.12 (CI green after a rerun of the migrate VM, which first stalled
   typing into Writer through its pipe with Docs' screen showing, the known stall below; Writer
   lab and look-real green; test release): Writer's ghost stays on Writer's screen (Austin, 1.81.11: it went onto Word's and
   Docs' screens, Writer's had none; it moves only while Writer's screen shows, unseen and
@@ -58,6 +68,13 @@ Updated 2026-12-09. Short and current: what's released, verified, open, waiting.
 
 ## Verified
 
+- Locally (1.81.13; sway 1.9 headless, GTK on Python 3.12): the ghost focused (as by a click),
+  Writer's screen left and shown again: the document has the keys; `back_to_writing()` (as
+  "Switch to…" calls it): the document; with a floating LibreOffice window up: that window; a
+  second ghost started: the first goes, one left. The close's recovery check and dialog closing
+  against sample window lists (recovery alone: nothing closed). `report-test.py`: names with an
+  apostrophe or a colon taken out whole. `look-test.sh`: No AI hides Gemini and Copilot, not
+  a tab named "Gemini notes" or a spelling suggestion "Gemini".
 - Locally (1.81.12): Writer's ghost in headless sway 1.9: 1.81.11's, started with Docs'
   screen showing, ended on Docs' screen; 1.81.12's stays on Writer's (unseen on Docs'), is in
   its corner when Writer's shows, stays there through an output change while Word's shows, and
@@ -192,7 +209,9 @@ Updated 2026-12-09. Short and current: what's released, verified, open, waiting.
 
 ## Open, in this order
 
-1. **Next:** Austin on 1.81.12: does Docs still stop
+1. **Next:** 1.81.13's CI (Writer lab: QA's new cases). Then QA on 1.81.13. QA's notes to
+   watch: Docs' Gemini requests blocked on docs.google.com (the list blocks them for Drive
+   only): error banners in Docs? Austin on 1.81.12/13: does Docs still stop
    scrolling after focus mode goes off from the ghost? (His report, 1.81.11, both looks: it
    scrolls while the page loads, then neither the trackpad nor the scrollbar moves it, typing
    works; opening Tabs & outlines lets the scrollbar drag; focus mode again fixes it. Like
@@ -233,9 +252,11 @@ Updated 2026-12-09. Short and current: what's released, verified, open, waiting.
    - Typing into Writer through its pipe in the VM test stalled twice: 1.81.2's first run
      (fresh VM) and 1.81.12's migrate VM, both with Docs' screen showing. 1.81.12's evidence:
      the second new document's window was there ("Untitled 2" on Writer's screen), but
-     `loadComponentFromURL` never returned (75 s). Cause not known. The test now shows Writer's
-     screen first, as when someone types (lands with the next version). The shutdown close
-     opens no windows (saves only; capped at 15 s, and recovery catches it).
+     `loadComponentFromURL` never returned (75 s). Cause not known (QA: no stall in 11 runs on
+     sway 1.9/LO 24.2 with Docs showing). 1.81.13's test types on Writer's screen; on a stall it
+     saves LibreOffice's stacks (eu-stack, the kernel's) and whether the call returns once
+     Writer's screen shows again; then it restarts from Docs' screen. The shutdown close opens
+     no windows (saves only; capped at 15 s, and recovery catches it).
 3. **The first-run tour once in total**: the panel keeps the mark (`/api/tour`, `tour` in
    `/api/look`); 2.3 never showed it (`bg.js` dropped `tour`), fixed in 2.4; on real Docs in
    `look-real` since 1.80; `tests/addon-bg-test.js` now checks the replies offline. Not yet

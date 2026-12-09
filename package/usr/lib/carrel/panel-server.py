@@ -189,7 +189,11 @@ def report_url():
 # Document names in a report's copy of the logs: Writer's log names what it saved ("saved
 # Before the restart.docx", QA on 1.81.6), and a report says nothing written is sent.
 SAVED_NAME = re.compile(r"\b(saved(?: a new document as)?) [^\n]+")
-DOC_NAME = re.compile(r"[^\s:'\"/][^\n:'\"/]*?\.(?:docx?|dotx?|odt|ott|fodt|rtf|txt|md|pdf|html?|epub|pages)\b", re.I)
+# A name may hold apostrophes and colons ("Grandma's recipes.docx", "Ch. 1: Home.odt"): from the
+# last slash, or the line's first character after a space, to the extension. (Before 1.81.13 it
+# stopped at an apostrophe or colon and left the start of the name: QA, 1.81.12.) It can take a
+# log line's start with it; never a name's.
+DOC_NAME = re.compile(r"[^\s/\"][^\n/\"]*?\.(?:docx?|dotx?|odt|ott|fodt|rtf|txt|md|pdf|html?|epub|pages)\b", re.I)
 
 
 def without_names(text):

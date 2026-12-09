@@ -296,6 +296,41 @@ print(g.toolbars_showing())
 PY
 )
   [[ $back == True ]] && ok "Its Focus mode row, clicked: the toolbars back" || bad "Clicking the Focus mode row didn't bring the toolbars back ($back; ghost-4-row.png)"
+  # "Switch to…" from its card, then back on Writer's screen: typing lands in the document (QA,
+  # 1.81.12: the click gave the ghost sway's focus, the screen got it back on return, and
+  # typing went nowhere). The card's last row is the last app, its bottom 16 px above the
+  # ghost (the card's padding and its gap). carrel-switch here only shows that app's screen.
+  printf '#!/bin/sh\nswaymsg "workspace $1" >/dev/null\n' > /usr/lib/carrel/bin/carrel-switch
+  chmod 755 /usr/lib/carrel/bin/carrel-switch
+  read -r gx gy <<<"$(asw "swaymsg -t get_tree" | python3 -c '
+import json, sys
+def w(n):
+    if n.get("app_id") == "io.carrel.writer-ghost": r = n["rect"]; print(r["x"] + r["width"] // 2, r["y"] + r["height"] // 2); return True
+    return any(w(c) for c in n.get("nodes", []) + n.get("floating_nodes", []))
+w(json.load(sys.stdin))')"
+  asw "swaymsg seat seat0 cursor set $gx $gy" >/dev/null; sleep 0.5
+  click; sleep 1.5; shot ghost-6-menu-again
+  asw "swaymsg seat seat0 cursor set $((gx - 90)) $((gy - 20 - 16 - 16))" >/dev/null; sleep 0.5
+  click; sleep 2
+  went=$(asw "swaymsg -t get_workspaces" | python3 -c 'import json,sys; print(next(w["name"] for w in json.load(sys.stdin) if w["focused"]))')
+  asw "swaymsg workspace writer" >/dev/null; sleep 2
+  su writer -c "XDG_RUNTIME_DIR=$XR WAYLAND_DISPLAY=$WD wlrctl keyboard type Kq7Haint" >/dev/null 2>&1; sleep 2
+  landed=$(su writer -c "HOME=$H XDG_RUNTIME_DIR=$XR python3 -I -" 2>/dev/null <<'PY'
+import uno
+local = uno.getComponentContext()
+ctx = local.ServiceManager.createInstanceWithContext("com.sun.star.bridge.UnoUrlResolver", local).resolve(
+    "uno:pipe,name=carrel-writer;urp;StarOffice.ComponentContext")
+desktop = ctx.ServiceManager.createInstanceWithContext("com.sun.star.frame.Desktop", ctx)
+docs = desktop.getComponents().createEnumeration(); found = False
+while docs.hasMoreElements():
+    d = docs.nextElement()
+    found = found or (hasattr(d, "getText") and "Kq7Haint" in d.getText().getString())
+print(found)
+PY
+)
+  echo "Switch to… went to: $went; typed after coming back, in a document: $landed" > "$OUT/ghost-switch-typing.txt"
+  if [[ $went != writer && $landed == True ]]; then ok "Switch to… from the ghost, then back on Writer's screen: typing lands in the document ($went and back)"
+  else bad "After Switch to… from the ghost and back, typing didn't land in the document (ghost-switch-typing.txt, ghost-6-menu-again.png)"; fi
 else bad "No ghost window to click"; fi
 kill "$STUB" 2>/dev/null; pkill -f "wlrctl pointer"
 
@@ -374,6 +409,15 @@ p0=$(bright live-0-paper "$page"); p1=$(bright live-1-dark "$page"); p2=$(bright
 grep -E "look (dark|paper) \(from the panel\)|couldn't change" "$XR/carrel-writer.log" > "$OUT/live-look.txt"
 if (( p0 > 60 && p1 < 40 && p2 > 60 )); then ok "Writer follows the panel's look while open: Paper $p0%, Dark $p1%, Paper again $p2% bright"
 else bad "Writer didn't follow the panel's look while open (Paper $p0%, Dark $p1%, Paper again $p2%; live-look.txt, live-*.png)"; fi
+# The same with another app's screen showing, as from the panel over Docs (QA, 1.81.12): the
+# hidden Writer takes Dark, and its page is dark when its screen shows.
+asw "swaymsg workspace docs" >/dev/null; sleep 1
+echo dark > /var/lib/carrel/look; sleep 6
+asw "swaymsg workspace writer" >/dev/null; sleep 2; shot live-5-dark-while-hidden
+p5=$(bright live-5-dark-while-hidden "$page")
+echo paper > /var/lib/carrel/look; sleep 5
+(( p5 < 40 )) && ok "Dark chosen while Docs' screen showed: Writer's page dark when its screen shows ($p5% bright)" \
+  || bad "Dark chosen while Docs' screen showed: Writer's page isn't dark ($p5% bright; live-5-dark-while-hidden.png)"
 echo off > /var/lib/carrel/focus; sleep 4
 off_bars=$(helper_says toolbars_showing); off_ghost=$(has_ghost); shot live-3-focus-off
 echo on > /var/lib/carrel/focus; sleep 5
@@ -486,11 +530,41 @@ in_docx() { unzip -p "$1" word/document.xml 2>/dev/null | grep -q "$2"; }
 recovery_up() {   # within $1 s: a LibreOffice window that isn't a document (the recovery window)
   local w; for _ in $(seq 1 "$1"); do w=$(windows); grep -q "^soffice" <<<"$w" && return 0; sleep 1; done; return 1
 }
+# After a crash, Writer reopened behind Docs' screen and never visited, then a shutdown (QA,
+# 1.81.12: closing LibreOffice's recovery window means "Discard"; the close waited its full
+# 15 s): the close leaves LibreOffice as it is, at once, and the next start offers the
+# recovery again.
+pkill -u writer -f "carrel-writer$"; pkill -9 -u writer -f soffice.bin; sleep 1
+asw "swaymsg workspace writer" >/dev/null
+start_writer; sleep 15
+type_into "Typed before the crash." > "$OUT/typed-crash.txt" 2>&1
+pkill -SEGV -u writer -f soffice.bin; sleep 8; pkill -9 -u writer -f soffice.bin; sleep 1
+pkill -u writer -f "carrel-writer$"; sleep 1
+asw "swaymsg workspace docs" >/dev/null
+start_writer
+if recovery_up 40; then
+  sleep 3; windows > "$OUT/recovery-close.txt"; t0=$SECONDS
+  su writer -c "HOME=$H XDG_RUNTIME_DIR=$XR python3 -I $SRC/package/usr/lib/carrel/bin/carrel-writer-close"
+  took=$((SECONDS - t0)); left=$(windows | grep -c "^soffice" || true)
+  grep -a "document recovery is waiting" "$XR/carrel-writer.log" | tail -n 1 >> "$OUT/recovery-close.txt"
+  pkill -TERM -u writer -f soffice.bin; sleep 3
+  pkill -u writer -f "carrel-writer$"; pkill -9 -u writer -f soffice.bin; sleep 1
+  start_writer
+  if recovery_up 40; then again=yes; else again=no; fi
+  echo "close took ${took} s, recovery windows left: $left, offered again next start: $again" >> "$OUT/recovery-close.txt"
+  if (( took < 5 && left >= 1 )) && [[ $again == yes ]] && grep -q "recovery is waiting" "$OUT/recovery-close.txt"; then
+    ok "After a crash, Writer behind Docs: the shutdown leaves its recovery alone ($took s), offered again next start"
+  else bad "After a crash, Writer behind Docs: the shutdown discarded or waited on the recovery (recovery-close.txt)"; fi
+else bad "After a crash (for the shutdown case): no recovery window within 40 s"; fi
+
+# (Then everything typed is saved, with Docs' screen showing, as most shutdowns are.)
 pkill -u writer -f "carrel-writer$"; pkill -9 -u writer -f soffice.bin; sleep 1
 sed -i '/oor:path="\/org.openoffice.Office.Recovery/d' "$H/.config/carrel-writer/user/registrymodifications.xcu"
 rm -rf "$H/.config/carrel-writer/user/backup"; rm -f "$H"/Writing/Untitled*.docx
+asw "swaymsg workspace writer" >/dev/null
 start_writer; sleep 15
 type_into "Typed before the restart." > "$OUT/typed.txt" 2>&1
+asw "swaymsg workspace docs" >/dev/null; sleep 1
 su writer -c "HOME=$H XDG_RUNTIME_DIR=$XR python3 -I $SRC/package/usr/lib/carrel/bin/carrel-writer-close"
 pkill -TERM -u writer -f soffice.bin; sleep 3
 untitled=$(ls "$H"/Writing/Untitled*.docx 2>/dev/null | head -n 1)

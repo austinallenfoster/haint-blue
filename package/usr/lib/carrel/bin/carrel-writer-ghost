@@ -19,9 +19,11 @@ in focus mode). It talks to LibreOffice through its pipe (--accept, as carrel-wr
 does); the panel's focus setting is left as it is, and comes back at Writer's next start (as
 in Docs and Word, where the ghost's toolbar is for that page).
 """
+import fcntl
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
 import threading
@@ -150,6 +152,21 @@ def workspace_showing(name):
         return any(w.get("name") == name and w.get("visible") for w in json.loads(swaymsg("-t", "get_workspaces")))
     except ValueError:
         return False
+
+
+def back_to_writing():
+    """If the ghost holds sway's focus, the keys go back to Writer: a floating LibreOffice window
+    on its screen if one is up (a dialog, or the recovery window after a crash: with only it and
+    the ghost there, sway focused the ghost), else the document."""
+    if not ghost_focused():
+        return
+    try:
+        r = subprocess.run(["swaymsg", '[app_id="^(libreoffice-|soffice$)" floating workspace="^writer$"] focus'],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
+        if r.returncode != 0:
+            swaymsg("focus tiling")
+    except (OSError, subprocess.TimeoutExpired):
+        pass
 
 
 def ghost_focused():
@@ -363,6 +380,9 @@ class Ghost(Gtk.Window):
         super().__init__(title="Haint Blue")
         self.hover, self.lifted, self.quiet, self.placed = False, False, False, False
         self.menu, self.menu_closed = None, 0.0
+        # Whether Writer's toolbars show, as last read in the background (the card's switch):
+        # asking LibreOffice as the card opens held GTK up while LibreOffice was busy (QA, 1.81.12).
+        self.toolbars = None
         self.set_default_size(SIZE, SIZE)
         self.set_resizable(False)
         self.set_decorated(False)
@@ -377,7 +397,7 @@ class Ghost(Gtk.Window):
                         Gdk.EventMask.LEAVE_NOTIFY_MASK)
         area.connect("draw", self.draw)
         area.connect("size-allocate", self.input_until_placed)
-        area.connect("enter-notify-event", lambda *_: self.set_hover(True))
+        area.connect("enter-notify-event", lambda *_: (self.read_toolbars(), self.set_hover(True)))
         area.connect("leave-notify-event", self.left)
         area.connect("button-press-event", self.clicked)
         self.area = area
@@ -385,6 +405,14 @@ class Ghost(Gtk.Window):
         self.label = Label(self)
         self.connect("map-event", lambda *_: GLib.timeout_add(300, self.place))
         threading.Thread(target=self.follow_sway, daemon=True).start()
+        self.read_toolbars()
+
+    def read_toolbars(self):
+        def work():
+            showing = toolbars_showing()
+            if showing is not None:
+                self.toolbars = showing
+        threading.Thread(target=work, daemon=True).start()
 
     def input_until_placed(self, *_):
         """Until it's in its corner, the ghost takes no clicks (it isn't drawn either): sway
@@ -476,6 +504,9 @@ class Ghost(Gtk.Window):
                     continue
                 if isinstance(event, dict) and "success" not in event:     # (not the reply)
                     GLib.idle_add(self.place)
+                    # Writer's screen shown with the ghost holding the keys: the page gets them.
+                    if event.get("change") == "focus" and (event.get("current") or {}).get("name") == WORKSPACE:
+                        back_to_writing()
         except OSError:
             pass
 
@@ -498,7 +529,7 @@ class Ghost(Gtk.Window):
         menu.get_style_context().add_class("haint")
         menu.set_reserve_toggle_size(False)
         menu.set_size_request(236, -1)                 # the web card's min-width
-        showing = toolbars_showing()
+        showing = self.toolbars
         on = not showing if showing is not None else focus_setting()
         focus = menu_row("Focus mode", "Just the page" if on else "Toolbar showing", switch=on)
         focus.connect("activate", lambda *_: self.picked(lambda: self.set_toolbars(on)))
@@ -530,6 +561,11 @@ class Ghost(Gtk.Window):
 
     def picked(self, act, dialog=False, elsewhere=False):
         self.pick = (dialog, elsewhere)
+        if elsewhere:
+            # Clicking the ghost gave it sway's focus, and sway gives a screen back its last
+            # focus: the keys must be on the page before we leave, or back on Writer's screen
+            # typing goes nowhere (QA, 1.81.12).
+            back_to_writing()
         act()
 
     def menu_gone(self, menu):
@@ -545,20 +581,56 @@ class Ghost(Gtk.Window):
         show = on                                  # the switch was on: turning focus mode off
         def work():
             show_toolbars(show)
+            self.toolbars = show
             self.lifted = show                     # clear of the status bar's zoom while it shows
             GLib.idle_add(self.place)
         threading.Thread(target=work, daemon=True).start()
 
     @staticmethod
     def back_to_writing():
-        if ghost_focused():
-            swaymsg("focus tiling")                # the document, not the ghost
+        back_to_writing()
         return False
+
+
+def only_ghost():
+    """One ghost at a time (QA, 1.81.12: one left from a carrel-writer that was killed would sit
+    under the new one). The newest stays: carrel-writer stops the old one as it starts a new one,
+    so a ghost still holding the lock after a second is left over, and goes. Returns the lock's
+    file descriptor (kept open while the ghost runs), or None."""
+    run = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
+    try:
+        fd = os.open(os.path.join(run, "carrel-writer-ghost.lock"), os.O_RDWR | os.O_CREAT, 0o600)
+    except OSError:
+        return None
+    for i in range(40):
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            break
+        except BlockingIOError:
+            if i == 10:
+                try:
+                    pid = int(os.pread(fd, 16, 0).decode().strip() or 0)
+                    with open(f"/proc/{pid}/cmdline", "rb") as f:
+                        if pid and b"carrel-writer-ghost" in f.read():
+                            os.kill(pid, signal.SIGTERM)
+                            log(f"An older ghost ({pid}) was still here: it goes")
+                except (OSError, ValueError):
+                    pass
+            time.sleep(0.1)
+    else:
+        return None
+    os.ftruncate(fd, 0)
+    os.pwrite(fd, str(os.getpid()).encode(), 0)
+    return fd
 
 
 def main():
     if not focus_setting():
         return 0                             # as on the web: the ghost is for focus mode
+    lock = only_ghost()
+    if lock is None:
+        log("Another ghost wouldn't go: this one doesn't start")
+        return 0
     if not sway_has_rules():
         log("sway's rules for the ghost aren't loaded yet (an update waiting for its restart): no ghost")
         return 0

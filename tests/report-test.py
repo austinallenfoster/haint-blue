@@ -146,6 +146,13 @@ names = p.without_names("10:01 closing for the shutdown: saved Before the restar
                         "10:03 starting Writer (look dark, focus on, no network)")
 check("Before the restart" not in names and "My Novel" not in names and "starting Writer (look dark" in names,
       "document names are taken out of the logs, the rest kept")
+# Names with an apostrophe or a colon (QA, 1.81.12: "Grandma'<a document>"), curly quotes too.
+names = p.without_names("10:04 opened /home/writer/Writing/Grandma's recipes.docx\n"
+                        "10:05 a window: Ch. 1: Home.odt \u2014 LibreOffice Writer\n"
+                        "10:06 opened Grandma\u2019s letters.odt\n"
+                        "10:07 focus on (from the panel)")
+check("Grandma" not in names and "Ch. 1" not in names and "Home" not in names and "focus on (from the panel)" in names,
+      "names with an apostrophe or a colon are taken out whole")
 check(not any("greetd" in a for a in ran if a[0] == "journalctl"), "the session's own log isn't sent")
 
 # A half-written report is kept as it's typed (the panel closes when you click away) and goes
