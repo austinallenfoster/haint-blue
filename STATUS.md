@@ -161,8 +161,10 @@ Updated 2026-12-08. Short and current: what's released, verified, open, waiting.
    "Suspending" (logind's default 30 s hold-off after a wake), 20:24:42 opened again: never
    slept; he saw the logo stay lit. Nothing holds sleep (only delay locks). s2idle;
    `/proc/acpi/wakeup`: LID0 and XHC1 (USB keyboard and trackpad: why a click wakes it)
-   enabled. Lid-open wake: his 20:24:31 "Lid opened" came just before the resume finished;
-   ask whether opening alone woke it.
+   enabled. Lid-open wake: it doesn't (Austin: "I had to click"; logind's "Lid opened" is
+   the kernel's re-read after the click's wake). Waiting on his before/after of the ACPI GPE
+   counters across a sleep with the lid opened, then a click, plus the kernel's wake lines:
+   does the lid's GPE fire while asleep (and not count as a wake), or not at all?
    Austin: bind the Worker's `LIMITS` KV and paste the new `worker.js` (it refuses reports
    without the binding; README step 5), then send a test report from a Mac. Then Austin on the Macs: Dark in all three apps (Writer's after it reopens); a
    report, online and offline (it goes once back on Wi-Fi). And 1.81.3's: the panel closes
