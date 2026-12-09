@@ -296,10 +296,12 @@ print(g.toolbars_showing())
 PY
 )
   [[ $back == True ]] && ok "Its Focus mode row, clicked: the toolbars back" || bad "Clicking the Focus mode row didn't bring the toolbars back ($back; ghost-4-row.png)"
-  # "Switch to…" from its card, then back on Writer's screen: typing lands in the document (QA,
+  # "Switch to…" from its card, then back on Writer's screen: the keys are the document's (QA,
   # 1.81.12: the click gave the ghost sway's focus, the screen got it back on return, and
-  # typing went nowhere). The card's last row is the last app, its bottom 16 px above the
-  # ghost (the card's padding and its gap). carrel-switch here only shows that app's screen.
+  # typing went nowhere). Read from sway's focus (a virtual keyboard types nothing into GTK
+  # windows in a headless sway, here or locally). The card's last row is the last app, its
+  # bottom 16 px above the ghost (the card's padding and its gap). carrel-switch here only
+  # shows that app's screen.
   printf '#!/bin/sh\nswaymsg "workspace $1" >/dev/null\n' > /usr/lib/carrel/bin/carrel-switch
   chmod 755 /usr/lib/carrel/bin/carrel-switch
   read -r gx gy <<<"$(asw "swaymsg -t get_tree" | python3 -c '
@@ -309,28 +311,20 @@ def w(n):
     return any(w(c) for c in n.get("nodes", []) + n.get("floating_nodes", []))
 w(json.load(sys.stdin))')"
   asw "swaymsg seat seat0 cursor set $gx $gy" >/dev/null; sleep 0.5
-  click; sleep 1.5; shot ghost-6-menu-again
+  focus_now() { asw "swaymsg -t get_tree" | python3 -c '
+import json, sys
+def w(n):
+    if n.get("focused"): print(n.get("app_id") or n.get("type")); return True
+    return any(w(c) for c in n.get("nodes", []) + n.get("floating_nodes", []))
+w(json.load(sys.stdin))'; }
+  click; sleep 1.5; shot ghost-6-menu-again; clicked=$(focus_now)
   asw "swaymsg seat seat0 cursor set $((gx - 90)) $((gy - 20 - 16 - 16))" >/dev/null; sleep 0.5
   click; sleep 2
   went=$(asw "swaymsg -t get_workspaces" | python3 -c 'import json,sys; print(next(w["name"] for w in json.load(sys.stdin) if w["focused"]))')
-  asw "swaymsg workspace writer" >/dev/null; sleep 2
-  su writer -c "XDG_RUNTIME_DIR=$XR WAYLAND_DISPLAY=$WD wlrctl keyboard type Kq7Haint" >/dev/null 2>&1; sleep 2
-  landed=$(su writer -c "HOME=$H XDG_RUNTIME_DIR=$XR python3 -I -" 2>/dev/null <<'PY'
-import uno
-local = uno.getComponentContext()
-ctx = local.ServiceManager.createInstanceWithContext("com.sun.star.bridge.UnoUrlResolver", local).resolve(
-    "uno:pipe,name=carrel-writer;urp;StarOffice.ComponentContext")
-desktop = ctx.ServiceManager.createInstanceWithContext("com.sun.star.frame.Desktop", ctx)
-docs = desktop.getComponents().createEnumeration(); found = False
-while docs.hasMoreElements():
-    d = docs.nextElement()
-    found = found or (hasattr(d, "getText") and "Kq7Haint" in d.getText().getString())
-print(found)
-PY
-)
-  echo "Switch to… went to: $went; typed after coming back, in a document: $landed" > "$OUT/ghost-switch-typing.txt"
-  if [[ $went != writer && $landed == True ]]; then ok "Switch to… from the ghost, then back on Writer's screen: typing lands in the document ($went and back)"
-  else bad "After Switch to… from the ghost and back, typing didn't land in the document (ghost-switch-typing.txt, ghost-6-menu-again.png)"; fi
+  asw "swaymsg workspace writer" >/dev/null; sleep 2; back=$(focus_now)
+  echo "focus with the card open: $clicked; Switch to… went to: $went; focus back on Writer's screen: $back" > "$OUT/ghost-switch-typing.txt"
+  if [[ $went != writer && $back == libreoffice-* ]]; then ok "Switch to… from the ghost, then back on Writer's screen: the keys are the document's ($back; with the card open: $clicked)"
+  else bad "After Switch to… from the ghost and back, the keys aren't the document's (ghost-switch-typing.txt, ghost-6-menu-again.png)"; fi
 else bad "No ghost window to click"; fi
 kill "$STUB" 2>/dev/null; pkill -f "wlrctl pointer"
 
