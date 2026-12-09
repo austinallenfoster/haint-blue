@@ -151,11 +151,11 @@
 <div id="tab-settings" hidden>
   <section id="looksec">
     <h2><span>How the writing apps look</span></h2>
-    <div class="seg" id="lookseg"><button data-look="paper">Paper</button><button data-look="color">Color</button><button data-look="dark">Dark</button></div>
+    <div class="seg" id="lookseg"><button data-look="paper">Paper</button><button data-look="dark">Dark</button></div>
     <p class="meta wrap" id="lookhint"></p>
     <h2><span>Focus mode</span></h2>
     <div class="seg" id="focusseg"><button data-focus="true">On: just the page</button><button data-focus="false">Off: the apps as usual</button></div>
-    <p class="meta wrap">In focus mode, the little ghost at the bottom right of Docs and Word opens a small menu: the toolbar back, all your documents, and your other apps. Writer has the same ghost. <kbd>⌘</kbd><kbd>⌥</kbd><kbd>E</kbd> switches between Paper and Color.</p>
+    <p class="meta wrap">In focus mode, the little ghost at the bottom right of Docs and Word opens a small menu: the toolbar back, all your documents, and your other apps. Writer has the same ghost. <kbd>⌘</kbd><kbd>⌥</kbd><kbd>E</kbd> switches between Paper and Dark.</p>
   </section>
   <section id="clocksec">
     <h2><span>Time zone</span></h2>
@@ -279,7 +279,7 @@
     <h2><span>Haint Blue</span></h2>
     <table class="keys">
       <tr><td><kbd>⌘</kbd><kbd>⌥</kbd><kbd>W</kbd></td><td>Open or close this panel (Wi-Fi, Bluetooth, shortcuts)</td></tr>
-      <tr><td><kbd>⌘</kbd><kbd>⌥</kbd><kbd>E</kbd></td><td>Switch the look: Paper or Color</td></tr>
+      <tr><td><kbd>⌘</kbd><kbd>⌥</kbd><kbd>E</kbd></td><td>Switch the look: Paper or Dark</td></tr>
       <tr class="multi"><td><kbd>⌘</kbd><kbd>Tab</kbd></td><td>Switch to your other writing app (or click its name in the top bar)</td></tr>
       <tr><td><kbd>Esc</kbd></td><td>Close this panel</td></tr>
       <tr><td><kbd>⌘</kbd><kbd>W</kbd></td><td>Close the document and go back to the app's home page (it reopens by itself)</td></tr>
@@ -593,7 +593,7 @@ function homeLook(lk) {
   $("tv-focus").textContent = lk.focus ? "On: just the page" : "Off";
   $("t-focus").classList.toggle("on", !!lk.focus);
   $("tv-look").textContent = LOOK_NAMES[lk.look] || lk.look;
-  $("t-look").classList.toggle("on", lk.look !== "color");
+  $("t-look").classList.toggle("on", lk.look === "dark");
   $("rv-look").textContent = (LOOK_NAMES[lk.look] || lk.look) + (lk.focus ? " · focus on" : "");
 }
 function homeTime(tz) { $("rv-time").textContent = (tz.timezone || "").split("/").pop().replace(/_/g, " "); }
@@ -607,7 +607,7 @@ function homeBT(b) {
 }
 $("t-focus").onclick = async () => { const l = await api("/api/look").catch(() => ({})); await setLook({ focus: !l.focus }); refreshHome(); };
 $("t-look").onclick = async () => {
-  const order = ["paper", "color", "dark"];
+  const order = ["paper", "dark"];
   const l = await api("/api/look").catch(() => ({}));
   await setLook({ look: order[(order.indexOf(l.look) + 1) % order.length] });
   refreshHome();
@@ -972,10 +972,9 @@ confirmButton("restart", "Restart", "Click again to restart", "Restarting…", "
 // ---- how Docs and Word look (the browser add-on draws it) and focus mode
 const LOOK_HINTS = {
   paper: "Grayscale like e-ink, with Haint Blue wherever the app uses color, on a warm screen.",
-  color: "Docs and Word in their usual colors.",
-  dark: "Light words on a dark page in Docs, Word and Writer, on a warm screen: easy on the eyes at night.",
+  dark: "Paper's grays and Haint Blue, light words on a dark page, on a warm screen: easy on the eyes at night. The start and shut-down screens go dark too.",
 };
-const LOOK_NAMES = { haint: "Paper", paper: "Paper", color: "Color", dark: "Dark" };
+const LOOK_NAMES = { haint: "Paper", paper: "Paper", color: "Paper", dark: "Dark" };
 function showLook(l) {
   document.querySelectorAll("#lookseg button").forEach((b) => b.classList.toggle("on", b.dataset.look === l.look));
   document.querySelectorAll("#focusseg button").forEach((b) => b.classList.toggle("on", b.dataset.focus === String(l.focus)));
@@ -993,7 +992,7 @@ async function setLook(change) {
 document.querySelectorAll("#lookseg button").forEach((b) => (b.onclick = () => setLook({ look: b.dataset.look })));
 document.querySelectorAll("#focusseg button").forEach((b) => (b.onclick = () => setLook({ focus: b.dataset.focus === "true" })));
 $("paper").onclick = async () => {
-  const order = ["paper", "color", "dark"];
+  const order = ["paper", "dark"];
   let l = {};
   try { l = await api("/api/look"); } catch (e) {}
   await setLook({ look: order[(order.indexOf(l.look) + 1) % order.length] });

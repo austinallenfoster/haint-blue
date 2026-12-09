@@ -4,6 +4,7 @@ on:
     branches: ["test/**", "writer-dev"]
     paths: ["package/usr/lib/carrel/bin/carrel-writer", "package/usr/lib/carrel/bin/carrel-writer-ghost",
             "package/usr/lib/carrel/bin/carrel-writer-close", "package/usr/lib/carrel/bin/carrel-writer-tabs",
+            "package/usr/lib/carrel/bin/carrel-panel-place",
             "package/usr/lib/carrel/apps/writer.conf", "package/usr/lib/carrel/sway.conf",
             "package/usr/lib/libreoffice/**", "tests/writer-lab.sh", ".github/workflows/writer-lab.yml"]
   workflow_dispatch:

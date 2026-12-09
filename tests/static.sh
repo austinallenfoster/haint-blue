@@ -78,6 +78,18 @@ check addon_parses
 # API (look-test.sh fakes these replies: 2.3 dropped the panel's `tour`, and the tour never showed).
 addon_bg() { command -v node >/dev/null || { echo "  (no node: skipped)"; return 0; }; node tests/addon-bg-test.js; }
 check addon_bg
+# The looks (1.81.11): Paper and Dark only; a Mac left on Color, or anything still asking for
+# it, gets Paper.
+panel_looks() {
+  CARREL_LIB_DIR="$P/usr/lib/carrel" CARREL_STATE_DIR=$(mktemp -d) python3 -I -B -c 'import importlib.util as u, sys
+s = u.spec_from_file_location("panel", sys.argv[1]); m = u.module_from_spec(s); s.loader.exec_module(m)
+assert m.look_status()["looks"] == ["paper", "dark"], m.look_status()
+assert m.set_look({"look": "dark"})["look"] == "dark"
+assert m.set_look({"look": "color"})["look"] == "paper"
+m._write_state(m.LOOK_FILE, "color")
+assert m.look_status()["look"] == "paper"' "$P/usr/lib/carrel/panel-server.py"
+}
+check panel_looks
 # The shipped add-on's version, as the panel and carrel-addon-ready read it (1.76's first try
 # read <?xml version='1.0'?> instead, so neither would have done anything), and
 # carrel-addon-ready fetching it only for a profile with an older one.
@@ -168,6 +180,7 @@ step "Power-on screens (carrel-boot-screen, at the 11\" and 13\" Airs' sizes)"
 for size in 1366x768 1440x900; do
   check env CARREL_BOOT_PARTS="$P/usr/share/carrel/boot" python3 "$P/usr/lib/carrel/bin/carrel-boot-screen" --size "$size" --out "${TMPDIR:-/tmp}/carrel-boot-$size"
   check test -s "${TMPDIR:-/tmp}/carrel-boot-$size/splash.png"
+  check test -s "${TMPDIR:-/tmp}/carrel-boot-$size/logo-screen-dark.rgb"   # the Dark look's startup picture
   check grep -q "boot_menu" "${TMPDIR:-/tmp}/carrel-boot-$size/theme.txt"
 done
 

@@ -55,10 +55,12 @@ RUN_DIR = os.environ.get("CARREL_RUN_DIR", "/run/carrel")
 PORTAL_FLAG = os.path.join(RUN_DIR, "portal-request")
 STATE_DIR = os.environ.get("CARREL_STATE_DIR", "/var/lib/carrel")
 PAPER_FILE = os.path.join(STATE_DIR, "paper-mode")   # before 1.12: "on" = the paper look
-LOOK_FILE = os.path.join(STATE_DIR, "look")           # paper, color or dark
+LOOK_FILE = os.path.join(STATE_DIR, "look")           # paper or dark (color before 1.81.11)
 FOCUS_FILE = os.path.join(STATE_DIR, "focus")         # on: Docs and Word show just the page
 TOUR_FILE = os.path.join(STATE_DIR, "tour-seen")      # the focus-mode tour was shown (once, any app)
-LOOKS = ("paper", "color", "dark")
+# Paper and Dark (Austin, 1.81.11: Color "adds nothing"). A Mac left on Color, and anything
+# still asking for it (an older add-on, carrel.conf's LOOK), gets Paper.
+LOOKS = ("paper", "dark")
 ALLOWED_HOSTS = {f"127.0.0.1:{PORT}", f"localhost:{PORT}"}
 APPS_DIR = os.environ.get("CARREL_APPS_DIR", os.path.join(LIB_DIR, "apps"))
 DEFAULT_APP_FILE = os.path.join(STATE_DIR, "default-app")
@@ -986,9 +988,9 @@ def _write_state(path, value):
 
 
 def look_status():
-    """How Docs and Word look (the browser add-on asks every two seconds): paper (grayscale
-    with Haint Blue accents, and a warm screen) or color (as they come); and focus mode (just
-    the page, no toolbars). The old "haint" look is paper now."""
+    """How the writing apps look (the browser add-on asks every two seconds): paper (grayscale
+    with Haint Blue accents, and a warm screen) or dark (the same, light for dark); and focus
+    mode (just the page, no toolbars). The old "haint" look, and "color", are paper now."""
     look = _read_state(LOOK_FILE, "paper")
     if look not in LOOKS:
         look = "paper"
@@ -1009,7 +1011,7 @@ def addon_version():
 
 def set_look(body):
     if "look" in body:
-        if body["look"] == "haint":
+        if body["look"] in ("haint", "color"):
             body = dict(body, look="paper")
         if body["look"] not in LOOKS:
             return {"ok": False, "error": "Unknown look."}

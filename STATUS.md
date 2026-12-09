@@ -12,7 +12,14 @@ Updated 2026-12-09. Short and current: what's released, verified, open, waiting.
 ## Versions
 
 - `main`: **1.66** (official, on R2 `latest/`).
-- `test/next`: **1.81.10** (CI green, test release): the lid sleeps when closed just after a wake (logind's hold-off 5 s, not 30; takes
+- `test/next`: **1.81.11** (CI pending; out ~10 min after the push, still being tested until
+  green): Austin's last three for 2.0. Two looks, Paper and Dark (Color gone; a Mac on Color
+  gets Paper); Dark is Paper light for dark (Docs and Word: grays and Haint Blue only, add-on
+  2.8); in Dark the screen around the apps goes dark (sway's background and edges) and so do
+  the startup and shut-down screens (each look's picture from carrel-boot-screen; the shut-down
+  screen follows a change at once through sway's new `startup_cover picture`, the startup ones
+  from the next start); the startup progress in dark colors; Writer's ghost opens in its corner
+  (it showed in the middle for a second first). 1.81.10 (CI green, test release): the lid sleeps when closed just after a wake (logind's hold-off 5 s, not 30; takes
   effect at the next restart after the update). 1.81.9 (CI green, Writer lab green): the open Writer follows the panel's look and focus mode (Austin on the 11", 1.81.8:
   Dark to Paper changed Docs and Word, Writer only at its next start); no forced GTK theme.
   1.81.8 (CI green, confirmed on Austin's Mac but for that; Writer lab green with two fixes to the lab itself, run on
@@ -44,6 +51,16 @@ Updated 2026-12-09. Short and current: what's released, verified, open, waiting.
 
 ## Verified
 
+- Locally (1.81.11): the add-on's Dark in headless Chrome, read back pixel by pixel: white
+  #1f1f1f, black #d1d1d1, Docs' link blue #6c94a0, its selection blue #354c52, red #979797,
+  green #8b8b8b (Paper: #ffffff, #141414, #457989, #b0cfd7, #616161, #717171); a page
+  shorter than the window dark to the bottom; `look-test.sh` all ok. `carrel-paper` in headless
+  sway 1.9: the background goes from the paper logo page to the dark one and back (Color reads
+  as Paper), once per change. The sway patch applies to sway 1.10.1 (`patch -F0`; CI builds
+  it). carrel-splash picks `logo-screen-dark.rgb` only for "dark" with the picture there
+  (compiled with -Werror). Writer's ghost filmed starting in headless sway 1.9: in the middle
+  for 7 frames, then the corner, without carrel-panel-place's rule; in the corner from its
+  first frame with it.
 - In CI (1.81.10): main CI green; both VMs read logind's `HoldoffTimeoutUSec` as 5 s.
 - In CI (1.81.9): main CI green (both VMs, both installers).
 - In CI (1.81.9, Writer lab, LibreOffice 26.8.3): the open Writer follows the panel's look
@@ -155,12 +172,19 @@ Updated 2026-12-09. Short and current: what's released, verified, open, waiting.
 
 ## Open, in this order
 
-1. **Next:** Austin testing 1.81.10 on the 11" (2026-12-09), after the update and a
-   restart: close the lid a few seconds after a wake: asleep within 5 s (the Apple logo goes
-   dark). Austin: "Click to wake is fine for now as long as the 5 second sleeping works"
-   (lid-open wake parked, under Later). His log
-   (1.81.8): 20:24:32 woke, 20:24:33 "Lid closed" with no "Suspending" (logind's default
-   30 s hold-off after a wake), 20:24:42 opened again: never slept.
+1. **Next:** 1.81.11's CI (VM: Dark's shut-down screen and progress; Writer lab: the ghost's
+   first frames; look-real: Dark in grays and Haint Blue on real Docs and Word). Then Austin on
+   a Mac, after the update and a restart: the panel shows Paper and Dark only, ⌘⌥E switches
+   them; Dark in Docs, Word and Writer (grays, Haint Blue links and selections); the
+   background behind the apps dark; Shut down or Restart in Dark: the logo on dark gray going
+   down and coming up (from the splash on); Writer's ghost straight in its corner at Writer's
+   first open. Then QA, then Austin's okay to merge 2.0. Austin (2026-12-09): "Those two
+   changes would make this ready to release". Known, not done: Plymouth's theme (Macs with
+   gmux only) stays on paper (it lives in the startup image); pictures inside a document show
+   as negatives in Dark (as before; Docs draws its page as one picture).
+   Also 1.81.10 on the 11", after the update and a restart: close the lid a few seconds after
+   a wake: asleep within 5 s (the Apple logo goes dark). Austin: "Click to wake is fine for
+   now as long as the 5 second sleeping works" (lid-open wake parked, under Later).
    Austin: bind the Worker's `LIMITS` KV and paste the new `worker.js` (it refuses reports
    without the binding; README step 5), then send a test report from a Mac. Then Austin on the Macs: Dark in all three apps (Writer's after it reopens); a
    report, online and offline (it goes once back on Wi-Fi). And 1.81.3's: the panel closes
@@ -185,9 +209,9 @@ Updated 2026-12-09. Short and current: what's released, verified, open, waiting.
    `/api/look`); 2.3 never showed it (`bg.js` dropped `tour`), fixed in 2.4; on real Docs in
    `look-real` since 1.80; `tests/addon-bg-test.js` now checks the replies offline. Not yet
    seen on a Mac by someone new (Austin has seen it).
-4. **Hover highlights lag on Docs' home page** (Word's are fine). Waiting on Austin: does it
-   go away with the panel's look set to Color? If so, it's the paper look's full-page
-   filter on a page of thumbnails; give Docs' home page a lighter look.
+4. **Hover highlights lag on Docs' home page** (Word's are fine). The test planned (does it
+   go away in Color?) can't be done since Color went (1.81.11). Likely the looks' full-page
+   filter on a page of thumbnails; if Austin still sees it, give Docs' home page a lighter look.
 - Not yet ruled out: stale profile locks after a long-press power-off (Chromium's
   `SingletonLock`). LibreOffice takes over its own well-formed leftover locks, not empty
   ones (what a power cut leaves): handled in 1.81.1.
@@ -197,7 +221,6 @@ Updated 2026-12-09. Short and current: what's released, verified, open, waiting.
 
 ## Waiting on Austin
 
-- The Color-look test for item 4.
 - Website: say that school or work accounts which sign in on their organization's own page
   aren't supported (separate repo; not started).
 

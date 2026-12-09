@@ -5,9 +5,14 @@ export XDG_CURRENT_DESKTOP=sway XDG_SESSION_TYPE=wayland XDG_SESSION_DESKTOP=swa
 # screen's size by carrel-boot-screen) from its very first frame, so the screen doesn't change
 # as sway takes over from the splash. It covers everything while the writing app opens beneath
 # it, until carrel-start lifts it (swaymsg startup_cover off) once the app has drawn its page;
-# after 90 seconds sway lifts it anyway.
-if [ -r /boot/grub/carrel/menu.png ]; then
-  export SWAY_STARTUP_BACKGROUND=/boot/grub/carrel/menu.png SWAY_STARTUP_COVER=90
+# after 90 seconds sway lifts it anyway. In the Dark look, the logo on dark gray (the same picture
+# carrel-splash started on); carrel-paper changes it when the look changes.
+picture=/boot/grub/carrel/menu.png
+if [ "$(cat /var/lib/carrel/look 2>/dev/null)" = dark ] && [ -r /boot/grub/carrel/menu-dark.png ]; then
+  picture=/boot/grub/carrel/menu-dark.png
+fi
+if [ -r "$picture" ]; then
+  export SWAY_STARTUP_BACKGROUND="$picture" SWAY_STARTUP_COVER=90
 fi
 # The backlight curtain (a Mac's normal start): the screen has been dark since the graphics
 # driver took it over, and lights as sway's first frame (the startup screen) reaches it: sway

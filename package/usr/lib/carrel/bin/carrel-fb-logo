@@ -1,5 +1,6 @@
 #!/usr/bin/python3 -I
-"""Put the Haint Blue logo on paper onto the display's own frame buffer (/dev/fb0).
+"""Put the Haint Blue logo on paper (on dark gray in the Dark look) onto the display's own frame
+buffer (/dev/fb0).
 
 Run just before the startup splash (Plymouth) exits. While the splash is up, this picture
 isn't shown; when the splash lets go of the display, the graphics driver goes back to its own
@@ -10,16 +11,26 @@ screen's size; if it's missing or the size differs, this does nothing.
 """
 import fcntl
 import gzip
+import os
 import struct
 import sys
 
 SRC = "/boot/grub/carrel/logo-screen.rgb.gz"
+SRC_DARK = "/boot/grub/carrel/logo-screen-dark.rgb.gz"   # the Dark look's (1.81.11)
+
+
+def source():
+    try:
+        dark = open("/var/lib/carrel/look").read().strip() == "dark"
+    except OSError:
+        dark = False
+    return SRC_DARK if dark and os.path.exists(SRC_DARK) else SRC
 FBIOGET_VSCREENINFO = 0x4600
 
 
 def main():
     try:
-        raw = gzip.decompress(open(SRC, "rb").read())
+        raw = gzip.decompress(open(source(), "rb").read())
         fb = open("/dev/fb0", "r+b", buffering=0)
     except OSError:
         return 0

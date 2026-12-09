@@ -8,7 +8,8 @@ for a moment at power-on; since 1.43 only if black.png is missing), black.png (t
 the hand-off to Linux since 1.43: plain black, so the graphics driver's takeover can't be seen),
 paper.png (plain paper, as Linux starts, before 1.43), menu.png (the logo on paper: the Haint Blue screen's
 startup picture), menu-dark.png and theme.txt (the boot menu, if Esc was pressed: on the panel's
-dark grey, with light text)
+dark grey, with light text; since 1.81.11 also the Dark look's startup picture),
+logo-screen.rgb and logo-screen-dark.rgb (each look's startup picture as raw pixels, also gzipped)
 and the menu highlight; and /var/lib/carrel/screen-size, which the boot menu's
 settings (/etc/default/grub.d/carrel.cfg) use as its screen mode.
 
@@ -110,6 +111,27 @@ def write_png(path, rows):
     os.replace(tmp, path)
 
 
+def write_raw(out, name, rows):
+    """A picture as raw pixels: width and height (little-endian uint32), then RGB rows.
+    NAME.rgb.gz for carrel-fb-logo (it's put on the display's own frame buffer as the
+    startup splash exits, so the moment before the Haint Blue screen is the logo rather than
+    black), and NAME.rgb unpacked, for carrel-splash (the startup picture the moment the
+    graphics driver has the screen, before sway): read straight from the disk at the very start."""
+    w, h = len(rows[0]) // 3, len(rows)
+    tmp = os.path.join(out, name + ".rgb.gz.new")
+    with gzip.open(tmp, "wb", compresslevel=1) as f:
+        f.write(struct.pack("<II", w, h))
+        for r in rows:
+            f.write(r)
+    os.replace(tmp, os.path.join(out, name + ".rgb.gz"))
+    tmp = os.path.join(out, name + ".rgb.new")
+    with open(tmp, "wb") as f:
+        f.write(struct.pack("<II", w, h))
+        for r in rows:
+            f.write(r)
+    os.replace(tmp, os.path.join(out, name + ".rgb"))
+
+
 def make(size, out):
     w, h = size
     os.makedirs(out, exist_ok=True)
@@ -125,23 +147,8 @@ def make(size, out):
     write_png(os.path.join(out, "black.png"), page(w, h, (0, 0, 0)))
     paste(menu, logo, lx, ly)
     write_png(os.path.join(out, "menu.png"), menu)
-    # The same picture as raw pixels, for carrel-fb-logo: it's put on the display's own frame
-    # buffer as the startup splash exits, so the moment before the Haint Blue screen is the
-    # logo on paper rather than black.
-    tmp = os.path.join(out, "logo-screen.rgb.gz.new")
-    with gzip.open(tmp, "wb", compresslevel=1) as f:
-        f.write(struct.pack("<II", w, h))
-        for r in menu:
-            f.write(r)
-    os.replace(tmp, os.path.join(out, "logo-screen.rgb.gz"))
-    # And unpacked, for carrel-splash (the startup picture the moment the graphics driver has
-    # the screen, before sway): read straight from the disk at the very start.
-    tmp = os.path.join(out, "logo-screen.rgb.new")
-    with open(tmp, "wb") as f:
-        f.write(struct.pack("<II", w, h))
-        for r in menu:
-            f.write(r)
-    os.replace(tmp, os.path.join(out, "logo-screen.rgb"))
+    # The same picture as raw pixels (for carrel-fb-logo and carrel-splash).
+    write_raw(out, "logo-screen", menu)
     paste(menu, prompt, (w - prompt[0]) // 2, int(h * 0.84))
     write_png(os.path.join(out, "splash.png"), menu)
     for part in "cwe":
@@ -152,6 +159,9 @@ def make(size, out):
         night = page(w, h, DARK)
         paste(night, load_rgba("logo-light.rgba.gz"), lx, ly)
         write_png(os.path.join(out, "menu-dark.png"), night)
+        # The Dark look's startup and shut-down screen (1.81.11): carrel-splash, carrel-fb-logo
+        # and sway's cover show this one when the look is Dark.
+        write_raw(out, "logo-screen-dark", night)
         # The keyholder's password prompt: GRUB shows its box over the menu with the screen's
         # background picture in it (not the menu's), so that picture is a plain lighter grey
         # and the box stands out from the dark page.
@@ -229,7 +239,8 @@ def main(args):
                     and os.path.exists(os.path.join(OUT, "menu-dark.png"))
                     and os.path.exists(os.path.join(OUT, "box-dark.png"))
                     and os.path.exists(os.path.join(OUT, "logo-screen.rgb.gz"))
-                    and os.path.exists(os.path.join(OUT, "logo-screen.rgb")))
+                    and os.path.exists(os.path.join(OUT, "logo-screen.rgb"))
+                    and os.path.exists(os.path.join(OUT, "logo-screen-dark.rgb")))
         except OSError:
             same = False
         if same:

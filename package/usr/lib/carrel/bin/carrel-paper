@@ -1,11 +1,15 @@
 #!/bin/bash
-# Haint Blue's looks for Docs and Word: Paper (the default: grayscale with Haint Blue
-# accents, and a warm screen) or Color. The browser add-on draws them; this keeps the warm screen
-# tint (gammastep) in step with the look: warm with Paper and Dark (less blue light at night),
-# none with Color.
-#   carrel-paper toggle   the other look: Paper or Color (Cmd+Option+E; from Dark, Paper)
-#   carrel-paper apply    match the screen tint to the saved look
-#   carrel-paper reveal   lift the startup logo; with Paper, in the same frame the tint arrives
+# Haint Blue's looks: Paper (the default: grayscale with Haint Blue accents) and Dark (the same,
+# light for dark). The browser add-on draws them in Docs and Word, and carrel-writer in Writer;
+# this keeps the rest of the screen in step with the look:
+#  * the warm screen tint (gammastep), with both looks (less blue light; Color, the one look
+#    without it, went in 1.81.11);
+#  * the background behind the apps, and the startup and shut-down screen (sway's startup
+#    cover): the logo on paper, or on the panel's dark grey (carrel-boot-screen makes both);
+#  * the thin edges sway draws (floating windows, Writer's hairline of a tab).
+#   carrel-paper toggle   the other look: Paper or Dark (Cmd+Option+E)
+#   carrel-paper apply    match the screen to the saved look (carrel-watch, every 2 seconds)
+#   carrel-paper reveal   lift the startup logo, in the same frame the tint arrives
 #   carrel-paper down     shutting down: the logo back, in the same frame the tint leaves
 # The tint is there only while the writing apps are: not over the startup logo (the boot
 # screens have none, so the logo would change tone), and not over the shutdown one.
@@ -13,27 +17,52 @@ LOOK=/var/lib/carrel/look
 RUN=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
 SHOWN=$RUN/carrel-shown          # the startup logo has lifted (carrel-start, or carrel-watch)
 GOING_DOWN=$RUN/carrel-going-down
+SCREEN=$RUN/carrel-look-screen   # the look the background and the cover were last set to
+PICTURES=/boot/grub/carrel
 PORT=${CARREL_PANEL_PORT:-8099}   # fixed: the browser add-on is built to talk to this port
 
-look() { local l; l=$(cat "$LOOK" 2>/dev/null); case $l in color|dark) echo "$l" ;; *) echo paper ;; esac; }
+look() { local l; l=$(cat "$LOOK" 2>/dev/null); case $l in dark) echo dark ;; *) echo paper ;; esac; }
 
 tinted() { pgrep -u "$(id -u)" -x gammastep >/dev/null; }
 
-apply() {
-  if [[ $(look) != color ]]; then
-    [[ -e $SHOWN && ! -e $GOING_DOWN ]] || return 0
-    if command -v gammastep >/dev/null && ! tinted; then
-      # Same warm temperature day and night, no fading: a constant paper tone.
-      gammastep -m wayland -l 0:0 -t 4300:4300 -r >/dev/null 2>&1 &
-    fi
+# The background, the cover's picture and sway's edges for a look (once per change: setting the
+# background starts sway's background program again).
+screen() {
+  local l=$1 picture color
+  [[ $(cat "$SCREEN" 2>/dev/null) == "$l" ]] && return 0
+  if [[ $l == dark ]]; then picture=$PICTURES/menu-dark.png color='#1f1e1b'
+  else picture=$PICTURES/menu.png color='#f6f4ef'; fi
+  if [[ -r $picture ]]; then
+    # The startup and shut-down screen: sway's own copy of the picture (a sway from before
+    # 1.81.11, until the restart after the update, doesn't have the command: it keeps its own).
+    swaymsg -q "startup_cover picture $picture" >/dev/null 2>&1
+    swaymsg -q "output * bg $picture center $color" >/dev/null 2>&1 || return 0
   else
-    pkill -u "$(id -u)" -x gammastep 2>/dev/null || true
+    swaymsg -q "output * bg $color solid_color" >/dev/null 2>&1 || return 0
+  fi
+  # (Columns: tab border, tab, tab text, indicator, window edge.)
+  if [[ $l == dark ]]; then
+    swaymsg -q 'client.focused #1f1e1b #1f1e1b #ece8df #3d7c97 #3d7c97; client.focused_inactive #1f1e1b #1f1e1b #ece8df #3a4a4f #3a4a4f; client.focused_tab_title #1f1e1b #1f1e1b #ece8df; client.unfocused #2a2925 #262521 #9b968b #3a4a4f #3a4a4f' >/dev/null 2>&1
+  else
+    swaymsg -q 'client.focused #f6f4ef #f6f4ef #1d1c1a #3d7c97 #3d7c97; client.focused_inactive #f6f4ef #f6f4ef #1d1c1a #3a4a4f #3a4a4f; client.focused_tab_title #f6f4ef #f6f4ef #1d1c1a; client.unfocused #cdc8be #dcd8cf #6f6a61 #3a4a4f #3a4a4f' >/dev/null 2>&1
+  fi
+  echo "$l" > "$SCREEN"
+  logger -t carrel-paper "The screen around the apps: $l"
+}
+
+apply() {
+  screen "$(look)"
+  [[ -e $SHOWN && ! -e $GOING_DOWN ]] || return 0
+  if command -v gammastep >/dev/null && ! tinted; then
+    # Same warm temperature day and night, no fading: a constant paper tone.
+    gammastep -m wayland -l 0:0 -t 4300:4300 -r >/dev/null 2>&1 &
   fi
 }
 
 reveal() {
+  screen "$(look)"
   touch "$SHOWN"
-  if [[ $(look) != color ]] && command -v gammastep >/dev/null && ! tinted; then
+  if command -v gammastep >/dev/null && ! tinted; then
     # A sway without the "gamma" form says no: then the logo just lifts.
     swaymsg startup_cover off gamma >/dev/null 2>&1 || swaymsg startup_cover off >/dev/null 2>&1
     apply
@@ -45,6 +74,7 @@ reveal() {
 
 down() {
   touch "$GOING_DOWN"
+  screen "$(look)"
   if tinted; then
     swaymsg startup_cover on gamma >/dev/null 2>&1 || swaymsg startup_cover on >/dev/null 2>&1
     pkill -u "$(id -u)" -x gammastep 2>/dev/null || true
@@ -58,7 +88,7 @@ case "${1:-apply}" in
   reveal) reveal ;;
   down) down ;;
   toggle)
-    case $(look) in paper) new=color ;; *) new=paper ;; esac
+    case $(look) in dark) new=paper ;; *) new=dark ;; esac
     python3 -I - "$PORT" "$new" <<'PY'
 import json, sys, urllib.request
 port, look = sys.argv[1], sys.argv[2]

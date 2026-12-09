@@ -1,6 +1,7 @@
 /*
- * carrel-splash: Haint Blue's startup picture (the logo on paper) on a Mac's screen as soon
- * as the Intel graphics driver has it, and the backlight curtain lifted on it.
+ * carrel-splash: Haint Blue's startup picture (the logo on paper, or on dark gray in the Dark
+ * look) on a Mac's screen as soon as the Intel graphics driver has it, and the backlight
+ * curtain lifted on it.
  *
  * The backlight is off from before the graphics driver loads (carrel-curtain, in the startup
  * image), so the strip of undrawn memory its takeover uncovers is never seen. The boot screen
@@ -25,6 +26,8 @@
  * carrel.brightness=N), so there's no second change; else the firmware's.
  *
  *   carrel-splash [--force] [PICTURE]   PICTURE: raw "w h" (two little-endian uint32) then RGB
+ * Without PICTURE: the picture for the look chosen in the panel (1.81.11): the logo on dark
+ * gray (logo-screen-dark.rgb) when /var/lib/carrel/look says dark, else the logo on paper.
  * Only on Intel's graphics (the card whose driver is i915), on the built-in screen, at its own
  * size. Anything that doesn't fit (no picture, another size, no screen in time) and it does
  * nothing: the curtain then lifts on sway's first frame, as before.
@@ -246,11 +249,27 @@ static int find_screen(int fd, struct screen *sc)
     return 1;
 }
 
+/* The startup picture for the panel's look: Dark's (the logo on dark gray) if the look is dark
+ * and its picture is there (carrel-boot-screen makes it), else Paper's. */
+static const char *look_picture(void)
+{
+    static const char paper[] = "/boot/grub/carrel/logo-screen.rgb";
+    static const char dark[] = "/boot/grub/carrel/logo-screen-dark.rgb";
+    char look[16] = {0};
+    int fd = open("/var/lib/carrel/look", O_RDONLY | O_CLOEXEC);
+    if (fd < 0) return paper;
+    ssize_t n = read(fd, look, sizeof look - 1);
+    close(fd);
+    if (n >= 4 && strncmp(look, "dark", 4) == 0 && (n == 4 || look[4] == '\n') && access(dark, R_OK) == 0)
+        return dark;
+    return paper;
+}
+
 int main(int argc, char **argv)
 {
     int argi = 1;
     if (argc > argi && strcmp(argv[argi], "--force") == 0) { forced = 1; argi++; }   /* tests */
-    const char *picture = argc > argi ? argv[argi] : "/boot/grub/carrel/logo-screen.rgb";
+    const char *picture = argc > argi ? argv[argi] : look_picture();
     kmsg = open("/dev/kmsg", O_WRONLY | O_CLOEXEC);
     int cf = open("/proc/cmdline", O_RDONLY | O_CLOEXEC);
     if (cf >= 0) {

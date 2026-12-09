@@ -148,6 +148,9 @@ pgrep -a swaybar > "$OUT/swaybar.txt" 2>&1
 asw() { su writer -c "XDG_RUNTIME_DIR=$XR SWAYSOCK=$SOCK WAYLAND_DISPLAY=$WD $*"; }
 shot() { asw "grim /tmp/$1.png"; cp "/tmp/$1.png" "$OUT/"; }
 asw "swaymsg workspace writer" >/dev/null
+# The window rules Haint Blue adds once the screen is known (the panel's places, and Writer's
+# ghost in its corner from its first frame), as sway.conf runs it on a Mac.
+asw "python3 -I $SRC/package/usr/lib/carrel/bin/carrel-panel-place"
 tree() { asw "swaymsg -t get_tree" > "$OUT/$1.json"; python3 - "$OUT/$1.json" <<'PY'
 import json, sys
 def walk(n, out):
@@ -295,6 +298,35 @@ PY
   [[ $back == True ]] && ok "Its Focus mode row, clicked: the toolbars back" || bad "Clicking the Focus mode row didn't bring the toolbars back ($back; ghost-4-row.png)"
 else bad "No ghost window to click"; fi
 kill "$STUB" 2>/dev/null; pkill -f "wlrctl pointer"
+
+# Its first frames (Austin, 1.81.10: at Writer's first start it showed in the middle of the
+# screen for about a second, then jumped to its corner; floating windows open in the middle).
+# Started again while filmed, it's never seen in the middle, and is in its corner at the end.
+pkill -u writer -f carrel-writer-ghost; sleep 2
+read -r wx wy ww wh < <(asw "swaymsg -t get_workspaces" | python3 -c '
+import json, sys
+r = next(w["rect"] for w in json.load(sys.stdin) if w["focused"]); print(r["x"], r["y"], r["width"], r["height"])')
+mid="80x80+$((wx + ww / 2 - 40))+$((wy + wh / 2 - 40))"; corner="40x40+$((wx + ww - 58))+$((wy + wh - 58))"
+asw "grim /tmp/gf-ref.png"
+asw "sh -c 'i=10; while [ \$i -lt 60 ]; do grim /tmp/gf-\$i.png; i=\$((i + 1)); sleep 0.04; done'" & film=$!
+sleep 0.3
+su writer -c "HOME=$H XDG_RUNTIME_DIR=$XR SWAYSOCK=$SOCK WAYLAND_DISPLAY=$WD python3 -I /usr/lib/carrel/bin/carrel-writer-ghost" > "$OUT/ghost-again.log" 2>&1 &
+wait $film
+differs() {   # frame region -> how many pixels differ from the frame before the ghost started
+  convert \( /tmp/gf-ref.png -crop "$2" +repage \) \( "/tmp/gf-$1.png" -crop "$2" +repage \) -compose difference \
+    -composite -colorspace Gray -threshold 12% -format '%[fx:int(w*h*mean)]' info: 2>/dev/null || echo 0
+}
+seen_mid=0 frames=0
+for f in /tmp/gf-[0-9]*.png; do
+  n=$(basename "$f" .png); n=${n#gf-}; frames=$((frames + 1))
+  (( $(differs "$n" "$mid") > 100 )) && seen_mid=$((seen_mid + 1))
+done
+last=$(ls /tmp/gf-[0-9]*.png | sort -V | tail -n 1); last=$(basename "$last" .png); last=${last#gf-}
+in_corner=$(differs "$last" "$corner"); cp "/tmp/gf-$last.png" "$OUT/ghost-first-frames-last.png"
+echo "frames $frames, in the middle in $seen_mid, corner differs by $in_corner px at the end" > "$OUT/ghost-first-frames.txt"
+if (( seen_mid == 0 && in_corner > 100 )); then ok "Writer's ghost starts in its corner: never in the middle ($frames frames filmed)"
+else bad "Writer's ghost showed in the middle as it started, or never came ($(cat "$OUT/ghost-first-frames.txt"))"; fi
+pkill -u writer -f carrel-writer-ghost; sleep 1
 
 # The panel's look and focus mode, followed by the open Writer (Austin, 1.81.8: Dark to Paper
 # changed Docs and Word, and Writer only at its next start). The page in the middle of the

@@ -77,4 +77,21 @@ for k, t in steps.items():
     im = Image.new("RGBA", (r - l + 6, b - top + 6), (0, 0, 0, 0))
     ImageDraw.Draw(im).text((3 - l, 3 - top), t, font=serif, fill=LINE + (255,))
     im.save(P + f"msg-{k}.png", optimize=True)
+
+# The same on the Dark look's startup screen (the logo on the panel's dark gray, 1.81.11): a
+# darker track, Haint Blue's fill, the words in the panel's muted light ink; the same ghost.
+PD = OUT + "progress-dark/"
+os.makedirs(PD, exist_ok=True)
+TRACK_D, FILL_D, LINE_D = (61, 58, 53), (127, 182, 187), (155, 150, 139)
+im = Image.new("RGBA", (BAR_W, BAR_H), (0, 0, 0, 0))
+ImageDraw.Draw(im).rounded_rectangle([0, 0, BAR_W - 1, BAR_H - 1], radius=BAR_H // 2, fill=TRACK_D + (255,))
+im.save(PD + "track.png", optimize=True)
+Image.new("RGBA", (4, BAR_H), FILL_D + (255,)).save(PD + "fill.png")
+for i, g in enumerate(brand.ghost_frames(40, brand.HAINT)):
+    g.save(PD + f"ghost-{i}.png", optimize=True)
+for k, t in steps.items():
+    l, top, r, b = serif.getbbox(t)
+    im = Image.new("RGBA", (r - l + 6, b - top + 6), (0, 0, 0, 0))
+    ImageDraw.Draw(im).text((3 - l, 3 - top), t, font=serif, fill=LINE_D + (255,))
+    im.save(PD + f"msg-{k}.png", optimize=True)
 print("boot screen parts written")

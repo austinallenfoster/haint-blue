@@ -472,7 +472,7 @@ def follow_panel(proc, look, focus, helpers):
     while proc.poll() is None:
         time.sleep(1)
         new_look = state("look", "paper")
-        new_look = new_look if new_look in ("paper", "color", "dark") else "paper"
+        new_look = "dark" if new_look == "dark" else "paper"      # (Color went in 1.81.11)
         new_focus = state("focus", "on") == "on"
         if new_look != look:
             try:
@@ -517,7 +517,7 @@ def main():
         except OSError:
             pass
     look = state("look", "paper")
-    look = look if look in ("paper", "color", "dark") else "paper"
+    look = "dark" if look == "dark" else "paper"      # Paper or Dark (Color went in 1.81.11)
     focus = state("focus", "on") == "on"
     try:
         write_settings(look, focus)

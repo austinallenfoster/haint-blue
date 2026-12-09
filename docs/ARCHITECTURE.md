@@ -47,8 +47,12 @@ Mac firmware → GRUB → kernel → initramfs → real root → greetd → sway
 
 - `carrel-start` (run by sway) holds the logo until Wi-Fi is online (up to 25 s) and opens
   the default app; `carrel-status` is the bar (app icons, Wi-Fi, battery, the panel's
-  ghost); `carrel-watch` runs alongside (the Paper look's warm screen tint, trackpad
+  ghost); `carrel-watch` runs alongside (the look around the apps through `carrel-paper`: the
+  warm screen tint, sway's background and edges, the startup cover's picture; trackpad
   settings, the Wi-Fi login window, the low-battery warning).
+- The looks, Paper and Dark (`/var/lib/carrel/look`, set in the panel): the add-on draws them
+  in Docs and Word, `carrel-writer` in Writer, `carrel-paper` around the apps; the startup
+  chain (splash, cover, progress) reads the look file at each start.
 - Each app lives on its own sway workspace named after it. `carrel-switch <app>` shows the
   workspace and starts the app if needed; ⌘-Tab, the bar's icons and the ghost menu all
   use it.

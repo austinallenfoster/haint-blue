@@ -540,6 +540,44 @@ PY
   sleep 3
   vm "sudo rm -f /run/user/$uid/carrel-going-down; sudo -u writer env SWAYSOCK=$sock swaymsg startup_cover off" >/dev/null 2>&1
   sleep 3
+  # The Dark look (1.81.11): chosen in the panel, the screen around the apps follows it
+  # (carrel-watch, every 2 seconds), and so does the shut-down screen: the picture sway started
+  # with (Paper's) changed while it runs (startup_cover picture, Haint Blue's sway patch).
+  vm "curl -fsS -H 'X-Writerdeck: 1' -H 'Content-Type: application/json' -d '{\"look\": \"dark\"}' http://127.0.0.1:8099/api/look" > "$OUT/look-dark.json" 2>&1
+  sleep 6
+  vm "sudo journalctl -b -o cat -t carrel-paper | tail -n 3" > "$OUT/look-dark-paper.log" 2>&1
+  vm "sudo -u writer env XDG_RUNTIME_DIR=/run/user/$uid SWAYSOCK=$sock /usr/lib/carrel/bin/carrel-paper down" >/dev/null 2>&1
+  sleep 5
+  shot going-down-dark
+  if python3 -I -W ignore - "$OUT/going-down-dark.png" <<'PY'
+import sys
+from PIL import Image
+px = list(Image.open(sys.argv[1]).convert("RGB").getdata())
+dark = sum(1 for c in px if max(abs(c[0] - 31), abs(c[1] - 30), abs(c[2] - 27)) <= 3)
+sys.exit(0 if 0.9 * len(px) < dark < len(px) else 1)   # the dark gray page, with the logo on it
+PY
+  then pass "Dark: the shut-down screen is the logo on dark gray (the look chosen after sway started)"
+  else flunk "Dark: the shut-down screen isn't the dark logo page (going-down-dark.png, look-dark-paper.log)"; fi
+  vm "sudo -u writer sh -c 'mkdir -p /tmp/progress-test && echo open docs > /tmp/progress-test/carrel-start-stage'
+      sudo -u writer env XDG_RUNTIME_DIR=/tmp/progress-test SWAYSOCK=$sock timeout 6 /usr/lib/carrel/bin/carrel-start-progress >/dev/null 2>&1 &" >/dev/null 2>&1
+  sleep 4
+  shot startup-progress-dark
+  if python3 -I -W ignore - "$OUT/startup-progress-dark.png" <<'PY'
+import sys
+from PIL import Image
+im = Image.open(sys.argv[1]).convert("RGB")
+w, h = im.size
+px = list(im.crop((0, h // 2, w, h)).getdata())        # under the logo
+near = lambda ref, t: sum(1 for c in px if max(abs(c[i] - ref[i]) for i in range(3)) <= t)
+haint, track = near((127, 182, 187), 6), near((61, 58, 53), 3)
+print(f"haint {haint}, track {track}")
+sys.exit(0 if haint > 300 and track > 100 else 1)
+PY
+  then pass "Dark: the startup progress in its dark colors"; else flunk "Dark: startup progress not drawn in its dark colors (startup-progress-dark.png)"; fi
+  sleep 3
+  vm "sudo rm -f /run/user/$uid/carrel-going-down; sudo -u writer env SWAYSOCK=$sock swaymsg startup_cover off" >/dev/null 2>&1
+  vm "curl -fsS -H 'X-Writerdeck: 1' -H 'Content-Type: application/json' -d '{\"look\": \"paper\"}' http://127.0.0.1:8099/api/look" >/dev/null 2>&1
+  sleep 5
 }
 
 # The sound: a sound card (QEMU's Intel HD Audio, recorded to sound.wav), the volume keys

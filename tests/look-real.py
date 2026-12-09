@@ -70,6 +70,21 @@ def whites(png):
     return sum(1 for v in data if v > 235) / len(data)
 
 
+def colorful(png):
+    """The share of a picture in a clear colour other than Haint Blue's (hue 150-230 degrees):
+    Dark, like Paper, leaves only grays and Haint Blue (Austin, 1.81.11)."""
+    import colorsys
+    data = Image.open(png).convert("RGB").getdata()
+    n = 0
+    for r, g, b in data:
+        hi, lo = max(r, g, b), min(r, g, b)
+        if hi > 60 and hi - lo > 0.3 * hi:
+            hue = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)[0] * 360
+            if not 150 <= hue <= 230:
+                n += 1
+    return n / len(data)
+
+
 def check(name, ok, detail=""):
     print(("ok    " if ok else "FAIL  ") + name + (f": {detail}" if detail else ""), flush=True)
     if not ok: fails.append(name)
@@ -165,6 +180,8 @@ with sync_playwright() as p:
     dark_mid, color_mid = middle(OUT / "docs-8-dark.png"), middle(OUT / "docs-7-color-regular.png")
     check("Dark on Docs: the page is dark (and light in Color: the check can tell)",
           dark_mid < 0.4 and color_mid > 0.6, f"middle {dark_mid:.2f} in Dark, {color_mid:.2f} in Color")
+    tint = colorful(OUT / "docs-8-dark.png")
+    check("Dark on Docs: grays and Haint Blue only", tint < 0.005, f"{tint:.2%} of the screen in another colour")
     # The page's structure, for working out what to hide.
     html = page.evaluate("""() => [...document.querySelectorAll('body > *, #docs-editor-container > *, #docs-chrome > *, .kix-appview-editor-container > *')]
         .map((e) => e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + (e.className && typeof e.className === 'string' ? '.' + e.className.trim().split(/\\s+/).join('.') : '')
@@ -202,6 +219,8 @@ with sync_playwright() as p:
         mid, white = middle(OUT / "word-3-dark.png"), whites(OUT / "word-3-dark.png")
         check("Dark on Word: the page is dark, with no white band", mid < 0.4 and white < 0.03,
               f"middle {mid:.2f}, {white:.1%} of the screen near white")
+        tint = colorful(OUT / "word-3-dark.png")
+        check("Dark on Word: grays and Haint Blue only", tint < 0.005, f"{tint:.2%} of the screen in another colour")
         state.update(look="paper", focus=True)
         check("the look reaches Word's page", "filter true" in info, "see word-structure-2.txt")
         check("focus mode puts Word's menus and status bar away", "#AppHeaderPanel" not in info and "#WACRibbonPanel" not in info

@@ -42,8 +42,9 @@ mirror the installed system.
   keyboard there, so GTK never sees focus). The welcome is exempt. The keyholder's terminal is
   sticky (follows across apps) until `exit`.
 - Writer's ghost is `bin/carrel-writer-ghost`, a tiny window sway keeps on Writer's screen
-  (assign, no_focus, floating; it places itself bottom right, as the add-on's ghost sits in
-  Docs and Word). Its Focus mode switch works live through LibreOffice's pipe. Drawing needs
+  (assign, no_focus, floating; bottom right, as the add-on's ghost sits in Docs and Word:
+  `bin/carrel-panel-place` adds the rule with the screen's size, so it opens there; floating
+  windows open in the middle, where it showed for a second first until 1.81.11). Its Focus mode switch works live through LibreOffice's pipe. Drawing needs
   `python3-gi-cairo`. It matches the add-on's ghost row for row (look.js makeButton,
   buildMenu, menuItem, focusSwitch): change both together. Keep its window 40 px: a bigger one
   takes clicks near the corner from the page, even with an input region (QA, sway 1.9). Its
@@ -59,8 +60,17 @@ mirror the installed system.
   start or wake). logind reads it at start: a change takes effect at the next restart.
 - The brightness keys run `bin/carrel-brightness`, which tells the bar (a tick, as for the
   volume): the sun (U+E006 in the icon font, `tools/icon-font`) with the volume's meter.
-- The looks: Paper, Color and Dark (`/var/lib/carrel/look`). Dark is a filter in the add-on
-  (Docs and Word), LibreOffice's own dark mode for Writer, and a dark strip for Writer's tabs.
+- The looks: Paper and Dark (`/var/lib/carrel/look`; Color went in 1.81.11: Austin, "it adds
+  nothing"; a stored `color` reads as paper everywhere). Dark is Paper light for dark: the
+  add-on's paper filter plus one matrix (Docs and Word: grays and Haint Blue only),
+  LibreOffice's own dark mode for Writer, a dark strip for Writer's tabs, and the screen around
+  the apps: `bin/carrel-paper` sets sway's background, its window edges and the startup cover's
+  picture (`startup_cover picture`, Haint Blue's sway patch) for the look, so the shut-down
+  screen is the look chosen last. The startup screens follow the look from the next start:
+  `carrel-boot-screen` makes each look's picture (`menu.png`/`menu-dark.png`,
+  `logo-screen.rgb`/`logo-screen-dark.rgb`), and carrel-splash, carrel-fb-logo, carrel-session
+  and carrel-start-progress (`boot/progress-dark`) read the look file. Not Plymouth's theme
+  (Macs with gmux only): it's in the startup image, so it stays on paper.
   The open Writer follows the panel's look and focus mode within a second (`carrel-writer`
   `follow_panel`): the settings through its pipe, then LibreOffice's `.uno:ChangeTheme` with
   the automatic scheme, which applies its dark mode to every window (GTK's dark variant for

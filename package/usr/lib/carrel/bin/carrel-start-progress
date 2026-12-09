@@ -16,7 +16,19 @@ import subprocess
 import sys
 import time
 
-PARTS = "/usr/share/carrel/boot/progress"
+def parts():
+    """The pictures for the look's startup screen: on paper, or on dark gray (the Dark look's,
+    progress-dark, 1.81.11), as carrel-session chose the startup picture."""
+    try:
+        dark = open("/var/lib/carrel/look").read().strip() == "dark"
+    except OSError:
+        dark = False
+    if dark and os.path.isdir("/usr/share/carrel/boot/progress-dark"):
+        return "/usr/share/carrel/boot/progress-dark"
+    return "/usr/share/carrel/boot/progress"
+
+
+PARTS = parts()
 LOGO = "/usr/share/plymouth/themes/carrel/logo.png"
 RUN = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
 STAGE = os.path.join(RUN, "carrel-start-stage")

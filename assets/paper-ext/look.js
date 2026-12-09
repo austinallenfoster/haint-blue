@@ -3,9 +3,9 @@
 //   paper  (the default) grayscale, like e-ink, except whatever the app colors blue (links,
 //          selections, its blue buttons), which comes out in Haint Blue; the screen also
 //          goes warm (carrel-paper)
-//   color  as the app comes
-//   dark   light words on a dark page: the page's colors turned over, with their hues kept
-//          (blue stays blue), at a dark gray rather than black; the screen goes warm too
+//   dark   Paper turned light for dark: light gray words on a dark gray page, Haint Blue
+//          where the app uses blue, every other color gray; the screen goes warm too
+//   color  as the app comes (no longer offered by the panel since 1.81.11; kept for its tests)
 // The look is a color filter over the page (and Word's editor frame), so nothing inside the
 // app has to be restyled. ("haint", the old default, is the paper look now.)
 // Focus mode: just the page, on a quiet gray desk. In Google Docs that's Docs' own minimal
@@ -66,18 +66,28 @@
     if (parent) parent.appendChild(e);
     return e;
   }
+  // Dark is the same filter, then turned light for dark: one more step, the matrix of CSS's
+  // invert(0.88) then hue-rotate(180deg) (Filter Effects' own formulas, worked out once): the
+  // gray ramp becomes light ink (#d1d1d1) on a dark page (#1f1f1f), and Haint Blue stays Haint
+  // Blue with its lightness turned over (links a soft Haint Blue, a selection a deep one).
   const filters = svgEl("svg", { "aria-hidden": "true", style: "position:absolute;width:0;height:0;overflow:hidden" });
-  const flt = svgEl("filter", { id: "haint-paper", "color-interpolation-filters": "sRGB", filterUnits: "userSpaceOnUse",
-                                x: "-100", y: "-100", width: "8000", height: "6000" }, filters);
-  svgEl("feColorMatrix", { in: "SourceGraphic", type: "matrix", result: "gray", values:
-    "0.1959 0.6591 0.0665 0 0.0784  0.1959 0.6591 0.0665 0 0.0784  0.1959 0.6591 0.0665 0 0.0784  0 0 0 1 0" }, flt);
-  svgEl("feColorMatrix", { in: "SourceGraphic", type: "matrix", result: "blue", values:
-    "0.1351 0.4544 0.0459 0 0.0745  0.1251 0.4207 0.0425 0 0.2902  0.1167 0.3927 0.0396 0 0.3686  -2 -2 4 0 0" }, flt);
-  svgEl("feComposite", { in: "blue", in2: "gray", operator: "over", result: "both" }, flt);
-  svgEl("feComposite", { in: "both", in2: "SourceGraphic", operator: "in" }, flt);
+  for (const id of ["haint-paper", "haint-dark"]) {
+    const flt = svgEl("filter", { id, "color-interpolation-filters": "sRGB", filterUnits: "userSpaceOnUse",
+                                  x: "-100", y: "-100", width: "8000", height: "6000" }, filters);
+    svgEl("feColorMatrix", { in: "SourceGraphic", type: "matrix", result: "gray", values:
+      "0.1959 0.6591 0.0665 0 0.0784  0.1959 0.6591 0.0665 0 0.0784  0.1959 0.6591 0.0665 0 0.0784  0 0 0 1 0" }, flt);
+    svgEl("feColorMatrix", { in: "SourceGraphic", type: "matrix", result: "blue", values:
+      "0.1351 0.4544 0.0459 0 0.0745  0.1251 0.4207 0.0425 0 0.2902  0.1167 0.3927 0.0396 0 0.3686  -2 -2 4 0 0" }, flt);
+    svgEl("feComposite", { in: "blue", in2: "gray", operator: "over", result: "both" }, flt);
+    svgEl("feComposite", { in: "both", in2: "SourceGraphic", operator: "in", result: "paper" }, flt);
+    if (id === "haint-dark") {
+      svgEl("feColorMatrix", { in: "paper", type: "matrix", values:
+        "0.4362 -1.0868 -0.1094 0 0.88  -0.3238 -0.3268 -0.1094 0 0.88  -0.3238 -1.0868 0.6506 0 0.88  0 0 0 1 0" }, flt);
+    }
+  }
 
   const lookStyle = document.createElement("style");
-  const LOOKS = { paper: "url(#haint-paper)", dark: "invert(0.88) hue-rotate(180deg)" };
+  const LOOKS = { paper: "url(#haint-paper)", dark: "url(#haint-dark)" };
   // Where the filter goes. A page that holds the app in a big frame (Word, both its outer
   // page and the Office page around the editor) can't color that frame through its own
   // filter (the frame is laid out outside it), so the page filters everything but the frame,
@@ -92,12 +102,14 @@
   // What white becomes under a look's filter, for the elements holding the big frame: they
   // can't be filtered (the frame inside would be too), so in Dark their own white showed as a
   // band wherever the frame doesn't reach (QA, 1.81.6). Paper keeps white white.
-  const LOOK_WHITE = { dark: "#1f1f1f" };      // invert(0.88): 255 × 0.12
+  const LOOK_WHITE = { dark: "#1f1f1f" };      // white under the dark filter: 255 × 0.12
   function lookCss(look) {
     const v = LOOKS[look];
     if (!v) return "";
     const frame = bigFrame();
-    if (!frame) return `html { filter: ${v} !important; }`;
+    // (A page shorter than the window, a sign-in page say: the window's space below it isn't
+    // the page's own and takes no filter, so in Dark it showed white under the page.)
+    if (!frame) return `html { filter: ${v} !important; }` + (LOOK_WHITE[look] ? ` html { min-height: 100vh !important; }` : "");
     for (let e = frame.parentElement; e; e = e.parentElement) e.setAttribute("data-haint-holds-frame", "");
     return `body > :not(iframe):not(:has(iframe)) { filter: ${v} !important; }`
       + (LOOK_WHITE[look] ? `\n[data-haint-holds-frame] { background-color: ${LOOK_WHITE[look]} !important; }` : "");
@@ -523,12 +535,12 @@
     }
     const look = s.look === "color" || s.look === "dark" ? s.look : "paper";
     if (TOP || WORD_FRAME) {
-      put(filters, look === "paper", document.documentElement);
+      put(filters, look !== "color", document.documentElement);
       const css = lookCss(look);
       if (lookStyle.textContent !== css) lookStyle.textContent = css;
       put(lookStyle, !!css);
     }
-    put(accentStyle, look === "paper");
+    put(accentStyle, look !== "color");
     if (TOP && (DOCS || DOCS_HOME)) put(tidyStyle, true);
     // Focus mode: only on the apps' own pages, only once the page has drawn itself.
     if (s.toolbar !== undefined && s.fromBackground && !DOCS && !DOCS_HOME) toolbarShown = !!s.toolbar;

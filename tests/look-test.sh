@@ -28,7 +28,7 @@ window.chrome = { runtime: { lastError: null, getURL: (p) => p,
 <script>setTimeout(() => {
   const c = getComputedStyle(document.getElementById("docs-chrome")).display;
   const veil = !!document.getElementById("haint-paper") && [...document.querySelectorAll("style")].some((s) => s.textContent.includes("url(#haint-paper)"));
-  const dark = [...document.querySelectorAll("style")].some((s) => /filter: invert\(0\.88\) hue-rotate\(180deg\)/.test(s.textContent));
+  const dark = !!document.getElementById("haint-dark") && [...document.querySelectorAll("style")].some((s) => s.textContent.includes("filter: url(#haint-dark)"));
   const button = !!document.querySelector("button.haint-ghost[aria-label]");
   const gray = false;
   const g = document.querySelector("button.haint-ghost");
@@ -274,7 +274,7 @@ frame_run() {
     --virtual-time-budget=6000 --dump-dom "file://$T/$1.html" 2>/dev/null | grep -oE 'FRAME [^<]*' | head -n 1 || true)
   if [[ $got == "FRAME $2" ]]; then echo "ok    $1: $2"; else echo "FAIL  $1: wanted '$2', got '$got'"; fail=1; fi
 }
-frame_page frame-dark dark;   frame_run frame-dark "holder=rgb(31,31,31) body=rgb(31,31,31) bar=invert app=none"
+frame_page frame-dark dark;   frame_run frame-dark "holder=rgb(31,31,31) body=rgb(31,31,31) bar=url app=none"
 frame_page frame-paper paper; frame_run frame-paper "holder=rgb(255,255,255) body=rgb(255,255,255) bar=url app=none"
 
 # The add-on's sign-in rule: Google's last sign-in hop to an account page (SetOSID; the lock
