@@ -241,8 +241,18 @@ Updated 2026-12-09. Short and current: what's released, verified, open, waiting.
    missing); focus mode again fixes all. So a drawing problem, not loading (the page is there,
    bits come back on a redraw): lead suspect Chrome redrawing Docs' full editor under the
    look's whole-page SVG filter with the tabs panel open; the Gemini block now less likely.
-   Paper not yet answered. To reproduce in look-real: a public test document with tabs
-   (if signed-out viewers get the tabs panel); a GPU-only Chrome fault may not show there.
+   Austin, more: hovering Docs' scrollbar mends it while the pointer shows, broken again once
+   sway hides the pointer; the title bar's parts piled up, the title can't be edited, the
+   ghost comes and goes (all fit stale painting); every time: a document in focus mode, focus
+   off, the tabs panel opens by itself, then haywire. His test document (public, two tabs):
+   https://docs.google.com/document/d/1-Dj6nBYTn94UlgpoX1nPRrCkaLAhZtQwAr_mo9puHsk/edit.
+   Not reproduced in CI (`tests/look-tabs.py` on `look-dev`, run 48332998348; Playwright's
+   Chromium under xvfb, no GPU, signed out so view-only: no toolbar): at 1366 x 746, focus off
+   from the ghost's menu, the tabs panel opens by itself, one page load, no resizes, the root
+   never scrolls, ghost and filter present throughout; Dark draws right (0% near white), Paper
+   and Color too. So likely the Mac's own drawing (Chromium on its GPU under sway), or the
+   signed-in editor. Asked Austin: Paper too? his test document too? and, as keeper, Chromium's
+   GPU messages (`sudo journalctl -b -u greetd | grep -iE "gpu|viz|egl|memory|tile"`).
    Not started (he hears what a bug is before work starts). Its logs say nothing about Docs:
    a report carries the journal and Writer's log, not the browser's. Austin's idea, not
    started: the report asks before adding a screenshot (preview, off by default; the Worker
