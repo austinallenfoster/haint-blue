@@ -248,14 +248,18 @@ Updated 2026-12-09. Short and current: what's released, verified, open, waiting.
    Also 1.81.10 on the 11", after the update and a restart: close the lid a few seconds after
    a wake: asleep within 5 s (the Apple logo goes dark). Austin: "Click to wake is fine for
    now as long as the 5 second sleeping works" (lid-open wake parked, under Later).
-   Austin: bind the Worker's `LIMITS` KV and paste the new `worker.js` (it refuses reports
-   without the binding; README step 5), then send a test report from a Mac. Then Austin on the Macs: Dark in all three apps (Writer's after it reopens); a
+   Reports: `LIMITS` bound (KV namespace `haint-blue-reports`, Standard; 2026-12-09); Austin
+   to paste the new `worker.js` if not yet, then send a test report from a Mac. The reports
+   repo (`austinallenfoster/haint-blue-reports`, empty so far) reads through `gh api` (REST;
+   GraphQL is refused here). Issues are opened as Austin (his token), so GitHub doesn't email
+   him about them unless "Include your own updates" is on. Austin: tell him what the bugs are
+   before starting any work on them. Then Austin on the Macs: Dark in all three apps (Writer's after it reopens); a
    report, online and offline (it goes once back on Wi-Fi). And 1.81.3's: the panel closes
    on a click outside it and on ⌘-Tab; the terminal follows across apps; the brightness keys
    show the sun and a meter; Writer's ghost bottom right (in focus mode), its Focus mode
    switch live, and lifted over the status bar while it shows; Writer's ghost now as Docs' (hover,
   card, second click, Escape and arrows). The report service is set up (Worker deployed with
-  `REPO` and `GITHUB_TOKEN`; the `LIMITS` binding still to add). On a Mac: Dark in Word, not
+  `REPO` and `GITHUB_TOKEN`; `LIMITS` bound). On a Mac: Dark in Word, not
   in focus mode (the top page around Word's frame), and a sent report's logs (no document
   names; QA asked what the journal brings in). Then QA on 1.81.7.
 2. **CI to watch:**
