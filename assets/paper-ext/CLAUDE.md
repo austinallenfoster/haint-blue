@@ -41,3 +41,9 @@ update URL (`http://127.0.0.1:8099/paper-update.xml`). `@@PORT@@` in the sources
   Docs draws some prompts on its page canvas, where no style reaches.
 - The window's own scrollbar and the space outside the root element take no CSS filter: Dark
   colours them directly (`SCROLLBAR`, `min-height: 100vh`).
+- Never one filter over a whole Docs page (`html { filter }`): on the Macs (Chromium on their
+  graphics chip, under sway) Docs' full editor came out half drawn after focus mode went off,
+  both looks (report #1, 1.81.13). Docs' pages take the look on body's children, as Word's
+  do (1.81.14); CI's Chromium draws either way right, so `tests/look-tabs.py` checks the
+  look is in parts and that nothing moved, not the Mac's fault itself. A filter makes its
+  element hold its fixed-position children: Docs places those by script and they stayed put.

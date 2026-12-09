@@ -12,7 +12,13 @@ Updated 2026-12-09. Short and current: what's released, verified, open, waiting.
 ## Versions
 
 - `main`: **1.66** (official, on R2 `latest/`).
-- `test/next`: **1.81.13** (CI green: both VMs, both installers; look-real green; Writer lab
+- `test/next`: **1.81.14** (pushed 2026-12-09; CI running): report #1. Docs' pages take the
+  look on their parts (body's children), not as one filter over the whole window, as Word's
+  pages always have (add-on 2.11). New check: `tests/look-tabs.py` in look-real (Austin's
+  test document, focus off with the tabs panel open: the look in parts, one load, File menu
+  and Docs' fixed parts where they are without the look, Dark dark). The Mac's fault itself
+  doesn't happen in CI, so only his 11" can say it's fixed.
+  1.81.13 (CI green: both VMs, both installers; look-real green; Writer lab
   green with its Switch-to check corrected on `writer-dev`, landed without a rerun; test
   release): QA's review of 1.81.7–1.81.12. Writer's ghost hands the keys back to the page on
   "Switch to…" and when Writer's screen shows with it focused; one ghost at a time; its card
@@ -265,7 +271,13 @@ Updated 2026-12-09. Short and current: what's released, verified, open, waiting.
    (Intel GPU, Wayland under sway, Debian's Chromium) or the signed-in editor. Next test for
    Austin, as keeper: Chromium without its GPU through Debian's /etc/chromium.d (a file
    adding `--disable-gpu` to CHROMIUM_FLAGS; restart; try; remove it, restart).
-   Not started (he hears what a bug is before work starts). Its logs say nothing about Docs:
+   The fix tried, 1.81.14: Docs in parts (`body > * { filter }`, html and body the look's white),
+   as Word. On look-dev (runs 48347335205, 48347991377), real Docs signed out: draws right in
+   Paper and Dark; the File menu opens at the same place as in Color and takes clicks; Docs'
+   fixed parts (`nextChapterBottomFabView`, `kix-scrollbararea`) render where they do in Color
+   (Docs sets their top by script and follows the new containing block). Next: Austin on the
+   11" with 1.81.14 (and the GPU-off test if still useful).
+   Its logs say nothing about Docs:
    a report carries the journal and Writer's log, not the browser's. Austin's idea, not
    started: the report asks before adding a screenshot (preview, off by default; the Worker
    stores it in the private reports repo, which needs the token's Contents: write). Also seen in

@@ -114,6 +114,16 @@
   }
   function lookFilterCss(look, v) {
     const frame = bigFrame();
+    // Google Docs' own pages (a document, Docs' home page): the look on each of the page's
+    // parts, not the whole window as one, as on Word's pages. On the Macs (Chromium on their
+    // graphics chip, under sway) a filter over the whole window left Docs' full editor half
+    // drawn after focus mode went off: white where it should be dark, the title bar's parts
+    // piled up, clicks missing what they showed (Austin, 1.81.13, both looks; never in Word).
+    // A filter makes its element hold its fixed-position children, as on Word's pages; Docs
+    // places its menus and pop-ups on the page itself. What no part covers is the look's white.
+    if (!frame && TOP && (DOCS || DOCS_HOME)) {
+      return `body > * { filter: ${v} !important; }\nhtml, body { background-color: ${LOOK_WHITE[look] || "#ffffff"} !important; }`;
+    }
     // (A page shorter than the window, a sign-in page say: the window's space below it isn't
     // the page's own and takes no filter, so in Dark it showed white under the page.)
     if (!frame) return `html { filter: ${v} !important; }` + (LOOK_WHITE[look] ? ` html { min-height: 100vh !important; }` : "");

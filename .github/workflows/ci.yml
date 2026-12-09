@@ -15,7 +15,7 @@ on:
     # Notes alone (STATUS.md, CLAUDE.md files, docs/) change nothing that ships: no run.
     # (Nor do the real-app tests, which run in look-real.yml.)
     paths-ignore: ['macapp/**', '.github/workflows/macapp.yml', 'STATUS.md', 'CLAUDE.md', '**/CLAUDE.md', 'docs/**',
-                   'tests/look-real.py', 'tests/addon-update-e2e.py', '.github/workflows/look-real.yml']
+                   'tests/look-real.py', 'tests/look-tabs.py', 'tests/addon-update-e2e.py', '.github/workflows/look-real.yml']
   workflow_dispatch:
 permissions:
   contents: write
