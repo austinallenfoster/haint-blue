@@ -162,9 +162,14 @@ Updated 2026-12-08. Short and current: what's released, verified, open, waiting.
    slept; he saw the logo stay lit. Nothing holds sleep (only delay locks). s2idle;
    `/proc/acpi/wakeup`: LID0 and XHC1 (USB keyboard and trackpad: why a click wakes it)
    enabled. Lid-open wake: it doesn't (Austin: "I had to click"; logind's "Lid opened" is
-   the kernel's re-read after the click's wake). Waiting on his before/after of the ACPI GPE
-   counters across a sleep with the lid opened, then a click, plus the kernel's wake lines:
-   does the lid's GPE fire while asleep (and not count as a wake), or not at all?
+   the kernel's re-read after the click's wake). His counters across a 22 s sleep (lid
+   opened, then a click; kernel 6.12.118): only gpe4E (the EC's GPE, `ACPI: EC: GPE=0x4e`;
+   busy whenever awake: battery reads are EC transactions) and gpe6D (+1: PCH PME, the USB
+   click) moved. The lid has no GPE of its own: its events come through the EC. In 6.12 an
+   EC event during s2idle is handled in-band (ec.c `acpi_ec_dispatch_gpe`) and a lid-open
+   Notify wakes (button.c: `device_init_wakeup`, `acpi_pm_wakeup_event`), so the EC seems to
+   send no lid event while asleep. Next: his run with `/sys/power/pm_debug_messages` on
+   (do "ACPI EC GPE status set/dispatched" lines appear when the lid opens?).
    Austin: bind the Worker's `LIMITS` KV and paste the new `worker.js` (it refuses reports
    without the binding; README step 5), then send a test report from a Mac. Then Austin on the Macs: Dark in all three apps (Writer's after it reopens); a
    report, online and offline (it goes once back on Wi-Fi). And 1.81.3's: the panel closes
