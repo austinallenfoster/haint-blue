@@ -249,7 +249,9 @@ Updated 2026-12-09. Short and current: what's released, verified, open, waiting.
    a wake: asleep within 5 s (the Apple logo goes dark). Austin: "Click to wake is fine for
    now as long as the 5 second sleeping works" (lid-open wake parked, under Later).
    Reports: `LIMITS` bound (KV namespace `haint-blue-reports`, Standard; 2026-12-09); Austin
-   to paste the new `worker.js` if not yet, then send a test report from a Mac. The reports
+   pasted the new `worker.js`; next, a test report from a Mac. A scheduled task ("Haint Blue
+   reports summary", every other day at 7:03 Central, from 2026-12-11) reads new reports
+   (read-only) and sends Austin a summary. The reports
    repo (`austinallenfoster/haint-blue-reports`, empty so far) reads through `gh api` (REST;
    GraphQL is refused here). Issues are opened as Austin (his token), so GitHub doesn't email
    him about them unless "Include your own updates" is on. Austin: tell him what the bugs are
