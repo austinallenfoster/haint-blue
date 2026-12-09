@@ -14,9 +14,10 @@ history behind every line is in `git log`.
 ## Versions
 
 - `main`: **1.66** (official, on R2 `latest/`). Customers update from 1.7.
-- `test/next`: **1.81.16** (pushed 2026-12-09 at the end of a long session; its CI was still
-  running then: check `gh run list -R austinallenfoster/haint-blue --branch test/next -L 3`,
-  three workflows: Haint Blue CI, Look on the real apps, Writer lab). Docs' writing area
+- `test/next`: **1.81.16** (test release out; look-real green, both installers and the fresh
+  VM green; the migrate VM failed on the known pipe stall (item 4) and was rerun at the end of
+  the session (run 48376231917, attempt 2): check `gh run list -R austinallenfoster/haint-blue
+  --branch test/next -L 3`; green once that rerun passes). Docs' writing area
   could stay unfiltered in 1.81.15 (an element empty while Docs loaded was taken for a
   wrapper and the mark kept; look-real caught it): wrappers are checked again each time.
   Layout snapshots in reports. Add-on 2.13.
@@ -82,9 +83,15 @@ history behind every line is in `git log`.
 4. **Watch:** Docs' Gemini requests blocked from docs.google.com (`noai-rules.json`; the list
    blocks them for Drive only): any Docs error banners? The first-run tour not yet seen on a
    Mac by someone new. Stale Chromium `SingletonLock` after a long-press power-off not ruled
-   out. CI: Ubuntu mirror stalls (bounded in `tests/ci-apt.sh`); typing into Writer through
-   its pipe stalled twice in the VM test with Docs' screen showing (now typed on Writer's
-   screen; on a stall it saves LibreOffice's stacks and waits 30 s for a late return).
+   out. CI: Ubuntu mirror stalls (bounded in `tests/ci-apt.sh`). Typing into Writer through
+   its pipe in the VM test stalls now and then: 1.81.2 and 1.81.12 (Docs' screen showing),
+   1.81.16's migrate VM (on Writer's screen): the second `loadComponentFromURL` never
+   returns, not even 30 s later. Its stacks (`ci-results`, runs/48376231917/vm-migrate/
+   writer-typing-stacks.txt): LibreOffice's main thread waits in `g_cond_wait` inside
+   `g_main_context_iteration` (for the GLib main context another thread holds); the pipe's
+   accept thread is idle. Lead, not a fix: which thread owns the context (the full stacks).
+   Never seen on a Mac; the product doesn't type through the pipe (only the shutdown's save,
+   capped at 15 s, with recovery behind it).
 5. **Known, not done:** Plymouth's theme (gmux Macs only) stays on Paper; pictures inside a
    document show as negatives in Dark; Austin's idea, not started: an optional screenshot in
    reports (preview, off by default; the Worker would store it in the reports repo, which
