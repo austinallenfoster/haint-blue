@@ -18,8 +18,10 @@ page() {   # name, look, focus, toolbar, editor height[, path: Docs' home page i
 window.__haintHost = "docs.google.com";
 window.__haintPath = "${6:-}" || (new URLSearchParams(location.search).get("rm") === "minimal" ? "/document/d/test/view" : "/document/d/test/edit");
 try { sessionStorage.setItem("haintToolbar", "$4" === "true" ? "1" : ""); } catch (e) {}
+// (A look "a>b": the first answer brings a, every later one b; "none": an answer without a look.)
+let asks = 0; const looks = "$2".split(">").map((l) => l === "none" ? null : l);
 window.chrome = { runtime: { lastError: null, getURL: (p) => p,
-  sendMessage: (m, cb) => cb(m.q === "look" ? { look: "$2", focus: $3, toolbar: $4 } : { ok: true }) } };
+  sendMessage: (m, cb) => cb(m.q === "look" ? { look: looks[Math.min(asks++, looks.length - 1)], focus: $3, toolbar: $4 } : { ok: true }) } };
 </script><script src="$PWD/assets/paper-ext/look.js"></script></head>
 <body><div id="docs-chrome" style="height:120px">menus</div>
 <div id="docs-editor-container"><div id="docs-editor" style="height:$5"><div class="kix-appview-editor" style="height:300px">the page</div></div></div>
@@ -53,6 +55,11 @@ page paper-regular paper false false 600px; run paper-regular "min=false chrome=
 page toolbar-back paper true true 600px;   run toolbar-back "min=false chrome=block veil=true button=true gray=false state=toolbar scroller=0px/300 grid=none"
 page color-focus color true false 600px;   run color-focus "min=true chrome=none veil=false button=true gray=false state=focus scroller=0px/300 grid=none"
 page dark-focus dark true false 600px;     run dark-focus "min=true chrome=none veil=false dark=true button=true gray=false state=focus scroller=0px/300 grid=none"
+# An answer without a look (the panel not answering, right after an update) changes nothing:
+# never Paper by default, never focus mode off (QA, 1.81.16: Paper on the first document after
+# an update, with Dark set). And after Dark, such answers leave Dark on.
+page no-look none true false 600px;        run no-look "min=false chrome=block veil=false button=false gray=false state=none scroller=0px/300 grid=inline"
+page dark-then-none "dark>none" true false 600px; run dark-then-none "min=true chrome=none veil=false dark=true button=true gray=false state=focus scroller=0px/300 grid=none"
 page writing-hidden paper true false "40px !important"; run writing-hidden "min=true chrome=block veil=true button=false gray=false state=none scroller=0px/300 grid=none"
 # Docs' home page: the ghost is there too (it sets whether documents open in focus mode).
 page docs-home paper true false 600px /document/u/0/;   run docs-home "min=false chrome=block veil=true button=true gray=false state=focus scroller=0px/300 grid=none"

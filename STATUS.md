@@ -15,13 +15,15 @@ move what stops being current there.
 ## Versions
 
 - `main`: **1.66** (official, on R2 `latest/`). Customers update from 1.7.
-- `test/next`: **1.81.17**: out, still being tested. The Writer pipe stall (item 4): every
-  pipe call that touches Writer's windows now runs on LibreOffice's main thread
-  (AsyncCallback), in the tests and the product (the panel's look and focus mode, the ghost's
-  focus mode and Open). Before it: 1.81.16 (out; NOT green only for that stall, run
-  48376231917; Docs' wrappers checked again, layout snapshots in reports, add-on 2.13),
-  1.81.15 (superseded), 1.81.14 (green, confirmed on the 11"), 1.81.1–1.81.13 (the 2.0
-  batch, all green): notes in `docs/history.md`.
+- `test/next`: **1.81.18** (add-on 2.14): out, still being tested. QA on 1.81.16 (report #2): an answer without a look no longer means Paper
+  (it changes nothing; the page keeps its last state and asks again in 0.5 s); `bg.js` answers
+  no look, not "color", when the panel doesn't answer; Docs' layout snapshot adds `seen` (each
+  answer's look in the first 10 s), `drawn` and `filter`. Before it: **1.81.17**: the Writer
+  pipe stall fixed (calls that touch Writer's windows run on LibreOffice's main thread, tests
+  and product): **green** (run 48390575611 after one `ui-watch.sh` flake rerun, the migrate
+  VM included; Writer lab 48390575681). 1.81.16 (out;
+  not green only for that stall), 1.81.14 (green, confirmed on the 11"), 1.81.1–1.81.13 (the
+  2.0 batch, all green): notes in `docs/history.md`.
 - Versions stay 1.81.x until 2.0. Austin wants everything released together as 2.0 after
   his Mac checks and QA; he decides when `main` gets it.
 
@@ -40,7 +42,12 @@ Current facts only; each version's checks are in `docs/history.md`.
 
 ## Open, in this order
 
-1. **Next: 1.81.17's CI green, then Austin on 1.81.17 on the 11".** Besides QA's list
+1. **Next: 1.81.18's CI green → Austin on 1.81.18 on the 11".**
+   Report #2 (Paper on the first document after an update, Dark set): stays open until he
+   confirms. What's known: its snapshot says the page had "dark" at 3 s and 10 s, so the
+   wrong answer, if that's what it was, came before 3 s; the panel keeps the look through an
+   update. `look-test.sh`'s `dark-then-none` shows the old code turning Dark into Paper on an
+   answer without a look. If it happens again, the report's `seen`/`drawn`/`filter` say which. Besides QA's list
    below: Writer's look and focus switches (panel and ghost) and the ghost's Open still work
    and never freeze Writer (they now run on LibreOffice's main thread). Ask Austin for these, signed in (QA's list):
    - Docs after focus off, tabs panel open and closed: the whole toolbar clicks (right of the
@@ -60,7 +67,8 @@ Current facts only; each version's checks are in `docs/history.md`.
 3. **Hover highlights lag on Docs' home page** (Word's are fine; still on 1.81.14). Docs' home
    is on one filter again since 1.81.15. Likely the look's filter itself over a page of
    thumbnails. Not started: tell Austin the plan first (a lighter look on Docs' home page?).
-4. **The Writer pipe stall: fixed in 1.81.17, waiting on CI.** LibreOffice runs a pipe
+4. **The Writer pipe stall: fixed in 1.81.17 (CI green, migrate VM included; one green run
+   proves less than usual for an intermittent hang: watch the next runs).** LibreOffice runs a pipe
    call on the pipe's own thread; opening a document there built its menu bar, whose Paste
    check called `gtk_clipboard_wait_for_targets` (a nested GLib loop) off the main thread,
    and it never returned (stacks: `ci-results`, runs/48376231917/vm-migrate/). The

@@ -675,6 +675,7 @@
   if (TOP) for (const t of ["pointerdown", "mousedown", "click"]) window.addEventListener(t, probe, true);
 
   function apply(s) {
+    if (!["paper", "dark", "color"].includes(s.look)) return;   // no look known yet (check)
     probeOn = !!s.probe;
     if (last.focus !== undefined && !!s.focus !== !!last.focus) { asked(); broken = false; }
     last = s;
@@ -687,7 +688,8 @@
       if (minimal && onEdit) { docsGo(true); if (!broken) return; }
       if (!minimal && docsMinimal()) { docsGo(false); if (!broken) return; }
     }
-    const look = s.look === "color" || s.look === "dark" ? s.look : "paper";
+    const look = s.look;
+    drawn = look;
     if (TOP || WORD_FRAME) {
       put(filters, look !== "color", document.documentElement);
       const css = lookCss(look);
@@ -747,7 +749,26 @@
       });
     } catch (e) { /* the add-on is reloading */ }
   }
-  function check() { send({ q: "look" }, (s) => s && apply(Object.assign({ fromBackground: true }, s))); }
+  // The look as the panel has it. An answer without a look this add-on knows (the panel not
+  // answering, right after an update say) changes nothing: never Paper by default (QA,
+  // 1.81.16: the first document after an update showed Paper while Dark was set), and never
+  // focus mode either (such an answer says focus off). The page keeps the last state known
+  // (applied again, as a page still drawing needs), or none yet, and asks again in half a
+  // second. What each answer
+  // brought in a page's first 10 s goes in Docs' layout snapshot.
+  const KNOWN = ["paper", "dark", "color"];
+  let drawn = null, retry = 0;
+  const seen = [];
+  function check() {
+    send({ q: "look" }, (s) => {
+      if (seen.length < 12 && performance.now() < 10000)
+        seen.push([Math.round(performance.now() / 100) / 10, s ? (s.look === undefined ? "none" : s.look) : "no answer"]);
+      if (s && s.look === "haint") s = Object.assign({}, s, { look: "paper" });   // 1.2's name for Paper
+      if (s && KNOWN.includes(s.look)) { apply(Object.assign({ fromBackground: true }, s)); return; }
+      if (KNOWN.includes(last.look)) apply(Object.assign({}, last));   // the last state known, again
+      if (!retry) retry = setTimeout(() => { retry = 0; check(); }, 500);
+    });
+  }
   // Docs' layout as this page has it, 3 s and 10 s after it starts, kept by the panel for the next
   // report (QA, 1.81.14): the faults Austin met signed in on the 11" (a half-drawn editor, a
   // toolbar that took no clicks) are what CI, signed out, never sees. Boxes and element names
@@ -764,7 +785,12 @@
     }
     let from = "";
     try { from = sessionStorage.getItem("haintFrom") || ""; } catch (err) { /* */ }
+    // seen: [seconds after the page started, the look each answer brought] in its first 10 s;
+    // drawn: the look this page last put on; filter: which of the look's filters its style
+    // names, and how many elements answer to that name (a second one could be drawn instead).
+    const named = (lookStyle.isConnected && (lookStyle.textContent.match(/url\(#(haint-[a-z]+)\)/) || [])[1]) || null;
     return { addon: window.__haintLook, at, page: docsMinimal() ? "minimal" : "edit", look: last.look || null, from,
+             seen: seen.slice(), drawn, filter: named ? [named, document.querySelectorAll("#" + named).length] : null,
              window: [innerWidth, innerHeight], chrome: box(c), chromeHeight: c ? c.style.height || null : null, toolbar: box(bar),
              editorContainer: box(document.getElementById("docs-editor-container")), editor: box(document.getElementById("docs-editor")),
              page_: box(document.querySelector(".kix-appview-editor")), tabsPanel: box(document.querySelector(".left-sidebar-container")),

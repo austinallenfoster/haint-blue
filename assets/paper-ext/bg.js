@@ -50,7 +50,9 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
       if (msg === "paper?") return reply(d.look === "paper");   // a page still running 1.2's script
       reply({ look: d.look, focus: !!d.focus, toolbar: toolbarShown.has(tab), tour: d.tour, probe: !!d.probe });
     })
-    .catch(() => reply(msg === "paper?" ? false : { look: "color", focus: false, toolbar: false }));
+    // (No answer from the panel: no look, so the page keeps the one it has and asks again,
+    // never a look of its own; look.js. Focus left off, as before.)
+    .catch(() => reply(msg === "paper?" ? false : { look: null, focus: false, toolbar: false }));
   return true; // reply comes later
 });
 
