@@ -1,19 +1,19 @@
-## VM test: migrate (2026-12-09 18:19Z, package carrel_1.81.15_all.deb)
+## VM test: migrate (2026-12-09 18:41Z, package carrel_1.81.16_all.deb)
 
 - ✅ Debian 13 machine up
 - ✅ Haint Blue 1.4 installed
 - ✅ Startup stays on paper after the boot screen (no dark moment caught)
 - ✅ 1.4 running before the update
 - ✅ Keyholder lock set
-- ✅ Haint Blue 1.81.15 package installed
+- ✅ Haint Blue 1.81.16 package installed
 - ✅ Broadcom's driver (installed everywhere by 1.4) removed: no Broadcom chip here
 - ✅ Startup stays on paper after the boot screen (no dark moment caught)
 - ✅ First start asks which app to open (panel showing)
 - ✅ Chose Docs for power-on
 - ✅ Paper look on the sign-in page (0 red pixels)
-- ✅ carrel-splash.service puts the startup picture up in a real start (the driver's card after 0 ms, its screen after 0 ms)
-- ✅ Haint Blue's sway installed, and apt keeps it (1.10.1-2+carrel1.81.15)
-- ✅ Haint Blue's wlroots installed, and apt keeps it (0.18.2-3+carrel1.81.15)
+- ✅ carrel-splash.service puts the startup picture up in a real start (the driver's card after 0 ms, its screen after 1 ms)
+- ✅ Haint Blue's sway installed, and apt keeps it (1.10.1-2+carrel1.81.16)
+- ✅ Haint Blue's wlroots installed, and apt keeps it (0.18.2-3+carrel1.81.16)
 - ✅ Sway starts with the boot screen's picture
 - ✅ Sway's startup cover is there to lift
 - ✅ carrel boot-report shows the startup's steps
@@ -58,7 +58,7 @@
 - ✅ Dark text console (light on the panel's grey)
 - ✅ Kernel updates held
 - ✅ writer has no admin rights
-- ✅ carrel version reports 1.81.15
+- ✅ carrel version reports 1.81.16
 - ✅ Shutting down: the logo page back over the screen, untinted
 - ✅ Shutting down: the warm tint stays off
 - ✅ Startup progress on the logo: the bar, the ghost and the step's line
@@ -66,10 +66,10 @@
 - ✅ Dark: the startup progress in its dark colors
 - ✅ A sound card and its volume ({"card": "Intel", "level": 7, "muted": false, "changed": 0})
 - ✅ Volume up key: two steps (6 to 8 of 16)
-- ✅ The top bar shows the volume for a moment (292 then 167 bright pixels)
+- ✅ The top bar shows the volume for a moment (294 then 177 bright pixels)
 - ✅ Mute key: sound off, and the speaker with a slash stays in the bar
 - ✅ The start sound plays
-- ✅ The sounds reach the speakers (573440 to 1605632 bytes recorded)
+- ✅ The sounds reach the speakers (569344 to 1601536 bytes recorded)
 - ✅ Sounds off in the panel: none play
 - ✅ The backlight curtain is in the startup image (its script and its program)
 - ✅ The curtain left QEMU's screen alone (not Intel graphics: nothing to do)
@@ -81,7 +81,7 @@
 - ✅ Word's screen is showing
 - ✅ Docs still open behind it
 - ✅ Word runs in its own browser profile
-- ✅ Look add-on 2.12 installed for Word
+- ✅ Look add-on 2.13 installed for Word
 - ✅ Blocked-sites log records refused pages
 - ✅ Cmd+Tab bound to the app switcher
 - ✅ Bing image search blocked
@@ -102,9 +102,7 @@
 - ✅ Panel from the ghost opens at the left, under the bar
 - ✅ Panel from the wifi opens at the right, under the bar
 - ✅ The panel stays open, and closes when you switch away from it
-- ✅ The panel's Restart saved Writer's named document first (typed, unsaved)
-- ✅ And saved the untitled one into Writing
-- ✅ LibreOffice closed cleanly: no recovery window waiting
+- ❌ Couldn't type into Writer through its pipe: step: saved it as a named document; returned late: no (writer-typed.txt, writer-typing-stacks.txt, writer-typing.png)
 - ✅ The lid sleeps within 5 s of a wake (logind's hold-off)
 - ✅ Old 1.4 files removed
 - ✅ carrel command is the package's
@@ -116,4 +114,4 @@
 - ✅ Update started with one click, no password ("locked": true)
 - ✅ Update ran from the panel and finished
 
-**RESULT: PASSED**
+**RESULT: FAILED**

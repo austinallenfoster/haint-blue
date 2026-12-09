@@ -1,5 +1,4 @@
 step: connected
 step: a new document
 step: saved it as a named document
-step: another new document
-typed, unsaved: True True
+the call returned late, within 30 s more: no (30 s)

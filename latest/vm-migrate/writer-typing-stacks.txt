@@ -1,0 +1,308 @@
+soffice.bin 13437
+PID 13437 - process
+TID 13437:
+#0  0x00007f9ffc11a439 syscall
+#1  0x00007f9ffaddc484 g_cond_wait
+#2  0x00007f9ffada713d
+#3  0x00007f9ffadab43f
+#4  0x00007f9ffadabe20 g_main_context_iteration
+#5  0x00007f9ff50f0a73
+#6  0x00007f9fffa768d9
+#7  0x00007f9fffa76c54 Application::Execute()
+#8  0x00007f9ffead3ebb
+#9  0x00007f9fffa7e531 ImplSVMainRun()
+#10 0x00007f9fffa7f19a ImplSVMain()
+#11 0x00007f9ffead10ab soffice_main
+#12 0x000055905478007f
+#13 0x00007f9ffc035ca8
+#14 0x00007f9ffc035d65 __libc_start_main
+#15 0x00005590547800b1
+TID 13453:
+#0  0x00007f9ffc0a65ae
+#1  0x00007f9ffc09b228
+#2  0x00007f9ffc09b84c
+#3  0x00007f9ffc09dd18 pthread_cond_wait
+#4  0x00007f9ffdc7013f
+#5  0x00007f9ff9b3ba00 salhelper::Thread::run()
+#6  0x00007f9ff9b3b83e
+#7  0x00007fa001f0bbdb
+#8  0x00007f9ffc09e73b
+#9  0x00007f9ffc11c4f8
+TID 13455:
+#0  0x00007f9ffc0a65ae
+#1  0x00007f9ffc09b228
+#2  0x00007f9ffc09b26d
+#3  0x00007f9ffc11dc96 accept
+#4  0x00007fa001f0c11e osl_acceptPipe
+#5  0x00007f9ffeab06ea
+#6  0x00007f9ff9b3ba00 salhelper::Thread::run()
+#7  0x00007f9ff9b3b83e
+#8  0x00007fa001f0bbdb
+#9  0x00007f9ffc09e73b
+#10 0x00007f9ffc11c4f8
+TID 13456:
+#0  0x00007f9ffc11a439 syscall
+#1  0x00007f9ffaddc484 g_cond_wait
+#2  0x00007f9ffad7277b
+#3  0x00007f9ffaddce40
+#4  0x00007f9ffaddcb83
+#5  0x00007f9ffc09e73b
+#6  0x00007f9ffc11c4f8
+TID 13457:
+#0  0x00007f9ffc0a65ae
+#1  0x00007f9ffc09b228
+#2  0x00007f9ffc09b26d
+#3  0x00007f9ffc10fb2e ppoll
+#4  0x00007f9ffadab78c
+#5  0x00007f9ffadabe20 g_main_context_iteration
+#6  0x00007f9ffadabe71
+#7  0x00007f9ffaddcb83
+#8  0x00007f9ffc09e73b
+#9  0x00007f9ffc11c4f8
+TID 13459:
+#0  0x00007f9ffc0a65ae
+#1  0x00007f9ffc09b228
+#2  0x00007f9ffc09b26d
+#3  0x00007f9ffc10fb2e ppoll
+#4  0x00007f9ffadab78c
+#5  0x00007f9ffadabe20 g_main_context_iteration
+#6  0x00007f9ff1c7aadd
+#7  0x00007f9ffaddcb83
+#8  0x00007f9ffc09e73b
+#9  0x00007f9ffc11c4f8
+TID 13461:
+#0  0x00007f9ffc0a65ae
+#1  0x00007f9ffc09b228
+#2  0x00007f9ffc09b26d
+#3  0x00007f9ffc10fb2e ppoll
+#4  0x00007f9ffadab78c
+#5  0x00007f9ffadac11f g_main_loop_run
+#6  0x00007f9ffafcfe1a
+#7  0x00007f9ffaddcb83
+#8  0x00007f9ffc09e73b
+#9  0x00007f9ffc11c4f8
+TID 13465:
+#0  0x00007f9ffc0a65ae
+#1  0x00007f9ffc09b228
+#2  0x00007f9ffc09b26d
+#3  0x00007f9ffc11dc96 accept
+#4  0x00007fa001f0c11e osl_acceptPipe
+#5  0x00007f9ff0b2fe23
+#6  0x00007f9ffe4471fa
+#7  0x00007fa001f0bbdb
+#8  0x00007f9ffc09e73b
+#9  0x00007f9ffc11c4f8
+TID 13466:
+#0  0x00007f9ffc11a439 syscall
+#1  0x00007f9ffaddc484 g_cond_wait
+#2  0x00007f9ffad7277b
+#3  0x00007f9ffad72c2b g_async_queue_pop
+#4  0x00007f9ff47992a7
+#5  0x00007f9ffaddcb83
+#6  0x00007f9ffc09e73b
+#7  0x00007f9ffc11c4f8
+TID 13543:
+#0  0x00007f9ffc0a65ae
+#1  0x00007f9ffc09b228
+#2  0x00007f9ffc09b84c
+#3  0x00007f9ffc09dd18 pthread_cond_wait
+#4  0x00007fa001f04693 osl_waitCondition
+#5  0x00007f9ff0bae715
+#6  0x00007f9ff9b3ba00 salhelper::Thread::run()
+#7  0x00007f9ff9b3b83e
+#8  0x00007fa001f0bbdb
+#9  0x00007f9ffc09e73b
+#10 0x00007f9ffc11c4f8
+TID 13544:
+#0  0x00007f9ffc0a65ae
+#1  0x00007f9ffc09b228
+#2  0x00007f9ffc09b26d
+#3  0x00007f9ffc11deb7 recv
+#4  0x00007fa001f0c254 osl_receivePipe
+#5  0x00007fa001f0c3cb osl_readPipe
+#6  0x00007f9ff0b2f232
+#7  0x00007f9ff0ba7b0d
+#8  0x00007f9ff0baf4a4
+#9  0x00007f9ff9b3ba00 salhelper::Thread::run()
+#10 0x00007f9ff9b3b83e
+#11 0x00007fa001f0bbdb
+#12 0x00007f9ffc09e73b
+#13 0x00007f9ffc11c4f8
+TID 16568:
+#0  0x00007f9ffc0a65ae
+#1  0x00007f9ffc09b228
+#2  0x00007f9ffc09b84c
+#3  0x00007f9ffc09dd18 pthread_cond_wait
+#4  0x00007fa001f04693 osl_waitCondition
+#5  0x00007f9ff0bae715
+#6  0x00007f9ff9b3ba00 salhelper::Thread::run()
+#7  0x00007f9ff9b3b83e
+#8  0x00007fa001f0bbdb
+#9  0x00007f9ffc09e73b
+#10 0x00007f9ffc11c4f8
+TID 16569:
+#0  0x00007f9ffc0a65ae
+#1  0x00007f9ffc09b228
+#2  0x00007f9ffc09b26d
+#3  0x00007f9ffc11deb7 recv
+#4  0x00007fa001f0c254 osl_receivePipe
+#5  0x00007fa001f0c3cb osl_readPipe
+#6  0x00007f9ff0b2f232
+#7  0x00007f9ff0ba7b0d
+#8  0x00007f9ff0baf4a4
+#9  0x00007f9ff9b3ba00 salhelper::Thread::run()
+#10 0x00007f9ff9b3b83e
+#11 0x00007fa001f0bbdb
+#12 0x00007f9ffc09e73b
+#13 0x00007f9ffc11c4f8
+TID 16571:
+#0  0x00007f9ffc0a65ae
+#1  0x00007f9ffc09b228
+#2  0x00007f9ffc09b26d
+#3  0x00007f9ffc10fb2e ppoll
+#4  0x00007f9ffadab78c
+#5  0x00007f9ffadac11f g_main_loop_run
+#6  0x00007f9ff4b9a36e gtk_clipboard_wait_for_contents
+#7  0x00007f9ff4b9ab81 gtk_clipboard_wait_for_targets
+#8  0x00007f9ff50f3b5b
+#9  0x00007f9ff50f3cdd
+#10 0x00007f9fff9172b5 TransferableDataHelper::InitFormats()
+#11 0x00007f9fff918024 TransferableDataHelper::TransferableDataHelper(com::sun::star::uno::Reference<com::sun::star::datatransfer::XTransferable> const&)
+#12 0x00007f9fff9180ac TransferableDataHelper::CreateFromClipboard(com::sun::star::uno::Reference<com::sun::star::datatransfer::clipboard::XClipboard> const&)
+#13 0x00007f9fff9181d2 TransferableDataHelper::CreateFromSystemClipboard(vcl::Window*)
+#14 0x00007f9fd168f676 SwView::IsPasteAllowed()
+#15 0x00007f9fd15d6fba SwBaseShell::StateClpbrd(SfxItemSet&)
+#16 0x00007f9ffe8899c5 SfxShell::GetSlotState(unsigned short, SfxInterface const*, SfxItemSet*)
+#17 0x00007f9ffe88b20c SfxDispatcher::QueryState(unsigned short, com::sun::star::uno::Any&)
+#18 0x00007f9ffe8b3221
+#19 0x00007f9ffe2f8c2a
+#20 0x00007f9ffe2f85fe
+#21 0x00007f9fff7d405a Menu::Activate()
+#22 0x00007f9fff7d4207 Menu::HandleMenuActivateEvent(Menu*)
+#23 0x00007f9ff5189487
+#24 0x00007f9ff518974f
+#25 0x00007f9fff7d9ebe SystemWindow::SetMenuBar(MenuBar*)
+#26 0x00007f9ffe2578d8 framework::LayoutManager::implts_createMenuBar(rtl::OUString const&)
+#27 0x00007f9ffe261279 framework::LayoutManager::createElement(rtl::OUString const&)
+#28 0x00007f9ffe889ff7
+#29 0x00007f9ffea87667
+#30 0x00007f9ffea87d42 SfxBaseController::attachFrame(com::sun::star::uno::Reference<com::sun::star::frame::XFrame> const&)
+#31 0x00007f9ffd9839ec
+#32 0x00007f9ffea554eb
+#33 0x00007f9ffe2699c3
+#34 0x00007f9ffe26af79
+#35 0x00007f9ffe292ad2 framework::Desktop::loadComponentFromURL(rtl::OUString const&, rtl::OUString const&, int, com::sun::star::uno::Sequence<com::sun::star::beans::PropertyValue> const&)
+#36 0x00007f9ff44f5817
+#37 0x00007f9ff44f4a88
+#38 0x00007f9ff44f52bd
+#39 0x00007f9ff0ba7f70
+#40 0x00007fa001e9ccbc
+#41 0x00007fa001e9d3d0
+#42 0x00007fa001e9d634
+#43 0x00007fa001f0bbdb
+#44 0x00007f9ffc09e73b
+#45 0x00007f9ffc11c4f8
+== /proc/13437/task/13437 soffice.bin wchan futex_wait_queue
+[<0>] futex_wait_queue+0x68/0x90
+[<0>] __futex_wait+0x151/0x1d0
+[<0>] futex_wait+0x79/0x120
+[<0>] do_futex+0xcb/0x190
+[<0>] __x64_sys_futex+0x127/0x1e0
+[<0>] do_syscall_64+0x87/0x1b0
+[<0>] entry_SYSCALL_64_after_hwframe+0x76/0x7e
+== /proc/13437/task/13453 configmgrWriter wchan futex_wait_queue
+[<0>] futex_wait_queue+0x68/0x90
+[<0>] __futex_wait+0x151/0x1d0
+[<0>] futex_wait+0x79/0x120
+[<0>] do_futex+0xcb/0x190
+[<0>] __x64_sys_futex+0x127/0x1e0
+[<0>] do_syscall_64+0x87/0x1b0
+[<0>] entry_SYSCALL_64_after_hwframe+0x76/0x7e
+== /proc/13437/task/13455 PipeIPC wchan __skb_wait_for_more_packets
+[<0>] __skb_wait_for_more_packets+0x12a/0x190
+[<0>] __skb_recv_datagram+0x75/0xd0
+[<0>] skb_recv_datagram+0x3c/0x60
+[<0>] unix_accept+0x6d/0x170
+[<0>] do_accept+0xfa/0x190
+[<0>] __sys_accept4+0x87/0x100
+[<0>] __x64_sys_accept+0x1b/0x30
+[<0>] do_syscall_64+0x87/0x1b0
+[<0>] entry_SYSCALL_64_after_hwframe+0x76/0x7e
+== /proc/13437/task/13456 pool-spawner wchan futex_wait_queue
+[<0>] futex_wait_queue+0x68/0x90
+[<0>] __futex_wait+0x151/0x1d0
+[<0>] futex_wait+0x79/0x120
+[<0>] do_futex+0xcb/0x190
+[<0>] __x64_sys_futex+0x127/0x1e0
+[<0>] do_syscall_64+0x87/0x1b0
+[<0>] entry_SYSCALL_64_after_hwframe+0x76/0x7e
+== /proc/13437/task/13457 gmain wchan do_sys_poll
+[<0>] do_sys_poll+0x450/0x610
+[<0>] __x64_sys_ppoll+0xe0/0x160
+[<0>] do_syscall_64+0x87/0x1b0
+[<0>] entry_SYSCALL_64_after_hwframe+0x76/0x7e
+== /proc/13437/task/13459 dconf worker wchan do_sys_poll
+[<0>] do_sys_poll+0x450/0x610
+[<0>] __x64_sys_ppoll+0xe0/0x160
+[<0>] do_syscall_64+0x87/0x1b0
+[<0>] entry_SYSCALL_64_after_hwframe+0x76/0x7e
+== /proc/13437/task/13461 gdbus wchan do_sys_poll
+[<0>] do_sys_poll+0x450/0x610
+[<0>] __x64_sys_ppoll+0xe0/0x160
+[<0>] do_syscall_64+0x87/0x1b0
+[<0>] entry_SYSCALL_64_after_hwframe+0x76/0x7e
+== /proc/13437/task/13465 URP Acceptor wchan __skb_wait_for_more_packets
+[<0>] __skb_wait_for_more_packets+0x12a/0x190
+[<0>] __skb_recv_datagram+0x75/0xd0
+[<0>] skb_recv_datagram+0x3c/0x60
+[<0>] unix_accept+0x6d/0x170
+[<0>] do_accept+0xfa/0x190
+[<0>] __sys_accept4+0x87/0x100
+[<0>] __x64_sys_accept+0x1b/0x30
+[<0>] do_syscall_64+0x87/0x1b0
+[<0>] entry_SYSCALL_64_after_hwframe+0x76/0x7e
+== /proc/13437/task/13466 [pango] fontcon wchan futex_wait_queue
+[<0>] futex_wait_queue+0x68/0x90
+[<0>] __futex_wait+0x151/0x1d0
+[<0>] futex_wait+0x79/0x120
+[<0>] do_futex+0xcb/0x190
+[<0>] __x64_sys_futex+0x127/0x1e0
+[<0>] do_syscall_64+0x87/0x1b0
+[<0>] entry_SYSCALL_64_after_hwframe+0x76/0x7e
+== /proc/13437/task/13543 binaryurpWriter wchan futex_wait_queue
+[<0>] futex_wait_queue+0x68/0x90
+[<0>] __futex_wait+0x151/0x1d0
+[<0>] futex_wait+0x79/0x120
+[<0>] do_futex+0xcb/0x190
+[<0>] __x64_sys_futex+0x127/0x1e0
+[<0>] do_syscall_64+0x87/0x1b0
+[<0>] entry_SYSCALL_64_after_hwframe+0x76/0x7e
+== /proc/13437/task/13544 binaryurpReader wchan unix_stream_read_generic
+[<0>] unix_stream_read_generic+0x77f/0xcd0
+[<0>] unix_stream_recvmsg+0x8c/0xa0
+[<0>] sock_recvmsg+0x9e/0xa0
+[<0>] __sys_recvfrom+0xc2/0x140
+[<0>] __x64_sys_recvfrom+0x24/0x30
+[<0>] do_syscall_64+0x87/0x1b0
+[<0>] entry_SYSCALL_64_after_hwframe+0x76/0x7e
+== /proc/13437/task/16568 binaryurpWriter wchan futex_wait_queue
+[<0>] futex_wait_queue+0x68/0x90
+[<0>] __futex_wait+0x151/0x1d0
+[<0>] futex_wait+0x79/0x120
+[<0>] do_futex+0xcb/0x190
+[<0>] __x64_sys_futex+0x127/0x1e0
+[<0>] do_syscall_64+0x87/0x1b0
+[<0>] entry_SYSCALL_64_after_hwframe+0x76/0x7e
+== /proc/13437/task/16569 binaryurpReader wchan unix_stream_read_generic
+[<0>] unix_stream_read_generic+0x77f/0xcd0
+[<0>] unix_stream_recvmsg+0x8c/0xa0
+[<0>] sock_recvmsg+0x9e/0xa0
+[<0>] __sys_recvfrom+0xc2/0x140
+[<0>] __x64_sys_recvfrom+0x24/0x30
+[<0>] do_syscall_64+0x87/0x1b0
+[<0>] entry_SYSCALL_64_after_hwframe+0x76/0x7e
+== /proc/13437/task/16571 cppu_threadpool wchan do_sys_poll
+[<0>] do_sys_poll+0x450/0x610
+[<0>] __x64_sys_ppoll+0xe0/0x160
+[<0>] do_syscall_64+0x87/0x1b0
+[<0>] entry_SYSCALL_64_after_hwframe+0x76/0x7e
