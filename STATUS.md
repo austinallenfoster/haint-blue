@@ -12,8 +12,8 @@ Updated 2026-12-09. Short and current: what's released, verified, open, waiting.
 ## Versions
 
 - `main`: **1.66** (official, on R2 `latest/`).
-- `test/next`: **1.81.11** (CI pending; out ~10 min after the push, still being tested until
-  green): Austin's last three for 2.0. Two looks, Paper and Dark (Color gone; a Mac on Color
+- `test/next`: **1.81.11** (CI green, Writer lab and look-real green; test release): Austin's
+  last three for 2.0. Two looks, Paper and Dark (Color gone; a Mac on Color
   gets Paper); Dark is Paper light for dark (Docs and Word: grays and Haint Blue only, add-on
   2.8); in Dark the screen around the apps goes dark (sway's background and edges) and so do
   the startup and shut-down screens (each look's picture from carrel-boot-screen; the shut-down
@@ -51,6 +51,12 @@ Updated 2026-12-09. Short and current: what's released, verified, open, waiting.
 
 ## Verified
 
+- In CI (1.81.11): main CI green (both VMs, both installers; sway built with the new
+  `startup_cover picture`). Both VMs: Dark chosen in the panel after sway started, then the
+  shut-down screen is the logo on dark gray; the startup progress in its dark colors.
+  look-real, on real Docs and Word in Dark: 0.00% of the screen in a colour other than gray
+  or Haint Blue (Docs' page 13% bright, Word's 19%, no white). Writer lab: the ghost, started
+  again while filmed (50 frames), never in the middle, in its corner at the end.
 - Locally (1.81.11): the add-on's Dark in headless Chrome, read back pixel by pixel: white
   #1f1f1f, black #d1d1d1, Docs' link blue #6c94a0, its selection blue #354c52, red #979797,
   green #8b8b8b (Paper: #ffffff, #141414, #457989, #b0cfd7, #616161, #717171); a page
@@ -172,9 +178,7 @@ Updated 2026-12-09. Short and current: what's released, verified, open, waiting.
 
 ## Open, in this order
 
-1. **Next:** 1.81.11's CI (VM: Dark's shut-down screen and progress; Writer lab: the ghost's
-   first frames; look-real: Dark in grays and Haint Blue on real Docs and Word). Then Austin on
-   a Mac, after the update and a restart: the panel shows Paper and Dark only, ⌘⌥E switches
+1. **Next:** Austin on a Mac with 1.81.11, after the update and a restart: the panel shows Paper and Dark only, ⌘⌥E switches
    them; Dark in Docs, Word and Writer (grays, Haint Blue links and selections); the
    background behind the apps dark; Shut down or Restart in Dark: the logo on dark gray going
    down and coming up (from the splash on); Writer's ghost straight in its corner at Writer's

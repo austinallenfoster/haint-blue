@@ -70,7 +70,9 @@ VM and installer tests (`tests/vm-test.sh`, `tests/iso-test.sh`) need KVM: CI on
 - Anything outside the sway session that starts an app must ask sway (`swaymsg exec`).
 - `tests/ui-watch.sh` occasionally fails on timing ("steps out of order"); rerun it.
 - The local clone may be named `carrel` (the product's old name); the repo is
-  `austinallenfoster/haint-blue`. The website is `austinallenfoster/haintblue-site`
+  `austinallenfoster/haint-blue`. If `origin` still points at `…/carrel`, pushes work but
+  fetched refs go stale (the results branches too): `git remote set-url origin
+  https://github.com/austinallenfoster/haint-blue.git`. The website is `austinallenfoster/haintblue-site`
   (private).
 
 ## Austin's standing rules
