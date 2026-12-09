@@ -14,10 +14,10 @@ history behind every line is in `git log`.
 ## Versions
 
 - `main`: **1.66** (official, on R2 `latest/`). Customers update from 1.7.
-- `test/next`: **1.81.16** (test release out; look-real green, both installers and the fresh
-  VM green; the migrate VM failed on the known pipe stall (item 4) and was rerun at the end of
-  the session (run 48376231917, attempt 2): check `gh run list -R austinallenfoster/haint-blue
-  --branch test/next -L 3`; green once that rerun passes). Docs' writing area
+- `test/next`: **1.81.16** (test release out; NOT green: look-real, both installers and the
+  fresh VM pass; the migrate VM failed twice, attempt 1 and its rerun, on the Writer pipe stall
+  of item 4 (run 48376231917). 1.81.13–1.81.15's migrate VMs passed; whether 1.81.16 made
+  the stall likelier is unknown: it changed nothing in Writer). Docs' writing area
   could stay unfiltered in 1.81.15 (an element empty while Docs loaded was taken for a
   wrapper and the mark kept; look-real caught it): wrappers are checked again each time.
   Layout snapshots in reports. Add-on 2.13.
@@ -60,9 +60,9 @@ history behind every line is in `git log`.
 
 ## Open, in this order
 
-1. **Next: get 1.81.16 green, then Austin on the 11".** If a CI job failed, read
-   `look-results` / `ci-results` (see `CLAUDE.md`), fix, push 1.81.17. Then tell Austin it's
-   out and green and ask for these, signed in (QA's list):
+1. **Next: Austin on 1.81.16 (out) on the 11", and the migrate VM's clipboard stall
+   (item 4) to get CI green** (push 1.81.17 with the fix). Docs checks don't wait for the
+   stall (it's in Writer's test path). Ask Austin for these, signed in (QA's list):
    - Docs after focus off, tabs panel open and closed: the whole toolbar clicks (right of the
      zoom list too); report #1's steps; Paper and Dark.
    - Docs' pop-ups: right-click menu, a link's bubble, a chip card's copy and its snackbar
@@ -87,11 +87,15 @@ history behind every line is in `git log`.
    its pipe in the VM test stalls now and then: 1.81.2 and 1.81.12 (Docs' screen showing),
    1.81.16's migrate VM (on Writer's screen): the second `loadComponentFromURL` never
    returns, not even 30 s later. Its stacks (`ci-results`, runs/48376231917/vm-migrate/
-   writer-typing-stacks.txt): LibreOffice's main thread waits in `g_cond_wait` inside
-   `g_main_context_iteration` (for the GLib main context another thread holds); the pipe's
-   accept thread is idle. Lead, not a fix: which thread owns the context (the full stacks).
-   Never seen on a Mac; the product doesn't type through the pipe (only the shutdown's save,
-   capped at 15 s, with recovery behind it).
+   writer-typing-stacks.txt, both attempts): the UNO thread running `loadComponentFromURL`
+   sits in a nested `g_main_loop_run` inside `TransferableDataHelper::CreateFromClipboard`
+   (from `SfxDispatcher::QueryState` ← `SfxBaseController::attachFrame`): attaching the new
+   document's frame reads the clipboard for Paste's state, and on Wayland (gtk3) that read
+   waits for the clipboard's owner, which never answers; it holds GLib's main context, so the
+   main thread waits in `g_cond_wait`. **Next after 1.81.16's Mac checks:** find who owns the
+   clipboard in the VM (the VM test copying in Docs? Chromium in the background?) and whether
+   a Mac can hang the same way when Writer opens a document with an unanswering clipboard
+   owner (never seen on a Mac yet); then fix the test or the product, and get CI green.
 5. **Known, not done:** Plymouth's theme (gmux Macs only) stays on Paper; pictures inside a
    document show as negatives in Dark; Austin's idea, not started: an optional screenshot in
    reports (preview, off by default; the Worker would store it in the reports repo, which
