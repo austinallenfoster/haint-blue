@@ -69,6 +69,9 @@ Updated 2026-12-09. Short and current: what's released, verified, open, waiting.
 
 ## Verified
 
+- On Austin's 11" (1.81.13, 2026-12-09): a report from the panel reached the reports repo as
+  issue #1 two seconds after it was written (the Worker with `LIMITS`); no document names in
+  its logs.
 - In CI (1.81.13): both VMs: typed on Writer's screen, then the panel's Restart from Docs'
   screen: the named and the untitled documents saved. Writer lab (Debian 13, sway 1.10,
   LibreOffice 26.8.3): with the ghost's card open sway's focus is the ghost; "Switch to
@@ -222,6 +225,12 @@ Updated 2026-12-09. Short and current: what's released, verified, open, waiting.
 
 ## Open, in this order
 
+0. **Report #1** (Austin, 1.81.13, the 11", Docs, Dark): "The show tabs and outline button
+   opening on docs absolutely wrecks the page when you leave focus mode." Waiting on his
+   picture; not started (he hears what a bug is before work starts). Its logs say nothing
+   about Docs: a report carries the journal and Writer's log, not the browser's. Also seen in
+   its logs: the name scrubber takes "saved and closed before…" for a document name (two unit
+   lines read "Writer saved <a document>"): minor, logs only.
 1. **Next:** QA on 1.81.13. QA's notes to
    watch: Docs' Gemini requests blocked on docs.google.com (the list blocks them for Drive
    only): error banners in Docs? Austin on 1.81.12/13: does Docs still stop
@@ -249,7 +258,7 @@ Updated 2026-12-09. Short and current: what's released, verified, open, waiting.
    a wake: asleep within 5 s (the Apple logo goes dark). Austin: "Click to wake is fine for
    now as long as the 5 second sleeping works" (lid-open wake parked, under Later).
    Reports: `LIMITS` bound (KV namespace `haint-blue-reports`, Standard; 2026-12-09); Austin
-   pasted the new `worker.js`; next, a test report from a Mac. A scheduled task ("Haint Blue
+   pasted the new `worker.js`; the first report arrived (#1, below). A scheduled task ("Haint Blue
    reports summary", every other day at 7:03 Central, from 2026-12-11) reads new reports
    (read-only) and sends Austin a summary. The reports
    repo (`austinallenfoster/haint-blue-reports`, empty so far) reads through `gh api` (REST;
