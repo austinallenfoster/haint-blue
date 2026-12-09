@@ -12,9 +12,9 @@ Updated 2026-12-09. Short and current: what's released, verified, open, waiting.
 ## Versions
 
 - `main`: **1.66** (official, on R2 `latest/`).
-- `test/next`: **1.81.12** (test release; Writer lab and look-real green; main CI: fresh VM
-  and both installers green, the migrate VM stalled typing into Writer through its pipe with
-  Docs' screen showing (the known stall, below): rerun): Writer's ghost stays on Writer's screen (Austin, 1.81.11: it went onto Word's and
+- `test/next`: **1.81.12** (CI green after a rerun of the migrate VM, which first stalled
+  typing into Writer through its pipe with Docs' screen showing, the known stall below; Writer
+  lab and look-real green; test release): Writer's ghost stays on Writer's screen (Austin, 1.81.11: it went onto Word's and
   Docs' screens, Writer's had none; it moves only while Writer's screen shows, unseen and
   unclickable until placed; a stray one goes back; Writer's tab bar opens only on Writer's
   screen); no AI: Gemini's places in Docs and Copilot's in Word hidden, Docs' Gemini requests
@@ -192,7 +192,7 @@ Updated 2026-12-09. Short and current: what's released, verified, open, waiting.
 
 ## Open, in this order
 
-1. **Next:** the rerun of 1.81.12's migrate VM. Austin on 1.81.12: does Docs still stop
+1. **Next:** Austin on 1.81.12: does Docs still stop
    scrolling after focus mode goes off from the ghost? (His report, 1.81.11, both looks: it
    scrolls while the page loads, then neither the trackpad nor the scrollbar moves it, typing
    works; opening Tabs & outlines lets the scrollbar drag; focus mode again fixes it. Like
