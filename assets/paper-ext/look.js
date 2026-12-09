@@ -112,21 +112,69 @@
     if (!v) return "";
     return lookFilterCss(look, v) + (SCROLLBAR[look] ? "\n" + SCROLLBAR[look] : "");
   }
+  // Docs' document page takes the look in parts, not as one filter over the whole window: on
+  // the Macs (Chromium on their graphics chip, under sway) that left Docs' full editor half
+  // drawn after focus mode went off: white where it should be dark, the title bar's parts piled
+  // up, clicks missing what they showed (Austin, 1.81.13, both looks; never in Word, whose
+  // pages always took it in parts). Chromium can't clip a url() filter's surface tightly
+  // (cc's HasFilterThatMovesPixels: QA, 1.81.14), so the visible filtered parts stay few: body's
+  // children. What no part covers is the look's white. Docs' home page keeps the one filter: its
+  // window scrolls, and a bar fixed inside a filtered part would scroll away with it (QA).
+  const DOCS_PARTS = TOP && DOCS;
+  // A filter makes its element the containing block and stacking context of everything inside
+  // (Filter Effects 1; the root element alone is exempt), so a part whose pop-ups are placed
+  // against the window would carry them along (QA, 1.81.14, on pages like Docs'). Docs keeps
+  // pop-ups in empty static wrappers among body's children (palettes, bubbles, the butterbar):
+  // those hand the look on to their own children, nested ones too. Docs' title bar and menus
+  // (#docs-chrome), static, are lifted above the parts after them, as their pop-ups were.
+  const NOT_SHOWN = /^(SCRIPT|STYLE|LINK|META|NOSCRIPT|TEMPLATE|svg)$/i;
+  const stacks = (cs) => cs.position !== "static" || cs.transform !== "none" || parseFloat(cs.opacity) < 1
+    || cs.isolation === "isolate" || cs.mixBlendMode !== "normal" || /transform|opacity|filter/.test(cs.willChange)
+    || /paint|layout|strict|content/.test(cs.contain) || cs.perspective !== "none";
+  let partsWatch = null;
+  function markParts(parent, depth) {
+    for (const e of parent.children) {
+      if (NOT_SHOWN.test(e.tagName) || e.hasAttribute("data-haint-parts")) {
+        if (e.hasAttribute("data-haint-parts") && depth < 4) markParts(e, depth + 1);
+        continue;
+      }
+      const cs = getComputedStyle(e);
+      if (cs.position !== "static") continue;
+      const r = e.getBoundingClientRect();
+      if ((r.width === 0 || r.height === 0) && depth < 4) {
+        e.setAttribute("data-haint-parts", "");
+        markParts(e, depth + 1);
+        if (partsWatch) partsWatch.observe(e, { childList: true });
+      } else if (depth === 0 && e.id === "docs-chrome" && !stacks(cs)) {
+        e.setAttribute("data-haint-lift", "");
+      }
+    }
+  }
+  function watchParts() {
+    if (partsWatch || !document.body) return;
+    // New wrappers are marked before they're drawn (an observer runs before the next frame).
+    partsWatch = new MutationObserver(() => markParts(document.body, 0));
+    partsWatch.observe(document.body, { childList: true });
+  }
+  // The focus desk (#e3e0da) as each look shows it: html and body take no filter on Docs'
+  // document page, so they're given its colour as seen (QA, 1.81.14: Dark's desk was light).
+  const LOOK_DESK = { paper: "#e3e3e3", dark: "#343434" };
   function lookFilterCss(look, v) {
-    const frame = bigFrame();
-    // Google Docs' own pages (a document, Docs' home page): the look on each of the page's
-    // parts, not the whole window as one, as on Word's pages. On the Macs (Chromium on their
-    // graphics chip, under sway) a filter over the whole window left Docs' full editor half
-    // drawn after focus mode went off: white where it should be dark, the title bar's parts
-    // piled up, clicks missing what they showed (Austin, 1.81.13, both looks; never in Word).
-    // A filter makes its element hold its fixed-position children, as on Word's pages; Docs
-    // places its menus and pop-ups on the page itself. What no part covers is the look's white.
-    if (!frame && TOP && (DOCS || DOCS_HOME)) {
-      return `body > * { filter: ${v} !important; }\nhtml, body { background-color: ${LOOK_WHITE[look] || "#ffffff"} !important; }`;
+    if (DOCS_PARTS) {
+      if (document.body) { markParts(document.body, 0); watchParts(); }
+      return `body > :not([data-haint-parts]), [data-haint-parts] > :not([data-haint-parts]) { filter: ${v} !important; }`
+        + `\n[data-haint-lift] { position: relative !important; z-index: 1 !important; }`
+        + `\nhtml, body { background-color: ${LOOK_WHITE[look] || "#ffffff"} !important; }`
+        + `\n:root { --haint-desk: ${LOOK_DESK[look] || DESK}; }`;
     }
     // (A page shorter than the window, a sign-in page say: the window's space below it isn't
     // the page's own and takes no filter, so in Dark it showed white under the page.)
-    if (!frame) return `html { filter: ${v} !important; }` + (LOOK_WHITE[look] ? ` html { min-height: 100vh !important; }` : "");
+    const whole = `html { filter: ${v} !important; }` + (LOOK_WHITE[look] ? ` html { min-height: 100vh !important; }` : "");
+    // Never Word's frame handling on a Docs page: a big frame there (Share, a file picker) made
+    // the part holding it go unfiltered, bright in Dark (QA, 1.81.14; since add-on 2.7).
+    if (HOST === "docs.google.com") return whole;
+    const frame = bigFrame();
+    if (!frame) return whole;
     for (let e = frame.parentElement; e; e = e.parentElement) e.setAttribute("data-haint-holds-frame", "");
     return `body > :not(iframe):not(:has(iframe)) { filter: ${v} !important; }`
       + (LOOK_WHITE[look] ? `\n[data-haint-holds-frame] { background-color: ${LOOK_WHITE[look]} !important; }` : "");
@@ -174,7 +222,8 @@
     ${DOCS ? `/* Colours only: Docs lays out its own minimal editor, and works out where a click
               lands from that layout. 1.66 added room above the page and set the editor's height:
               clicks then landed a line below the pointer, and scrolling stopped. */
-              html, body, .kix-appview-editor, #docs-editor, #docs-editor-container { background: ${DESK} !important; }` : ""}
+              html:root, :root > body { background: var(--haint-desk, ${DESK}) !important; }
+              .kix-appview-editor, #docs-editor, #docs-editor-container { background: ${DESK} !important; }` : ""}
     ${WORD_FRAME ? `/* Word places its parts by fixed offsets: close the gaps the bars leave */
               #application, #WACAppBase, #WACContainer { top: 0 !important; bottom: 0 !important; height: auto !important; }
               #WACScroller, #WACContainer, #WACAppBase, #application { background: ${DESK} !important; }` : ""}`;

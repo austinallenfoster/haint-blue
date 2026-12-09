@@ -318,6 +318,59 @@ noai_page noai-word usc-word-edit.officeapps.live.com /we/wordeditorframe.aspx p
 noai_run noai-word "gemini=shown copilot=hidden bold=shown page=shown words=shown"
 frame_page frame-paper paper; frame_run frame-paper "holder=rgb(255,255,255) body=rgb(255,255,255) bar=url app=none"
 
+# Docs' document page takes the look in parts (report #1, 1.81.14), never as one filter on html.
+# A filter makes its element the containing block and stacking context of what's inside (QA,
+# 1.81.14): pop-ups in Docs' empty static wrappers stay where the window puts them (the wrapper
+# hands the look to its children), a pop-up hanging below Docs' title bar stays above the page
+# (#docs-chrome lifted), and a big frame Docs adds later (Share, a picker) is filtered with its
+# part, not handled as Word's frame (QA, 1.81.14). In focus mode the desk is the look's (Dark's
+# was light: QA). LOOKJS picks another add-on script (the control: git show HEAD~1:...).
+parts_page() {   # name, look, focus
+  cat > "$T/$1.html" <<HTML
+<!doctype html><html><head>
+<meta http-equiv="Content-Security-Policy" content="require-trusted-types-for 'script'">
+<script>
+window.__haintHost = "docs.google.com";
+window.__haintPath = new URLSearchParams(location.search).get("rm") === "minimal" ? "/document/d/test/view" : "/document/d/test/edit";
+try { sessionStorage.setItem("haintToolbar", "$3" === "true" ? "" : "1"); } catch (e) {}
+window.chrome = { runtime: { lastError: null, getURL: (p) => p,
+  sendMessage: (m, cb) => cb(m.q === "look" ? { look: "$2", focus: $3, toolbar: false } : { ok: true }) } };
+</script><script src="${LOOKJS:-$PWD/assets/paper-ext/look.js}"></script></head>
+<body style="margin:0"><div id="docs-chrome" style="height:60px;background:#fff">menus
+  <div id="bubble" style="position:absolute;top:50px;left:100px;width:200px;height:120px;z-index:991;background:#fff">bubble</div></div>
+<div id="docs-palettes" style="position:static"><div id="palette" style="position:absolute;top:200px;left:400px;width:150px;height:100px;background:#fff">palette</div>
+  <div id="snack" style="position:fixed;bottom:20px;left:20px;width:200px;height:40px;background:#fff">snackbar</div></div>
+<div id="docs-editor-container" style="height:600px;background:#eee"><div id="docs-editor" style="height:560px"><div class="kix-appview-editor" style="height:300px">the page</div></div></div>
+<pre id="out"></pre>
+<script>
+setTimeout(() => { const w = document.createElement("div"); w.id = "share"; w.style.cssText = "position:fixed;top:100px;left:300px";
+  const f = document.createElement("iframe"); f.style.cssText = "width:400px;height:400px;border:0"; w.appendChild(f); document.body.appendChild(w); }, 500);
+setTimeout(() => {
+  const r = (id) => document.getElementById(id).getBoundingClientRect();
+  const flt = (el) => getComputedStyle(el).filter.startsWith("url") ? "look" : "none";
+  const hit = (id) => { const b = r(id); if (!b.width) return "hidden";   // focus mode puts the title bar away
+    const e = document.elementFromPoint(b.left + b.width / 2, b.top + b.height - 10); return e && e.id === id ? "top" : "under"; };
+  const p = r("palette"), s = r("snack");
+  document.getElementById("out").textContent = "PARTS html=" + flt(document.documentElement) + " editor=" + flt(document.getElementById("docs-editor-container"))
+    + " palette=" + Math.round(p.left) + "," + Math.round(p.top) + " snack-bottom=" + Math.round(innerHeight - s.bottom)
+    + " bubble=" + hit("bubble") + " share=" + flt(document.getElementById("share"))
+    + " desk=" + getComputedStyle(document.body).backgroundColor.replace(/ /g, "");
+}, 3500);</script></body></html>
+HTML
+}
+parts_run() {   # name, expected (focus mode opens Docs' minimal editor: ?rm=minimal)
+  local got q=""
+  [[ $1 == *focus* ]] && q="?rm=minimal"
+  got=$("$CHROME" --headless=new --no-sandbox --disable-gpu --allow-file-access-from-files --window-size=1200,800 \
+    --virtual-time-budget=6000 --dump-dom "file://$T/$1.html$q" 2>/dev/null | grep -oE 'PARTS [^<]*' | head -n 1 || true)
+  if [[ $got == "PARTS $2" ]]; then echo "ok    $1: $2"; else echo "FAIL  $1: wanted '$2', got '$got'"; fail=1; fi
+}
+parts_page parts-paper paper false; parts_run parts-paper "html=none editor=look palette=400,200 snack-bottom=20 bubble=top share=look desk=rgb(255,255,255)"
+parts_page parts-dark dark false;   parts_run parts-dark "html=none editor=look palette=400,200 snack-bottom=20 bubble=top share=look desk=rgb(31,31,31)"
+parts_page parts-dark-focus dark true;   parts_run parts-dark-focus "html=none editor=look palette=400,200 snack-bottom=20 bubble=hidden share=look desk=rgb(52,52,52)"
+parts_page parts-paper-focus paper true; parts_run parts-paper-focus "html=none editor=look palette=400,200 snack-bottom=20 bubble=hidden share=look desk=rgb(227,227,227)"
+parts_page parts-color-focus color true; parts_run parts-color-focus "html=none editor=none palette=400,200 snack-bottom=20 bubble=hidden share=none desk=rgb(227,224,218)"
+
 # The add-on's sign-in rule: Google's last sign-in hop to an account page (SetOSID; the lock
 # allows that one address) goes to Docs' home page instead, before it loads. (Without a network
 # the browser shows Docs' address in its error page; with one, Docs' sign-in, which names it.)
