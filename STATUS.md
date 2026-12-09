@@ -12,12 +12,13 @@ Updated 2026-12-09. Short and current: what's released, verified, open, waiting.
 ## Versions
 
 - `main`: **1.66** (official, on R2 `latest/`).
-- `test/next`: **1.81.14** (pushed 2026-12-09; CI running): report #1. Docs' pages take the
+- `test/next`: **1.81.14** (CI green: both VMs, both installers; look-real green with the new
+  tabs check; test release; Austin on the 11": "Seems like everything is fixed"): report #1. Docs' pages take the
   look on their parts (body's children), not as one filter over the whole window, as Word's
   pages always have (add-on 2.11). New check: `tests/look-tabs.py` in look-real (Austin's
   test document, focus off with the tabs panel open: the look in parts, one load, File menu
   and Docs' fixed parts where they are without the look, Dark dark). The Mac's fault itself
-  doesn't happen in CI, so only his 11" can say it's fixed.
+  doesn't happen in CI; his 11" confirmed the fix.
   1.81.13 (CI green: both VMs, both installers; look-real green; Writer lab
   green with its Switch-to check corrected on `writer-dev`, landed without a rerun; test
   release): QA's review of 1.81.7–1.81.12. Writer's ghost hands the keys back to the page on
@@ -75,6 +76,12 @@ Updated 2026-12-09. Short and current: what's released, verified, open, waiting.
 
 ## Verified
 
+- On Austin's 11" (1.81.14, 2026-12-09): Docs after focus mode goes off with the tabs panel
+  open (report #1): "Seems like everything is fixed".
+- In CI (1.81.14): main CI green (both VMs, both installers); look-real green, and
+  `look-tabs.py` on Austin's test document: Paper and Dark on Docs' parts (html unfiltered),
+  one load after focus off, the tabs panel open, the File menu and Docs' fixed parts where
+  they are in Color, Dark 0.0% near white.
 - On Austin's 11" (1.81.13, 2026-12-09): a report from the panel reached the reports repo as
   issue #1 two seconds after it was written (the Worker with `LIMITS`); no document names in
   its logs.
@@ -231,59 +238,19 @@ Updated 2026-12-09. Short and current: what's released, verified, open, waiting.
 
 ## Open, in this order
 
-0. **Report #1** (Austin, 1.81.13, the 11", Docs, Dark): "The show tabs and outline button
-   opening on docs absolutely wrecks the page when you leave focus mode." His photo (Dark,
-   just after focus mode went off, i.e. the reload from /view?rm=minimal to /edit, Tabs &
-   outlines open as Docs remembers it): most of the window white; only the tabs panel and the
-   top-right buttons dark; no menus or toolbar; the page blank; the title light gray on white
-   (filtered text over the unfiltered canvas). So Docs' editor didn't draw; Dark only makes the
-   bare canvas show. Causes not told apart: Docs stalling when the editor opens with the tabs
-   panel open (fits the scroll freeze, also outside focus mode with tabs in play), or the
-   Gemini request block (1.81.12) stopping part of Docs' load. Can't reproduce here (no Docs
-   from this workspace; look-real is signed out: no tabs panel). Asked Austin: does it clear
-   if he waits; the same in Paper; the same with the tabs panel closed before focus mode.
-   Austin: never fixes itself; moving the pointer (no click) turns white areas Haint-Blue as
-   if all selected; a reload or closing the tabs panel fixes it (closing still leaves parts
-   missing); focus mode again fixes all. So a drawing problem, not loading (the page is there,
-   bits come back on a redraw): lead suspect Chrome redrawing Docs' full editor under the
-   look's whole-page SVG filter with the tabs panel open; the Gemini block now less likely.
-   Austin, more: hovering Docs' scrollbar mends it while the pointer shows, broken again once
-   sway hides the pointer; the title bar's parts piled up, the title can't be edited, the
-   ghost comes and goes (all fit stale painting); every time: a document in focus mode, focus
-   off, the tabs panel opens by itself, then haywire. His test document (public, two tabs):
-   https://docs.google.com/document/d/1-Dj6nBYTn94UlgpoX1nPRrCkaLAhZtQwAr_mo9puHsk/edit.
-   Not reproduced in CI (`tests/look-tabs.py` on `look-dev`, run 48332998348; Playwright's
-   Chromium under xvfb, no GPU, signed out so view-only: no toolbar): at 1366 x 746, focus off
-   from the ghost's menu, the tabs panel opens by itself, one page load, no resizes, the root
-   never scrolls, ghost and filter present throughout; Dark draws right (0% near white), Paper
-   and Color too. So likely the Mac's own drawing (Chromium on its GPU under sway), or the
-   signed-in editor. Asked Austin: Paper too? his test document too? and, as keeper, Chromium's
-   GPU messages (`sudo journalctl -b -u greetd | grep -iE "gpu|viz|egl|memory|tile"`).
-   Austin: only Docs; Word and Writer never. Docs (and its home page, item 4's hover lag) is
-   the one app the look filters as one piece (`html { filter }`); Word's pages filter body's
-   children apart from its frame. Fix direction if it holds: Docs in parts, as Word (mind:
-   a filter on a non-root element holds its fixed-position children).
-   Austin: Paper too; his test document too (signed in on the Mac; he set its headings from
-   his phone: the top bar took no clicks). CI again (run 48338122647): GPU compositing and
-   raster (SwiftShader through ANGLE; chrome://gpu: hardware accelerated), alone and with
-   `--force-gpu-mem-available-mb=256` and `=96`, the screen as presented (X capture, not
-   Chrome's own fresh frame): Dark, Paper and Color all draw right. Left: the Mac's own stack
-   (Intel GPU, Wayland under sway, Debian's Chromium) or the signed-in editor. Next test for
-   Austin, as keeper: Chromium without its GPU through Debian's /etc/chromium.d (a file
-   adding `--disable-gpu` to CHROMIUM_FLAGS; restart; try; remove it, restart).
-   The fix tried, 1.81.14: Docs in parts (`body > * { filter }`, html and body the look's white),
-   as Word. On look-dev (runs 48347335205, 48347991377), real Docs signed out: draws right in
-   Paper and Dark; the File menu opens at the same place as in Color and takes clicks; Docs'
-   fixed parts (`nextChapterBottomFabView`, `kix-scrollbararea`) render where they do in Color
-   (Docs sets their top by script and follows the new containing block). Next: Austin on the
-   11" with 1.81.14 (and the GPU-off test if still useful).
-   Its logs say nothing about Docs:
-   a report carries the journal and Writer's log, not the browser's. Austin's idea, not
-   started: the report asks before adding a screenshot (preview, off by default; the Worker
-   stores it in the private reports repo, which needs the token's Contents: write). Also seen in
-   its logs: the name scrubber takes "saved and closed before…" for a document name (two unit
-   lines read "Writer saved <a document>"): minor, logs only.
-1. **Next:** QA on 1.81.13. QA's notes to
+0. **Report #1 fixed in 1.81.14** (Austin, 11"): Docs' full editor half drawn after focus
+   mode went off with the tabs panel open, both looks, Docs only; not reproducible in CI (no
+   GPU fault there, signed out). Cause: the look as one filter over the whole Docs window on
+   the Macs' graphics; now in parts as on Word's pages (the lesson is in
+   `assets/paper-ext/CLAUDE.md`). Issue #1 in the reports repo is still open (this workspace
+   reads it only). Likely the same cause, to confirm with Austin: his scroll freeze after
+   focus off (item 1) and the hover lag on Docs' home page (item 4), which now takes the look
+   in parts too. Diagnostics kept on `look-dev` (`tests/look-tabs.py` there: GPU drawing,
+   memory limits, the presented screen). Not started: Austin's idea of an optional
+   screenshot in reports (preview, off by default; the Worker stores it in the private reports
+   repo, which needs the token's Contents: write; reports carry no browser logs today). Minor:
+   the report logs' name scrubber takes "saved and closed before…" for a document name.
+1. **Next:** QA on 1.81.13 and 1.81.14 (the look on Docs' parts: menus, pop-ups, comments, Dark's edges). QA's notes to
    watch: Docs' Gemini requests blocked on docs.google.com (the list blocks them for Drive
    only): error banners in Docs? Austin on 1.81.12/13: does Docs still stop
    scrolling after focus mode goes off from the ghost? (His report, 1.81.11, both looks: it
