@@ -12,7 +12,10 @@ Updated 2026-12-08. Short and current: what's released, verified, open, waiting.
 ## Versions
 
 - `main`: **1.66** (official, on R2 `latest/`).
-- `test/next`: **1.81.8** (CI green; Writer lab green with two fixes to the lab itself, run on
+- `test/next`: **1.81.9** (CI pending; out ~10 min after the push, still being tested until
+  green): the open Writer follows the panel's look and focus mode (Austin on the 11", 1.81.8:
+  Dark to Paper changed Docs and Word, Writer only at its next start); no forced GTK theme.
+  1.81.8 (CI green, confirmed on Austin's Mac but for that; Writer lab green with two fixes to the lab itself, run on
   `writer-dev` and landed here without a rerun: its own profile for the pasted-text
   conversion, a bar that really takes the top 22 px): Writer's ghost's label on Debian 13's sway (a popup there: sway 1.10 clips a
   window's subsurfaces to its size). 1.81.7 (test release; main CI and look-real green; Writer lab: the
@@ -41,6 +44,11 @@ Updated 2026-12-08. Short and current: what's released, verified, open, waiting.
 
 ## Verified
 
+- On Austin's 11" (1.81.8, 2026-12-08): "everything works except" Writer not following a
+  change of look while open (fixed in 1.81.9).
+- Locally (1.81.9; LibreOffice 24.2): focus mode off from the panel with Writer open brings
+  its toolbars at once. The look's live change can't be seen here: 24.2 lacks 26.8's
+  ChangeTheme behaviour; the Writer lab (26.8) checks it.
 - In CI (1.81.8, Writer lab on Debian 13: sway 1.10, LibreOffice 26.8.3, real clicks from a
   wlrctl pointer): hovering Writer's ghost shows its label beside it at once; a click opens the
   card above it, a second click closes it; its Focus mode row brings the toolbars back; the
@@ -142,7 +150,11 @@ Updated 2026-12-08. Short and current: what's released, verified, open, waiting.
 
 ## Open, in this order
 
-1. **Next:** Austin: bind the Worker's `LIMITS` KV and paste the new `worker.js` (it refuses reports
+1. **Next:** 1.81.9's Writer lab (the page dark, then light again, with Writer open; focus mode
+   off and on). Austin's 11": the lid doesn't sleep after a wake by a click (a click wakes it
+   now): waiting on his photo of logind's log, `systemd-inhibit --list`, `/sys/power/mem_sleep`
+   and `/proc/acpi/wakeup` (first: was it within logind's 30 s hold-off after waking?).
+   Austin: bind the Worker's `LIMITS` KV and paste the new `worker.js` (it refuses reports
    without the binding; README step 5), then send a test report from a Mac. Then Austin on the Macs: Dark in all three apps (Writer's after it reopens); a
    report, online and offline (it goes once back on Wi-Fi). And 1.81.3's: the panel closes
    on a click outside it and on ⌘-Tab; the terminal follows across apps; the brightness keys

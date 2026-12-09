@@ -51,7 +51,7 @@ mkdir -p /tmp/pasted && cat > /tmp/pasted/pasted.html <<'HTML'
 HTML
 soffice -env:UserInstallation=file:///tmp/pasted-profile --headless --infilter="HTML (StarWriter)" --convert-to odt --outdir /tmp/pasted /tmp/pasted/pasted.html >/dev/null 2>&1
 chmod -R a+rX /tmp/pasted
-settings dark off;  GTK_THEME=Adwaita:dark picture regular-dark /tmp/pasted/pasted.odt
+settings dark off;  picture regular-dark /tmp/pasted/pasted.odt   # (its menus dark through LibreOffice's own dark mode, as on a Mac)
 cp "$H/.config/carrel-writer/user/registrymodifications.xcu" "$OUT/" 2>/dev/null
 
 # The effective settings, read through LibreOffice itself (a separate headless copy).
@@ -295,6 +295,35 @@ PY
   [[ $back == True ]] && ok "Its Focus mode row, clicked: the toolbars back" || bad "Clicking the Focus mode row didn't bring the toolbars back ($back; ghost-4-row.png)"
 else bad "No ghost window to click"; fi
 kill "$STUB" 2>/dev/null; pkill -f "wlrctl pointer"
+
+# The panel's look and focus mode, followed by the open Writer (Austin, 1.81.8: Dark to Paper
+# changed Docs and Word, and Writer only at its next start). The page in the middle of the
+# screen: dark in Dark, light again in Paper; focus mode off brings the toolbars and takes the
+# ghost away, on hides them and brings it back.
+helper_says() {   # a function of the ghost's, run against the open Writer
+  su writer -c "HOME=$H XDG_RUNTIME_DIR=$XR python3 -I - /usr/lib/carrel/bin/carrel-writer-ghost $1" 2>/dev/null <<'PY'
+import importlib.machinery, importlib.util, sys
+loader = importlib.machinery.SourceFileLoader("ghost", sys.argv[1])
+g = importlib.util.module_from_spec(importlib.util.spec_from_loader("ghost", loader)); loader.exec_module(g)
+print(getattr(g, sys.argv[2])())
+PY
+}
+has_ghost() { asw "swaymsg -t get_tree" | grep -q '"app_id": "io.carrel.writer-ghost"' && echo yes || echo no; }
+page="240x160+563+340"
+echo paper > /var/lib/carrel/look; sleep 3; shot live-0-paper
+echo dark > /var/lib/carrel/look; sleep 5; shot live-1-dark
+echo paper > /var/lib/carrel/look; sleep 5; shot live-2-paper-again
+p0=$(bright live-0-paper "$page"); p1=$(bright live-1-dark "$page"); p2=$(bright live-2-paper-again "$page")
+grep -E "look (dark|paper) \(from the panel\)|couldn't change" "$XR/carrel-writer.log" > "$OUT/live-look.txt"
+if (( p0 > 60 && p1 < 40 && p2 > 60 )); then ok "Writer follows the panel's look while open: Paper $p0%, Dark $p1%, Paper again $p2% bright"
+else bad "Writer didn't follow the panel's look while open (Paper $p0%, Dark $p1%, Paper again $p2%; live-look.txt, live-*.png)"; fi
+echo off > /var/lib/carrel/focus; sleep 4
+off_bars=$(helper_says toolbars_showing); off_ghost=$(has_ghost); shot live-3-focus-off
+echo on > /var/lib/carrel/focus; sleep 5
+on_bars=$(helper_says toolbars_showing); on_ghost=$(has_ghost); shot live-4-focus-on
+if [[ $off_bars == True && $off_ghost == no && $on_bars == False && $on_ghost == yes ]]; then
+  ok "Writer follows the panel's focus mode while open (off: the toolbars and no ghost; on: no toolbars, the ghost back)"
+else bad "Writer didn't follow the panel's focus mode (off: toolbars $off_bars, ghost $off_ghost; on: toolbars $on_bars, ghost $on_ghost)"; fi
 
 # After a crash, with another screen showing (as on the 11" Air: LibreOffice's recovery window,
 # "soffice", opened behind Docs, and Writer never came up; 1.80 then moved it, and it

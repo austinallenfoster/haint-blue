@@ -109,31 +109,39 @@ SIDEBAR = ('<item oor:path="/org.openoffice.Office.Views/Windows"><node oor:name
 OWN = ("private:resource/statusbar/statusbar", "swriter/10336")
 
 
-def wanted_items(look, focus):
-    """The settings Haint Blue sets on each start, as registry lines."""
-    out = {}
-    def put(path, prop, value):
-        out[(path, prop)] = item(path, prop, value)
+def look_settings(look):
+    """What a look sets in LibreOffice: (path, setting, value, type). Written into its settings
+    file before it starts, and into the running Writer when the panel's look changes."""
     def have(theme):
         return any(os.path.exists(os.path.join(d, f"images_{theme}.zip"))
                    for d in ("/usr/lib/libreoffice/share/config", "/usr/share/libreoffice/share/config"))
     dark = look == "dark"
     icons = ("sifr_dark" if have("sifr_dark") else "colibre_dark" if have("colibre_dark") else "colibre") if dark \
         else "sifr" if look == "paper" and have("sifr") else "colibre"
-    put("/org.openoffice.Office.Common/Misc", "SymbolStyle", icons)
-    # Dark: LibreOffice's own dark application colors (the page dark, with light text; documents
-    # keep their own colors where they set them; the menus and bars follow GTK_THEME). 1 is
-    # light, 2 dark. LibreOffice 25.2 and later (Debian 13's) keep it under Appearance; 24.x
-    # (this workspace's) under Misc. Each ignores the other's.
+    out = [("/org.openoffice.Office.Common/Misc", "SymbolStyle", icons, "string")]
+    # Dark: LibreOffice's own dark mode (its menus and bars, through GTK; the page dark, with
+    # light text; documents keep their own colors where they set them). 1 is light, 2 dark.
+    # LibreOffice 25.2 and later (Debian 13's) keep it under Appearance; 24.x (this
+    # workspace's) under Misc. Each ignores the other's.
     for group in ("Appearance", "Misc"):
-        put(f"/org.openoffice.Office.Common/{group}", "ApplicationAppearance", 2 if dark else 1)
+        out.append((f"/org.openoffice.Office.Common/{group}", "ApplicationAppearance", 2 if dark else 1, "short"))
     # 26.x keeps the page white in dark colors unless told otherwise (its default is true).
-    put("/org.openoffice.Office.Common/Appearance", "UseOnlyWhiteDocBackground", not dark)
+    out.append(("/org.openoffice.Office.Common/Appearance", "UseOnlyWhiteDocBackground", not dark, "boolean"))
     # And every word light on it, colored ones too (Austin: minimal color in Dark). LibreOffice
     # adapts only automatic text color, and text pasted from Google Docs carries black on every
     # span (QA): black on the dark page. This shows all text in the automatic color, on screen
     # only; the documents keep their colors.
-    put("/org.openoffice.Office.Common/Accessibility", "IsAutomaticFontColor", dark)
+    out.append(("/org.openoffice.Office.Common/Accessibility", "IsAutomaticFontColor", dark, "boolean"))
+    return out
+
+
+def wanted_items(look, focus):
+    """The settings Haint Blue sets on each start, as registry lines."""
+    out = {}
+    def put(path, prop, value):
+        out[(path, prop)] = item(path, prop, value)
+    for path, prop, value, _type in look_settings(look):
+        put(path, prop, value)
     for bar in BARS:
         put(WINDOW_STATE.format(bar), "Visible", not focus)
     put("/org.openoffice.Office.Writer/Layout/Window", "HorizontalRuler", not focus)
@@ -366,6 +374,130 @@ def watch_windows(proc, soffice, env):
         time.sleep(1)
 
 
+# ---- The panel's look and focus mode, live (Austin, 1.81.8: switching Dark to Paper with
+# Writer open changed Docs and Word, and Writer only at its next start).
+PIPE = "uno:pipe,name=carrel-writer;urp;StarOffice.ComponentContext"
+FOCUS_BARS = BARS + ["private:resource/statusbar/statusbar"]
+
+
+def office():
+    import uno
+    local = uno.getComponentContext()
+    resolver = local.ServiceManager.createInstanceWithContext("com.sun.star.bridge.UnoUrlResolver", local)
+    ctx = resolver.resolve(PIPE)
+    return uno, ctx, ctx.ServiceManager.createInstanceWithContext("com.sun.star.frame.Desktop", ctx)
+
+
+def prop(uno, name, value):
+    p = uno.createUnoStruct("com.sun.star.beans.PropertyValue")
+    p.Name, p.Value = name, value
+    return p
+
+
+def apply_look(look):
+    """The look in the running Writer, as its own Appearance options do it: the settings,
+    then LibreOffice's ChangeTheme command with its automatic scheme, which sets the dark mode
+    from them on every window (GTK's dark variant for menus and bars) and repaints the pages
+    (LibreOffice 26.8: sfx2 appserv.cxx, MiscSettings::SetAppColorMode)."""
+    uno, ctx, desktop = office()
+    provider = ctx.ServiceManager.createInstanceWithContext("com.sun.star.configuration.ConfigurationProvider", ctx)
+    groups = {}
+    for path, name, value, kind in look_settings(look):
+        groups.setdefault(path, []).append((name, value, kind))
+    for path, values in groups.items():
+        try:
+            access = provider.createInstanceWithArguments(
+                "com.sun.star.configuration.ConfigurationUpdateAccess", (prop(uno, "nodepath", path),))
+        except Exception:
+            continue                                  # a group this LibreOffice doesn't have
+        for name, value, kind in values:
+            try:
+                if kind == "short":
+                    uno.invoke(access, "setPropertyValue", (name, uno.Any("short", value)))
+                else:
+                    access.setPropertyValue(name, value)
+            except Exception:
+                pass                                  # a setting this LibreOffice doesn't know
+        access.commitChanges()
+    frame = desktop.getCurrentFrame()
+    if frame is None:
+        frames = desktop.getFrames()
+        frame = frames.getByIndex(0) if frames.getCount() else None
+    if frame is None:
+        raise RuntimeError("no window yet")
+    helper = ctx.ServiceManager.createInstanceWithContext("com.sun.star.frame.DispatchHelper", ctx)
+    helper.executeDispatch(frame, ".uno:ChangeTheme", "", 0,
+                           (prop(uno, "NewTheme", "COLOR_SCHEME_LIBREOFFICE_AUTOMATIC"),))
+
+
+def apply_focus(focus):
+    """Focus mode in every open document, at once (the toolbars, status bar and ruler)."""
+    _uno, _ctx, desktop = office()
+    frames = desktop.getFrames()
+    for i in range(frames.getCount()):
+        frame = frames.getByIndex(i)
+        lm = frame.LayoutManager
+        for bar in FOCUS_BARS:
+            if focus:
+                lm.hideElement(bar)
+            else:
+                if lm.getElement(bar) is None:
+                    lm.createElement(bar)
+                lm.showElement(bar)
+        ctl = frame.getController()
+        if ctl is not None and hasattr(ctl, "getViewSettings"):
+            ctl.getViewSettings().setPropertyValue("ShowHoriRuler", not focus)
+
+
+def start_ghost():
+    try:
+        return subprocess.Popen(["/usr/bin/python3", "-I", "/usr/lib/carrel/bin/carrel-writer-ghost"],
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError as e:
+        log(f"no ghost: {e}")
+        return None
+
+
+def follow_panel(proc, look, focus, helpers):
+    """Once Writer answers, its dark mode set the way LibreOffice sets it (the menus and bars
+    too); then, every second, the panel's look and focus mode followed."""
+    for _ in range(60):
+        if proc.poll() is not None:
+            return
+        try:
+            apply_look(look)
+            break
+        except Exception:
+            time.sleep(2)
+    while proc.poll() is None:
+        time.sleep(1)
+        new_look = state("look", "paper")
+        new_look = new_look if new_look in ("paper", "color", "dark") else "paper"
+        new_focus = state("focus", "on") == "on"
+        if new_look != look:
+            try:
+                apply_look(new_look)
+                log(f"look {new_look} (from the panel)")
+                look = new_look
+            except Exception as e:
+                log(f"couldn't change the look: {e}")
+                time.sleep(2)
+        if new_focus != focus:
+            try:
+                apply_focus(new_focus)
+                log(f"focus {'on' if new_focus else 'off'} (from the panel)")
+                focus = new_focus
+            except Exception as e:
+                log(f"couldn't change focus mode: {e}")
+                time.sleep(2)
+                continue
+            ghost = helpers.get("ghost")
+            if focus and (ghost is None or ghost.poll() is not None):
+                helpers["ghost"] = start_ghost()
+            elif not focus and ghost is not None and ghost.poll() is None:
+                ghost.terminate()
+
+
 GTK_CSS = """/* Haint Blue: selections in Haint Blue (LibreOffice Writer, file dialogs). */
 @define-color theme_selected_bg_color #7fb6bb;
 @define-color theme_selected_fg_color #1d1c1a;
@@ -393,8 +525,6 @@ def main():
         log(f"settings not written: {e}")
     env = dict(os.environ, SAL_USE_VCLPLUGIN="gtk3", GDK_BACKEND="wayland",
                PATH=NO_LINKS + ":" + os.environ.get("PATH", "/usr/bin:/bin"))
-    if look == "dark":
-        env["GTK_THEME"] = "Adwaita:dark"    # its menus and bars dark too (LibreOffice draws them with GTK)
     env.pop("BROWSER", None)
     # --nolockcheck: a power cut leaves the settings' lock file empty (written without
     # fsync), and LibreOffice then asks whether another instance is using the settings; "No"
@@ -425,18 +555,15 @@ def main():
     except OSError as e:
         log(f"no tab bar: {e}")
     # Its ghost, bottom right, as in Docs and Word (in focus mode).
-    ghost = None
-    try:
-        ghost = subprocess.Popen(["/usr/bin/python3", "-I", "/usr/lib/carrel/bin/carrel-writer-ghost"],
-                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    except OSError as e:
-        log(f"no ghost: {e}")
+    helpers = {"ghost": start_ghost()}
+    # The panel's look and focus mode, followed while Writer runs (as Docs and Word do).
+    threading.Thread(target=follow_panel, args=(proc, look, focus, helpers), daemon=True).start()
     try:
         code = proc.wait()
         log(f"Writer ended (status {code})")
         return code
     finally:
-        for helper in (tabs, ghost):
+        for helper in (tabs, helpers.get("ghost")):
             if helper:
                 helper.terminate()
 

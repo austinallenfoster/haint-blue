@@ -98,15 +98,24 @@ class TabBar(Gtk.Window):
             pass
         self.set_default_size(width, HEIGHT)
         self.set_size_request(width, HEIGHT)
-        style = Gtk.CssProvider()
-        style.load_from_data(CSS + (DARK_CSS if dark_look() else b""))
-        Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), style, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        self.style, self.dark = Gtk.CssProvider(), dark_look()
+        self.style.load_from_data(CSS + (DARK_CSS if self.dark else b""))
+        Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), self.style,
+                                                 Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        GLib.timeout_add_seconds(1, self.follow_look)   # the panel's look, while Writer runs
         self.box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
         self.box.get_style_context().add_class("tabs")
         self.add(self.box)
         self.state = None
         self.gap = None
         self.places = []
+
+    def follow_look(self):
+        dark = dark_look()
+        if dark != self.dark:
+            self.dark = dark
+            self.style.load_from_data(CSS + (DARK_CSS if dark else b""))
+        return True
 
     def update(self, docs, shown):
         state = [(d["id"], d["name"], d["front"]) for d in docs]
