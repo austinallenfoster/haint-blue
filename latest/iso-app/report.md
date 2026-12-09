@@ -1,10 +1,10 @@
-## Installer image test: app (2026-12-09 04:48Z, carrel-os-1.81.12.iso)
+## Installer image test: app (2026-12-09 13:37Z, carrel-os-1.81.13.iso)
 
 - ✅ Install screen up from the installer's first moments
 - ✅ Haint Blue's install screen came up (the erase question on paper)
 - ✅ Paper the whole way from the boot menu into the install (no installer screen)
 - ✅ Installer finished and restarted (no network at all)
-- ✅ The install screen in every frame of the install (8949 frames in 155.38 s (57.6 a second))
+- ✅ The install screen in every frame of the install (7731 frames in 226.61 s (34.1 a second))
 - ✅ Nothing drew over the install screen (as it saw it; bterm never ran)
 - ✅ The install screen stayed up to the end
 - ✅ The install removed the start entries for the erased macOS (0080) and the installer's partition (0081)
@@ -12,16 +12,16 @@
 - ✅ macOS partitions gone
 - ✅ New layout: one EFI partition and Haint Blue's system partition
 - ✅ Installer partition kept through the install
-- ✅ Haint Blue 1.81.12 installed
-- ✅ Haint Blue's sway installed (1.10.1-2+carrel1.81.12)
-- ✅ Haint Blue's libwlroots-0.18 installed (0.18.2-3+carrel1.81.12)
+- ✅ Haint Blue 1.81.13 installed
+- ✅ Haint Blue's sway installed (1.10.1-2+carrel1.81.13)
+- ✅ Haint Blue's libwlroots-0.18 installed (0.18.2-3+carrel1.81.13)
 - ✅ No Broadcom driver without a Broadcom Wi-Fi chip
 - ✅ Kernel updates held
 - ✅ Debian's online sources set up for later updates
 - ✅ Package folders cleaned up
 - ✅ Keyholder account 'keeper' set up
 - ✅ Open-source notices on the machine
-- ✅ Haint Blue's startup screen (paper with the logo) (10 of 60 early looks)
+- ✅ Haint Blue's startup screen (paper with the logo) (11 of 60 early looks)
 - ✅ The Mac's firmware memory after the first start: no start entries for erased partitions, the startup disk set, the chime muted
 - ✅ Installer partition removed on first start
 - ✅ Haint Blue's partition grew to the end of the disk

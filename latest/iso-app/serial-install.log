@@ -1,9 +1,9 @@
-[2J[01;01H[=3h[2J[01;01H[2J[01;01H[=3h[2J[01;01H[2J[01;01H[=3h[2J[01;01HBdsDxe: failed to load Boot0080 "Mac OS X" from HD(2,GPT,8F0748CC-7D88-4B2B-B3D5-075217AB5E71,0x64800,0x1E00000)/\System\Library\CoreServices\boot.efi: Not Found
-BdsDxe: loading Boot0081 "Mac OS X" from HD(3,GPT,0633133D-6961-465D-AB1F-CC3BBFA1752B,0x1E64800,0x99B000)/\EFI\BOOT\BOOTX64.EFI
-BdsDxe: starting Boot0081 "Mac OS X" from HD(3,GPT,0633133D-6961-465D-AB1F-CC3BBFA1752B,0x1E64800,0x99B000)/\EFI\BOOT\BOOTX64.EFI
-carrel-screen: ready 1280x800, 32 bits per pixel, scale 1, virtio_gpudrmfb [1.2s]
+[2J[01;01H[=3h[2J[01;01H[2J[01;01H[=3h[2J[01;01H[2J[01;01H[=3h[2J[01;01HBdsDxe: failed to load Boot0080 "Mac OS X" from HD(2,GPT,9DAC979C-B1A5-4E35-8DFC-C7D9723B0EB0,0x64800,0x1E00000)/\System\Library\CoreServices\boot.efi: Not Found
+BdsDxe: loading Boot0081 "Mac OS X" from HD(3,GPT,6114761F-8120-4792-8216-947E2E433ADF,0x1E64800,0x99B000)/\EFI\BOOT\BOOTX64.EFI
+BdsDxe: starting Boot0081 "Mac OS X" from HD(3,GPT,6114761F-8120-4792-8216-947E2E433ADF,0x1E64800,0x99B000)/\EFI\BOOT\BOOTX64.EFI
+carrel-screen: ready 1280x800, 32 bits per pixel, scale 1, virtio_gpudrmfb [1.4s]
 carrel: cmdline: BOOT_IMAGE=(hd0,gpt3)/install/vmlinuz auto=true priority=critical preseed/file=/cdrom/preseed.cfg carrel/mode=app fb=false iso-scan/filename=/carrel-os.iso locale=en_US.UTF-8 keyboard-configuration/xkb-keymap=us netcfg/enable=false hostname=haintblue domain= quiet loglevel=1 vt.default_red=29,58,47,138,233,90,90,246,201,120,47,138,90,90,90,255 vt.default_grn=28,56,93,133,229,86,86,244,196,60,93,133,86,86,86,255 vt.default_blu=26,51,80,123,220,78,78,239,184,50,80,123,78,78,78,255 ---
-carrel: install screen on (from the start): 1280x800, 32 bits per pixel, scale 1, virtio_gpudrmfb [1.2s]
+carrel: install screen on (from the start): 1280x800, 32 bits per pixel, scale 1, virtio_gpudrmfb [1.4s]
 carrel: Erase confirmed
 carrel: mode=app cdrom=/dev/loop0 (loop0) hd-media=/dev/sda3 (sda)
 carrel: mounts: rootfs /;tmpfs /run;proc /proc;sysfs /sys;devtmpfs /dev;devpts /dev/pts;/dev/sda3 /hd-media;/dev/loop0 /cdrom;
@@ -16,5 +16,5 @@ carrel: Haint Blue installed
 carrel: the firmware's memory: 25 variables
 carrel: carrel-startup-disk: cleared 3 of macOS's firmware entries: Boot0000, Boot0001, Boot0002; startup chime muted
 carrel: carrel-startup-disk: removed start entries for partitions that are gone or going (the installer's): 0080, 0081 (and from BootOrder)
-carrel: carrel-startup-disk: startup disk set to /dev/sda1 (partition 1, afe95f84-7620-46f2-a58b-3e4aeb3f372d; the full path, from where Linux finds the disk)
+carrel: carrel-startup-disk: startup disk set to /dev/sda1 (partition 1, 4359d8d0-6a58-4c74-9280-d8128ad61b81; the full path, from where Linux finds the disk)
 carrel-screen: passed over signal 15 
