@@ -77,7 +77,8 @@ Updated 2026-12-09. Short and current: what's released, verified, open, waiting.
 ## Verified
 
 - On Austin's 11" (1.81.14, 2026-12-09): Docs after focus mode goes off with the tabs panel
-  open (report #1): "Seems like everything is fixed".
+  open (report #1): "Seems like everything is fixed"; the scroll freeze after focus off too:
+  "the scroll works now". Not fixed: the hover lag on Docs' home page.
 - In CI (1.81.14): main CI green (both VMs, both installers); look-real green, and
   `look-tabs.py` on Austin's test document: Paper and Dark on Docs' parts (html unfiltered),
   one load after focus off, the tabs panel open, the File menu and Docs' fixed parts where
@@ -238,60 +239,34 @@ Updated 2026-12-09. Short and current: what's released, verified, open, waiting.
 
 ## Open, in this order
 
-0. **Report #1 fixed in 1.81.14** (Austin, 11"): Docs' full editor half drawn after focus
-   mode went off with the tabs panel open, both looks, Docs only; not reproducible in CI (no
-   GPU fault there, signed out). Cause: the look as one filter over the whole Docs window on
-   the Macs' graphics; now in parts as on Word's pages (the lesson is in
-   `assets/paper-ext/CLAUDE.md`). Issue #1 in the reports repo is still open (this workspace
-   reads it only). Likely the same cause, to confirm with Austin: his scroll freeze after
-   focus off (item 1) and the hover lag on Docs' home page (item 4), which now takes the look
-   in parts too. Diagnostics kept on `look-dev` (`tests/look-tabs.py` there: GPU drawing,
-   memory limits, the presented screen). Not started: Austin's idea of an optional
-   screenshot in reports (preview, off by default; the Worker stores it in the private reports
-   repo, which needs the token's Contents: write; reports carry no browser logs today). Minor:
-   the report logs' name scrubber takes "saved and closed before…" for a document name.
-1. **Next:** QA on 1.81.13 and 1.81.14 (the look on Docs' parts: menus, pop-ups, comments, Dark's edges). QA's notes to
-   watch: Docs' Gemini requests blocked on docs.google.com (the list blocks them for Drive
-   only): error banners in Docs? Austin on 1.81.12/13: does Docs still stop
-   scrolling after focus mode goes off from the ghost? (His report, 1.81.11, both looks: it
-   scrolls while the page loads, then neither the trackpad nor the scrollbar moves it, typing
-   works; opening Tabs & outlines lets the scrollbar drag; focus mode again fixes it. Like
-   something invisible over the page once Docs has loaded, outside focus mode only: likely
-   Gemini's bottom bar, `.kixWizBarkickWrapper`, which 1.81.12 hides. look-real, on a public
-   document signed out (no Gemini, no tabs): the wheel scrolls in focus mode and just after it
-   goes off, in Dark and Paper, run on `look-dev`.) Which version showed Writer's ghost on
-   Docs' screen after his ghost-menu focus off and on (1.81.11's bug)? Austin: in Docs, focus
-   mode on, Dark: is the gray beside the page dark now (on 1.81.10 it stayed light: his
-   photos)? Then on 1.81.12: Writer's ghost only on Writer's screen (switch apps,
-   focus mode on from the panel over Docs, a wake); no Gemini in Docs (its bottom bar, buttons,
-   menus) or Copilot in Word; Word's home page scrollbar dark in Dark.
-   Earlier: Austin on a Mac with 1.81.11, after the update and a restart: the panel shows Paper and Dark only, ⌘⌥E switches
-   them; Dark in Docs, Word and Writer (grays, Haint Blue links and selections); the
-   background behind the apps dark; Shut down or Restart in Dark: the logo on dark gray going
-   down and coming up (from the splash on); Writer's ghost straight in its corner at Writer's
-   first open. Then QA, then Austin's okay to merge 2.0. Austin (2026-12-09): "Those two
-   changes would make this ready to release". Known, not done: Plymouth's theme (Macs with
-   gmux only) stays on paper (it lives in the startup image); pictures inside a document show
-   as negatives in Dark (as before; Docs draws its page as one picture).
-   Also 1.81.10 on the 11", after the update and a restart: close the lid a few seconds after
-   a wake: asleep within 5 s (the Apple logo goes dark). Austin: "Click to wake is fine for
-   now as long as the 5 second sleeping works" (lid-open wake parked, under Later).
-   Reports: `LIMITS` bound (KV namespace `haint-blue-reports`, Standard; 2026-12-09); Austin
-   pasted the new `worker.js`; the first report arrived (#1, below). A scheduled task ("Haint Blue
-   reports summary", every other day at 7:03 Central, from 2026-12-11) reads new reports
-   (read-only) and sends Austin a summary. The reports
-   repo (`austinallenfoster/haint-blue-reports`, empty so far) reads through `gh api` (REST;
-   GraphQL is refused here). Issues are opened as Austin (his token), so GitHub doesn't email
-   him about them unless "Include your own updates" is on. Austin: tell him what the bugs are
-   before starting any work on them. Then Austin on the Macs: Dark in all three apps (Writer's after it reopens); a
-   report, online and offline (it goes once back on Wi-Fi). And 1.81.3's: the panel closes
-   on a click outside it and on ⌘-Tab; the terminal follows across apps; the brightness keys
-   show the sun and a meter; Writer's ghost bottom right (in focus mode), its Focus mode
-   switch live, and lifted over the status bar while it shows; Writer's ghost now as Docs' (hover,
-  card, second click, Escape and arrows). The report service is set up (Worker deployed with
-  `REPO` and `GITHUB_TOKEN`; `LIMITS` bound). On a Mac: Dark in Word, not
-  in focus mode (the top page around Word's frame), and a sent report's logs (no document
-  names; QA asked what the journal brings in). Then QA on 1.81.7.
+1. **Next: QA on 1.81.13 and 1.81.14**, then Austin's okay to merge 2.0 (Austin, 2026-12-09:
+   "Those two changes would make this ready to release").
+   - 1.81.14 (add-on 2.11): Docs' pages (a document, Docs' home) take the look on body's
+     children, not `html { filter }`: Docs' menus, pop-ups, comments, dialogs and the edges in
+     Dark to look over. Fixed report #1 on Austin's 11" (Docs' editor half drawn after focus
+     off with the tabs panel open, both looks; never in CI) and his scroll freeze after focus
+     off ("the scroll works now"). Issue #1 closed in the reports repo.
+   - 1.81.13: QA's review of 1.81.7–1.81.12 (see Versions).
+   - QA's notes to watch: Docs' Gemini requests blocked from docs.google.com (the list blocks
+     them for Drive only): error banners in Docs? Parts Docs adds to body later (menus,
+     dialogs, toasts) take the look through the same rule; anything Docs puts outside body
+     would show unfiltered (none seen).
+   - Still on Austin's list: Writer's ghost only on Writer's screen (switch apps, focus on from
+     the panel over Docs, a wake); no Gemini in Docs or Copilot in Word; Word's home page
+     scrollbar dark in Dark; Dark in all three apps; Shut down or Restart in Dark (the logo on
+     dark gray both ways); the lid asleep within 5 s just after a wake (1.81.10); a report
+     online and offline; 1.81.3's panel, terminal, brightness and ghost checks.
+   - Known, not done: Plymouth's theme (gmux Macs only) stays on paper; pictures inside a
+     document show as negatives in Dark; Austin's idea of an optional screenshot in reports
+     (preview, off by default; the Worker stores it in the private reports repo, needs the
+     token's Contents: write; reports carry no browser logs today); the report logs' name
+     scrubber takes "saved and closed before…" for a document name (minor).
+   - Reports: the Worker has `LIMITS` (KV `haint-blue-reports`, Standard) and the new
+     `worker.js`; a scheduled task ("Haint Blue reports summary", every other day at 7:03
+     Central, from 2026-12-11) reads new reports read-only and sends Austin a summary. This
+     workspace can read and close the reports repo's issues (`gh api`, REST; GraphQL refused);
+     close one only once its fix is confirmed. Issues are opened as Austin (his token): GitHub
+     emails him only with "Include your own updates". He hears what a bug is before work starts.
 2. **CI to watch:**
    - The runners' package installs stalled 30–40 min on Ubuntu's mirrors (1.81.3's
      USB installer job, 1.81.4's VM jobs). 1.81.5 bounds each try in `tests/ci-apt.sh` (7–8
@@ -308,9 +283,10 @@ Updated 2026-12-09. Short and current: what's released, verified, open, waiting.
    `/api/look`); 2.3 never showed it (`bg.js` dropped `tour`), fixed in 2.4; on real Docs in
    `look-real` since 1.80; `tests/addon-bg-test.js` now checks the replies offline. Not yet
    seen on a Mac by someone new (Austin has seen it).
-4. **Hover highlights lag on Docs' home page** (Word's are fine). The test planned (does it
-   go away in Color?) can't be done since Color went (1.81.11). Likely the looks' full-page
-   filter on a page of thumbnails; if Austin still sees it, give Docs' home page a lighter look.
+4. **Hover highlights lag on Docs' home page** (Word's are fine). Still there on 1.81.14
+   (Austin), so not the whole-window filter alone: likely the look's filter itself on a page
+   of thumbnails (each hover redraws a filtered part). Not started: tell Austin the plan first
+   (e.g. a lighter look on Docs' home page).
 - Not yet ruled out: stale profile locks after a long-press power-off (Chromium's
   `SingletonLock`). LibreOffice takes over its own well-formed leftover locks, not empty
   ones (what a power cut leaves): handled in 1.81.1.
