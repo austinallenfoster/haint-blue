@@ -1,4 +1,0 @@
-  carrel: the firmware's memory: 25 variables
-  carrel: carrel-startup-disk: cleared 3 of macOS's firmware entries: Boot0000, Boot0001, Boot0002; startup chime muted
-  carrel: carrel-startup-disk: removed start entries for partitions that are gone or going (the installer's): 0080, 0081 (and from BootOrder)
-  carrel: carrel-startup-disk: startup disk set to /dev/sda1 (partition 1, 89bf3a89-10a9-4ece-9b9f-1292c47a192c; the full path, from where Linux finds the disk)
