@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-09 (1.81.19). Short and current: what's released, verified, open, waiting. A new
+Updated 2026-12-09 (1.81.20). Short and current: what's released, verified, open, waiting. A new
 session starts here (with `CLAUDE.md`, and `docs/ARCHITECTURE.md` for structural work). Older
 version notes, past checks and research: `docs/history.md`. Keep this file about 100 lines:
 move what stops being current there.
@@ -15,13 +15,15 @@ move what stops being current there.
 ## Versions
 
 - `main`: **1.66** (official, on R2 `latest/`). Customers update from 1.7.
-- `test/next`: **1.81.19** (add-on 2.16): QA on 1.81.15–1.81.18 + reports #3–#8. First run
+- `test/next`: **1.81.20** (add-on 2.16): QA on 1.81.15–1.81.18 + reports #3–#8 (1.81.19, never
+  published: its runs failed in static before the preview). First run
   (1f7194a, add-on 2.15): static failed only on the new pixel check (no PIL in the static job:
   now `tests/png-pixel.py`, stdlib); real Docs all green (Dark focus and four fresh opens: page
   dark, `doubled` 0); the add-on update test failed at times (a used profile's start, the page
   ran no add-on script: 2 of 4 cases, then 1 on a rerun; never before in 10 runs; passes here on
   Chrome 158, CI has 159). Suspect: bg.js's look watcher starting as the background loaded; it
-  now starts from a page's ask. Unproven: if `update` fails again, look elsewhere. Dark twice fixed (reports #2, #3, #5, #8: nested wrappers' marks cleared,
+  now starts from a page's ask: `update` green on ba8b94d (Look on the real apps
+  48457156860, docs green too). Unproven: if `update` fails again, look elsewhere. Dark twice fixed (reports #2, #3, #5, #8: nested wrappers' marks cleared,
   the filter anchored to body; `look-test.sh` `nested-dark-*` reproduces #bbbbbb/#3f3f3f without
   the fix); ⌘⌥E/⌘⌥W `--no-repeat` and one toggle at a time; the look followed within ~0.25 s
   (bg.js waits on the panel, Writer and the screen around the apps poll faster); report
@@ -46,7 +48,7 @@ Current facts only; each version's checks are in `docs/history.md`.
 
 ## Open, in this order
 
-1. **Next: CI green on 1.81.19, then Austin on the 11".** Ask him (signed in): open a document
+1. **Next: CI green on 1.81.20, then Austin on the 11".** Ask him (signed in): open a document
    from Docs' home page in Dark with focus on, several times: never light grey (reports #2, #3,
    #5, #8; close them only once he confirms); hold ⌘⌥E: one flip; ⌘⌥E with Docs, Word and Writer
    each showing: each follows in well under a second. Writer's look and focus switches (panel and
@@ -64,14 +66,14 @@ Current facts only; each version's checks are in `docs/history.md`.
    to Haint Blue's sway (`tools/sway/`): when a workspace is shown, its views that haven't
    committed since the look changed stay under a cover in the look's colour until each commits a
    new buffer (bounded, ~300 ms); after a start, the same until each app's first frame in the
-   look. Film it (CI's sway job, then the 11"). Not mixed into 1.81.19 so a sway regression
+   look. Film it (CI's sway job, then the 11"). Not mixed into 1.81.20 so a sway regression
    can't hide behind the Dark fix.
 3. **Plans only (tell Austin first, don't build):** hover lag on Docs' home page: url() filters
    move pixels, so each hover redraws the whole filtered window; CSS colour functions
    (grayscale, contrast, invert, hue-rotate) don't. Paper/Dark on the home page alone could use
    them, losing Haint Blue links there. Control-click as right-click (report #6; a two-finger
    tap already works).
-4. **Then QA on 1.81.19**, then Austin's okay to merge 2.0 to `main` (full CI green on that
+4. **Then QA on 1.81.20**, then Austin's okay to merge 2.0 to `main` (full CI green on that
    commit first). Before 2.0: take the probe out once the toolbar is confirmed.
 5. **The Writer pipe stall: fixed in 1.81.17 (migrate VM green on 1.81.17 and 1.81.18;
    it came and went before, so keep watching the next runs).** LibreOffice runs a pipe
