@@ -1,0 +1,28 @@
+Dec 10 08:07:18 carrel-test systemd[1]: Started carrel-panel.service - Haint Blue panel (Wi-Fi, Bluetooth, paper mode, shut down) on 127.0.0.1:8099.
+Dec 10 08:07:18 carrel-test systemd[1]: Starting greetd.service - Greeter daemon...
+Dec 10 08:07:18 carrel-test systemd[1]: Started greetd.service - Greeter daemon.
+Dec 10 08:07:18 carrel-test greetd[790]: pam_unix(greetd:session): session opened for user writer(uid=1001) by writer(uid=0)
+Dec 10 08:07:31 carrel-test python3[709]: carrel-panel: look add-on 2.19: 1 app page open 10 s after the browser's start; all run its script
+Dec 10 08:08:01 carrel-test chpasswd[2308]: pam_unix(chpasswd:chauthtok): password changed for keeper
+Dec 10 08:08:01 carrel-test passwd[2313]: password for 'root' changed by 'root'
+Dec 10 08:08:01 carrel-test passwd[2318]: password for 'writer' changed by 'root'
+Dec 10 08:08:02 carrel-test python3[709]: carrel-panel: maintenance terminal opened for keeper
+Dec 10 08:08:08 carrel-test systemd[1]: Stopping carrel-panel.service - Haint Blue panel (Wi-Fi, Bluetooth, paper mode, shut down) on 127.0.0.1:8099...
+Dec 10 08:08:08 carrel-test systemd[1]: carrel-panel.service: Deactivated successfully.
+Dec 10 08:08:08 carrel-test systemd[1]: Stopped carrel-panel.service - Haint Blue panel (Wi-Fi, Bluetooth, paper mode, shut down) on 127.0.0.1:8099.
+Dec 10 08:08:08 carrel-test systemd[1]: carrel-panel.service: Consumed 1.099s CPU time, 90.4M memory peak.
+Dec 10 08:08:08 carrel-test systemd[1]: Started carrel-panel.service - Haint Blue panel (Wi-Fi, Bluetooth, paper mode, shut down) on 127.0.0.1:8099.
+Dec 10 08:08:20 carrel-test systemd[1]: Stopping greetd.service - Greeter daemon...
+Dec 10 08:08:20 carrel-test systemd[1]: greetd.service: Deactivated successfully.
+Dec 10 08:08:20 carrel-test systemd[1]: Stopped greetd.service - Greeter daemon.
+Dec 10 08:08:20 carrel-test systemd[1]: Starting greetd.service - Greeter daemon...
+Dec 10 08:08:20 carrel-test systemd[1]: Started greetd.service - Greeter daemon.
+Dec 10 08:08:20 carrel-test greetd[3282]: pam_unix(greetd-greeter:session): session opened for user writer(uid=1001) by writer(uid=0)
+Dec 10 08:08:32 carrel-test python3[2602]: carrel-panel: look add-on 2.19: 1 app page open 10 s after the browser's start; all run its script
+Dec 10 08:09:09 carrel-test systemd[1]: Stopping greetd.service - Greeter daemon...
+Dec 10 08:09:09 carrel-test systemd[1]: greetd.service: Deactivated successfully.
+Dec 10 08:09:09 carrel-test systemd[1]: Stopped greetd.service - Greeter daemon.
+Dec 10 08:09:17 carrel-test systemd[1]: Starting greetd.service - Greeter daemon...
+Dec 10 08:09:17 carrel-test systemd[1]: Started greetd.service - Greeter daemon.
+Dec 10 08:09:17 carrel-test greetd[5680]: pam_unix(greetd-greeter:session): session opened for user writer(uid=1001) by writer(uid=0)
+Dec 10 08:09:28 carrel-test python3[2602]: carrel-panel: look add-on 2.19: 1 app page open 10 s after the browser's start; all run its script
