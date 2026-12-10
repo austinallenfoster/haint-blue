@@ -107,10 +107,10 @@
   // beside a dark page (Word's home page, Austin, 1.81.11). Its colours are set as they're to
   // look; scrollbars inside the page keep their own (filtered) colours.
   const SCROLLBAR = { dark: "html { scrollbar-color: #5f5f5f #1f1f1f !important; } :where(body) { scrollbar-color: auto; }" };
-  function lookCss(look) {
+  function lookCss(look, bg) {
     const v = LOOKS[look];
     if (!v) return "";
-    return lookFilterCss(look, v) + (SCROLLBAR[look] ? "\n" + SCROLLBAR[look] : "");
+    return lookFilterCss(look, v, bg) + (SCROLLBAR[look] ? "\n" + SCROLLBAR[look] : "");
   }
   // Docs' document page takes the look in parts, not as one filter over the whole window: on
   // the Macs (Chromium on their graphics chip, under sway) that left Docs' full editor half
@@ -213,14 +213,19 @@
   // The focus desk (#e3e0da) as each look shows it: html and body take no filter on Docs'
   // document page, so they're given its colour as seen (QA, 1.81.14: Dark's desk was light).
   const LOOK_DESK = { paper: "#e3e3e3", dark: "#343434" };
-  function lookFilterCss(look, v) {
+  // Docs' document page: html and body's colour, from look.js's mark on, has one owner, this
+  // style (bg: the desk when the page is or is going to the minimal editor, else the look's
+  // white); focus mode's style takes it from --haint-page. 2.18 set the look's white here and
+  // only focus mode's style (which waits for #docs-editor) the desk: the minimal editor went
+  // desk → white → desk (QA, T, 1.81.22).
+  function lookFilterCss(look, v, bg) {
     if (DOCS_PARTS) {
       // Watched first: wrappers marked by this first pass are observed too (QA, 1.81.18).
       if (document.body) { watchParts(); passParts(); }
       return `${PARTS_SEL} { filter: ${v} !important; }`
         + `\n[data-haint-lift] { position: relative !important; z-index: 1 !important; } [data-haint-lift-z] { z-index: 1 !important; }`
-        + `\nhtml, body { background-color: ${LOOK_WHITE[look] || "#ffffff"} !important; }`
-        + `\n:root { --haint-desk: ${LOOK_DESK[look] || DESK}; }`;
+        + `\nhtml, body { background-color: ${bg || LOOK_WHITE[look] || "#ffffff"} !important; }`
+        + `\n:root { --haint-page: ${bg || LOOK_WHITE[look] || "#ffffff"}; }`;
     }
     // (A page shorter than the window, a sign-in page say: the window's space below it isn't
     // the page's own and takes no filter, so in Dark it showed white under the page.)
@@ -277,7 +282,7 @@
     ${DOCS ? `/* Colours only: Docs lays out its own minimal editor, and works out where a click
               lands from that layout. 1.66 added room above the page and set the editor's height:
               clicks then landed a line below the pointer, and scrolling stopped. */
-              html:root, :root > body { background: var(--haint-desk, ${DESK}) !important; }
+              html:root, :root > body { background: var(--haint-page, ${DESK}) !important; }
               .kix-appview-editor, #docs-editor, #docs-editor-container { background: ${DESK} !important; }` : ""}
     ${WORD_FRAME ? `/* Word places its parts by fixed offsets: close the gaps the bars leave */
               #application, #WACAppBase, #WACContainer { top: 0 !important; bottom: 0 !important; height: auto !important; }
@@ -719,13 +724,27 @@
     const h = document.documentElement;
     if (h && h.getAttribute("data-haint-look") !== look) h.setAttribute("data-haint-look", look);
   }
-  function hold(look) {
-    const desk = LOOK_DESK[look];
-    if (!desk || !(TOP || WORD_FRAME)) return;
-    const css = `html, body { background-color: ${desk} !important; }`;
+  // The look in, with html and body in bg, in one task (no frame between the style and the mark).
+  function paint(look, bg) {
+    if (!(TOP || WORD_FRAME)) return;
+    put(filters, look !== "color", document.documentElement);
+    const css = lookCss(look, bg);
     if (lookStyle.textContent !== css) lookStyle.textContent = css;
-    put(lookStyle, true);
+    put(lookStyle, !!css);
     mark(look);
+  }
+  // Html and body's colour on a Docs document page: the desk while the page is, or is going to
+  // be, Docs' minimal editor (focus wanted here), else the look's white.
+  function pageBg(look, s) {
+    return DOCS_PARTS && FOCUS_APP && s.focus && !toolbarShown && !broken ? LOOK_DESK[look] : LOOK_WHITE[look] || "#ffffff";
+  }
+  // Before a hop between /edit and the minimal editor: the page left behind keeps its look
+  // (2.18's hold() replaced it with the colour alone, so a drawn /edit page showed Docs
+  // unfiltered until the next page came; and the hop out had no hold: QA, U, 1.81.22) in the
+  // colour the next page starts in (bg.js's pre-paint file: the desk while focus mode is on).
+  function hold(look, bg) {
+    if (!LOOKS[look]) return;
+    paint(look, bg);
   }
 
   function apply(s) {
@@ -742,20 +761,14 @@
       // The page left behind for the minimal editor takes the desk's colour first: it was left
       // white, the flash between Docs' home page and a document (QA, 1.81.20). (bg.js's
       // pre-paint file usually has it so from the first frame; this, when it hasn't.)
-      if (minimal && onEdit) { hold(s.look); docsGo(true); if (!broken) return; }
-      if (!minimal && docsMinimal()) { docsGo(false); if (!broken) return; }
+      if (minimal && onEdit) { hold(s.look, LOOK_DESK[s.look]); docsGo(true); if (!broken) return; }
+      if (!minimal && docsMinimal()) { hold(s.look, s.focus ? LOOK_DESK[s.look] : LOOK_WHITE[s.look]); docsGo(false); if (!broken) return; }
     }
     const look = s.look;
     // A snapshot a second after each look change on a Docs document page (QA, 1.81.18).
     if (DOCS_PAGE && drawn && drawn !== look) setTimeout(() => { try { send({ q: "layout", snap: layoutSnap("look " + look) }); } catch (e) { /* */ } }, 1000);
     drawn = look;
-    if (TOP || WORD_FRAME) {
-      put(filters, look !== "color", document.documentElement);
-      const css = lookCss(look);
-      if (lookStyle.textContent !== css) lookStyle.textContent = css;
-      put(lookStyle, !!css);
-      mark(look);
-    }
+    paint(look, pageBg(look, s));
     put(accentStyle, look !== "color");
     if (TOP && (DOCS || DOCS_HOME)) put(tidyStyle, true);
     if (NO_AI.length) put(noAiStyle, true);
@@ -772,6 +785,7 @@
         if (focusOn && !writingVisible()) {
           broken = true;                            // never hide the writing: give up for this page
           put(focusStyle, false); bringBackBars(); focusOn = false;
+          paint(last.look, pageBg(last.look, last));   // (broken: the look's white again)
           window.dispatchEvent(new Event("resize"));
         }
       }, 1500);

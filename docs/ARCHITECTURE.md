@@ -131,7 +131,9 @@ post-sign-in page to Docs; `noai-rules.json` blocks Docs' Gemini requests.
 - **From the first frame**: look.js puts the look in only once the panel answers, so `bg.js`
   registers a small CSS file for the look in use (`pre/*.css`, `scripting.registerContentScripts`),
   which Chrome puts in before a page is built: html and body in the look's white (the focus desk
-  on Docs' document pages with focus on) until look.js marks html as its own look goes in.
+  on Docs' document pages with focus on) until look.js marks html as its own look goes in. From
+  the mark, look.js's look style is the only owner of that colour (`paint`; focus mode's style
+  reads it from `--haint-page`), and a page left by a focus hop keeps its whole look (`hold`).
 - **Focus mode**: Docs opens its own minimal editor (`/view?rm=minimal`) via `docsGo`, with a
   loop guard; the ghost's "Focus mode" toggles it per tab (`sessionStorage haintToolbar`).
   Docs' focus mode is colours only: changing Docs' layout broke clicks and scrolling (1.66).

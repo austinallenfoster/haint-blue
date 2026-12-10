@@ -527,6 +527,68 @@ pre_page pre-hop /document/d/test/edit "" true
 # ("before" is the minimal page's own, without a pre-paint file: its white.)
 pre_run pre-hop "before=rgb(255,255,255),rgb(255,255,255) left=rgb(52,52,52)/dark page=#343434"
 
+# Focus mode on, with bg.js's pre-paint desk file (pre/<look>-desk.css), the page's colour has one
+# owner at a time and never steps away from the desk (QA, T, 1.81.22): 2.18's look style put the
+# look's white on html and body, and only focus mode's style (which waits for #docs-editor) the
+# desk: the minimal editor went desk → white → desk. html's colour is sampled every frame (steps:
+# each change) and at 300 ms, just after the look's answer (1 s), and after #docs-editor appears.
+# The page left behind by a hop keeps its look, in the colour the next page starts in: QA's U (the
+# minimal editor with the toolbar wanted hopped to /edit with no look in: Docs drew unfiltered),
+# and the hop in from a drawn /edit page (2.18's hold() swapped the look for the colour alone).
+desk_page() {   # name, look, toolbar at the start ("1" or ""), ms before #docs-editor appears, ms to the ghost's press (0: none)
+  cat > "$T/$1.html" <<HTML
+<!doctype html><html style="background:#ffffff"><head>
+<meta http-equiv="Content-Security-Policy" content="require-trusted-types-for 'script'">
+<link rel="stylesheet" href="$PWD/assets/paper-ext/pre/$2-desk.css">
+<script>
+window.__haintHost = "docs.google.com";
+const minimal = new URLSearchParams(location.search).get("rm") === "minimal";
+window.__haintPath = minimal ? "/document/d/test/view" : "/document/d/test/edit";
+try { if (!sessionStorage.getItem("init")) { sessionStorage.setItem("init", "1"); sessionStorage.setItem("haintToolbar", "$3"); } } catch (e) {}
+const bg = () => getComputedStyle(document.documentElement).backgroundColor.replace(/ /g, "");
+// (Each frame, and every 5 ms too: under virtual time a page reached by a hop gets no frames.)
+const steps = [], step = () => { const c = bg(); if (steps[steps.length - 1] !== c) steps.push(c); };
+(function f() { step(); requestAnimationFrame(f); })(); setInterval(step, 5);
+addEventListener("pagehide", () => { try { const c = document.getElementById("docs-editor-container");
+  sessionStorage.setItem("left", (minimal ? "M:" : "E:") + bg() + "/" + document.documentElement.getAttribute("data-haint-look")
+    + "/" + (c && getComputedStyle(c).filter.startsWith("url") ? "look" : "none")); } catch (e) {} });
+window.chrome = { runtime: { lastError: null, getURL: (p) => p,
+  sendMessage: (m, cb) => setTimeout(() => cb(m.q === "look" ? { look: "$2", focus: true, toolbar: false } : { ok: true }), 1000) } };
+</script><script src="${LOOKJS:-$PWD/assets/paper-ext/look.js}"></script></head>
+<body style="margin:0;background:#ffffff"><div id="docs-editor-container"></div><pre id="out" style="position:absolute;top:700px"></pre>
+<script>
+function editor() { const e = document.createElement("div"); e.id = "docs-editor"; e.style.height = "300px";
+  const k = document.createElement("div"); k.className = "kix-appview-editor"; k.style.cssText = "height:200px;background:#fff"; e.appendChild(k);
+  document.getElementById("docs-editor-container").appendChild(e); }
+const at = {}; setTimeout(() => { at.s300 = bg(); }, 300); setTimeout(() => { at.answer = bg(); }, 1050);
+setTimeout(editor, $4); setTimeout(() => { at.editor = bg(); }, $4 + 2500);
+if ($5 > 0 && !minimal) setTimeout(() => { const b = document.querySelector("button.haint-ghost");
+  if (b) { b.click(); const f = document.querySelector(".haint-menu [data-item=focus]"); f && f.click(); } }, $5);
+setTimeout(() => { let left = "none"; try { left = sessionStorage.getItem("left") || "none"; } catch (e) {}
+  document.getElementById("out").textContent = "DESK " + (minimal ? "M" : "E") + " s300=" + at.s300 + " answer=" + at.answer
+    + " editor=" + at.editor + " steps=" + steps.join(">") + " left=" + left; }, $4 + 2600);
+</script></body></html>
+HTML
+}
+desk_run() {   # name, query, expected
+  local got
+  got=$(timeout 90 "$CHROME" --headless=new --no-sandbox --disable-gpu --allow-file-access-from-files --window-size=800,800 \
+    --virtual-time-budget=12000 --dump-dom "file://$T/$1.html$2" 2>/dev/null | sed 's/&gt;/>/g' | grep -oE 'DESK [^<]*' | head -n 1 || true)
+  if [[ $got == "DESK $3" ]]; then echo "ok    $1: $3"; else echo "FAIL  $1: wanted '$3', got '$got'"; fail=1; fi
+}
+D=rgb\(52,52,52\) P=rgb\(227,227,227\)
+desk_page desk-dark dark "" 1500 0
+desk_run desk-dark "?rm=minimal" "M s300=$D answer=$D editor=$D steps=$D left=none"
+desk_page desk-paper paper "" 1500 0
+desk_run desk-paper "?rm=minimal" "M s300=$P answer=$P editor=$P steps=$P left=none"
+# U: the minimal editor with the toolbar wanted in this tab goes to /edit with the look in (the
+# desk: the next page's pre-paint file while focus is on), then /edit takes the look's white.
+desk_page desk-hop-out dark 1 0 0
+desk_run desk-hop-out "?rm=minimal" "E s300=$D answer=rgb(31,31,31) editor=rgb(31,31,31) steps=$D>rgb(31,31,31) left=M:$D/dark/look"
+# The ghost on a drawn /edit page (toolbar shown, Dark): the page left behind keeps its look.
+desk_page desk-hop-in dark 1 0 2000
+desk_run desk-hop-in "" "M s300=$D answer=$D editor=$D steps=$D left=E:$D/dark/look"
+
 # The keyholder's probe (QA, 1.81.14): with the panel's probe on, Alt+click shows what's under
 # the pointer and holds the click back; off, Alt+click is an ordinary click.
 probe_page() {   # name, probe (true/false)
