@@ -1,7 +1,7 @@
-## VM test: fresh (2026-12-10 14:18Z, package carrel_1.81.23_all.deb)
+## VM test: fresh (2026-12-10 14:33Z, package carrel_1.81.24_all.deb)
 
 - ✅ Debian 13 machine up
-- ✅ Haint Blue 1.81.23 package installed
+- ✅ Haint Blue 1.81.24 package installed
 - ✅ Broadcom Wi-Fi driver installed (kept) and built, on a Mac with a Broadcom chip
 - ✅ Without a Broadcom chip, no Broadcom driver (this test machine)
 - ✅ Startup stays on paper after the boot screen (no dark moment caught)
@@ -9,8 +9,8 @@
 - ✅ Chose Docs for power-on
 - ✅ Paper look on the sign-in page (0 red pixels)
 - ✅ carrel-splash.service puts the startup picture up in a real start (the driver's card after 0 ms, its screen after 0 ms)
-- ✅ Haint Blue's sway installed, and apt keeps it (1.10.1-2+carrel1.81.23)
-- ✅ Haint Blue's wlroots installed, and apt keeps it (0.18.2-3+carrel1.81.23)
+- ✅ Haint Blue's sway installed, and apt keeps it (1.10.1-2+carrel1.81.24)
+- ✅ Haint Blue's wlroots installed, and apt keeps it (0.18.2-3+carrel1.81.24)
 - ✅ Sway starts with the boot screen's picture
 - ✅ Sway's startup cover is there to lift
 - ✅ carrel boot-report shows the startup's steps
@@ -55,7 +55,7 @@
 - ✅ Dark text console (light on the panel's grey)
 - ✅ Kernel updates held
 - ✅ writer has no admin rights
-- ✅ carrel version reports 1.81.23
+- ✅ carrel version reports 1.81.24
 - ✅ Shutting down: the logo page back over the screen, untinted
 - ✅ Shutting down: the warm tint stays off
 - ✅ Startup progress on the logo: the bar, the ghost and the step's line
@@ -63,10 +63,10 @@
 - ✅ Dark: the startup progress in its dark colors
 - ✅ A sound card and its volume ({"card": "Intel", "level": 7, "muted": false, "changed": 0})
 - ✅ Volume up key: two steps (6 to 8 of 16)
-- ✅ The top bar shows the volume for a moment (296 then 179 bright pixels)
+- ✅ The top bar shows the volume for a moment (291 then 174 bright pixels)
 - ✅ Mute key: sound off, and the speaker with a slash stays in the bar
 - ✅ The start sound plays
-- ✅ The sounds reach the speakers (573440 to 1601536 bytes recorded)
+- ✅ The sounds reach the speakers (573440 to 1605632 bytes recorded)
 - ✅ Sounds off in the panel: none play
 - ✅ The backlight curtain is in the startup image (its script and its program)
 - ✅ The curtain left QEMU's screen alone (not Intel graphics: nothing to do)
@@ -78,7 +78,7 @@
 - ✅ Word's screen is showing
 - ✅ Docs still open behind it
 - ✅ Word runs in its own browser profile
-- ✅ Look add-on 2.19 installed for Word
+- ✅ Look add-on 2.20 installed for Word
 - ✅ Blocked-sites log records refused pages
 - ✅ Cmd+Tab bound to the app switcher
 - ✅ Bing image search blocked
@@ -98,3 +98,32 @@
 - ✅ USB stick let go after the copy
 - ✅ Panel from the ghost opens at the left, under the bar
 - ✅ Panel from the wifi opens at the right, under the bar
+- ✅ The panel stays open, and closes when you switch away from it
+- ✅ The panel's Restart saved Writer's named document first (typed, unsaved)
+- ✅ And saved the untitled one into Writing
+- ✅ LibreOffice closed cleanly: no recovery window waiting
+- ✅ The lid sleeps within 5 s of a wake (logind's hold-off)
+- ✅ Time zone set from the panel
+- ✅ Health check runs from the panel
+- ✅ Panel refuses an empty keyholder password
+- ✅ Keyholder lock set from the panel
+- ✅ Panel won't lock twice
+- ✅ Normal boot stays password-free after locking
+- ✅ Maintenance terminal refused with a wrong password
+- ✅ Maintenance terminal opens from the panel, signed in as keeper
+- ✅ The maintenance terminal sees the system's own /tmp and /var/tmp (not the panel's sandbox)
+- ✅ The maintenance terminal stays open when the panel restarts (as in an update)
+- ✅ The maintenance terminal follows you from app to app
+- ✅ The boot menu's sign-in is keeper
+- ✅ Updates tab finds a newer Haint Blue
+- ✅ Update started with one click, no password ("locked": true)
+- ✅ Update ran from the panel and finished
+- ✅ --record puts the recording settings in the next start
+- ✅ After a recorded start the boot menu is back to normal
+- ✅ A recorded start shows what sway does with the screen
+- ✅ The graphics driver's notes stop by themselves
+- ✅ carrel-splash runs from the installed system (its service on, its picture on the disk, nothing in the startup image)
+- ✅ carrel-splash draws the startup picture on the screen (paper #F6F4EF, the logo in the middle)
+- ✅ carrel-splash leaves nothing running (the picture stays on the screen)
+
+**RESULT: PASSED**
