@@ -49,7 +49,9 @@ Mac firmware → GRUB → kernel → initramfs → real root → greetd → sway
   the default app; `carrel-status` is the bar (app icons, Wi-Fi, battery, the panel's
   ghost); `carrel-watch` runs alongside (the look around the apps through `carrel-paper`: the
   warm screen tint, sway's background and edges, the startup cover's picture; trackpad
-  settings, the Wi-Fi login window, the low-battery warning).
+  settings, the Wi-Fi login window, the low-battery warning). A new look reaches the screen
+  at once: the panel has sway run `carrel-paper apply` as it saves it; the watch's 2 s check
+  is the catch-all.
 - The looks, Paper and Dark (`/var/lib/carrel/look`, set in the panel): the add-on draws them
   in Docs and Word, `carrel-writer` in Writer, `carrel-paper` around the apps; the startup
   chain (splash, cover, progress) reads the look file at each start.
@@ -126,6 +128,10 @@ post-sign-in page to Docs; `noai-rules.json` blocks Docs' Gemini requests.
     itself. Never Word's frame handling on docs.google.com.
   - What no filter covers (the window's own scrollbar, space outside the root) is coloured
     directly in Dark.
+- **From the first frame**: look.js puts the look in only once the panel answers, so `bg.js`
+  registers a small CSS file for the look in use (`pre/*.css`, `scripting.registerContentScripts`),
+  which Chrome puts in before a page is built: html and body in the look's white (the focus desk
+  on Docs' document pages with focus on) until look.js marks html as its own look goes in.
 - **Focus mode**: Docs opens its own minimal editor (`/view?rm=minimal`) via `docsGo`, with a
   loop guard; the ghost's "Focus mode" toggles it per tab (`sessionStorage haintToolbar`).
   Docs' focus mode is colours only: changing Docs' layout broke clicks and scrolling (1.66).

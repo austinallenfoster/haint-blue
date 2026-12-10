@@ -46,7 +46,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   setTimeout(watchLook, 1000);
   fetch(PANEL + "/api/look", { headers: HEADERS, cache: "no-store" })
     .then((r) => r.json())
-    .then((d) => { freshen(d && d.addon); return d; })
+    .then((d) => { freshen(d && d.addon); prepaint(d); return d; })
     .then((d) => {
       if (msg === "paper?") return reply(d.look === "paper");   // a page still running 1.2's script
       reply({ look: d.look, focus: !!d.focus, toolbar: toolbarShown.has(tab), tour: d.tour, probe: !!d.probe });
@@ -76,6 +76,7 @@ async function watchLook() {
         d = await r.json();
       } catch (e) { /* the panel restarting */ }
       if (!d) { await new Promise((ok) => setTimeout(ok, 2000)); continue; }
+      prepaint(d);
       if (typeof d.stamp !== "string") return;          // a panel from before 1.81.19: the checks do
       if (stamp !== null && d.stamp !== stamp) {
         const tabs = await chrome.tabs.query({ url: PAGES }).catch(() => []);
@@ -85,6 +86,65 @@ async function watchLook() {
     }
   } finally { watching = false; }
 }
+
+// The look's colour from a page's first frame (QA, 1.81.20: opening a document from Docs' home
+// page in Dark showed one frame of pure white, filmed on the 11"). look.js puts the look in
+// once the panel answers, after the page may have drawn; and with focus mode on, Docs' /edit
+// page hopped to the minimal editor without its look at all. Content-script CSS goes in before
+// any of a page is built or shown (scripting.RegisteredContentScript.css), so the look in use
+// gets a small file of its colours: the look's white, or the focus desk on Docs' document
+// pages when focus mode is on (they open in Docs' minimal editor). look.js marks html as its
+// own look goes in, and the file steps aside (pre/*.css). Only where look.js draws the look:
+// the apps' top pages, and every frame of Word's editor host (it filters itself). Nothing in
+// the manifest: a fixed colour would be wrong for the other look. Registered scripts last
+// across browser restarts, not across an add-on update or reload: the last look is kept in
+// local storage and registered again as soon as this add-on starts.
+const PRE_IDS = ["pre-top", "pre-doc", "pre-frame"];
+const WORD_FRAMES = ["https://*.officeapps.live.com/*"];
+const DOC_PAGES = ["https://docs.google.com/document/d/*", "https://docs.google.com/document/u/*/d/*"];
+function preWanted(key) {
+  const [look, focus] = String(key).split("/");
+  if (look !== "paper" && look !== "dark") return [];
+  const css = ["pre/" + look + ".css"], top = PAGES.filter((p) => !WORD_FRAMES.includes(p));
+  const want = [{ id: "pre-top", matches: top, css, allFrames: false },
+                { id: "pre-frame", matches: WORD_FRAMES, css, allFrames: true }];
+  if (focus === "on") {
+    want[0].excludeMatches = DOC_PAGES;
+    want.push({ id: "pre-doc", matches: DOC_PAGES, css: ["pre/" + look + "-desk.css"], allFrames: false });
+  }
+  return want.map((s) => Object.assign({ runAt: "document_start", persistAcrossSessions: true }, s));
+}
+const same = (a, b) => JSON.stringify(a || []) === JSON.stringify(b || []);
+let preDone = null, preChain = Promise.resolve();
+function prepaint(d) {
+  if (!d || typeof d.look !== "string") return;                      // no look known: keep what's there
+  const key = d.look + "/" + (d.focus ? "on" : "off");
+  if (key === preDone) return;
+  preDone = key;
+  preChain = preChain.then(() => preRegister(key)).catch(() => { preDone = null; });
+}
+async function preRegister(key) {
+  try { await chrome.storage.local.set({ preLook: key }); } catch (e) { /* registered all the same */ }
+  const want = preWanted(key);
+  const have = await chrome.scripting.getRegisteredContentScripts({ ids: PRE_IDS });
+  const ok = have.length === want.length && want.every((w) => {
+    const h = have.find((x) => x.id === w.id);
+    return h && same(h.css, w.css) && same(h.matches, w.matches) && same(h.excludeMatches, w.excludeMatches) && !!h.allFrames === w.allFrames;
+  });
+  if (ok) return;                                                    // (already so: after a restart)
+  if (have.length) await chrome.scripting.unregisterContentScripts({ ids: have.map((h) => h.id) });
+  if (want.length) await chrome.scripting.registerContentScripts(want);
+}
+async function prepaintFromStore() {
+  try {
+    const { preLook } = await chrome.storage.local.get("preLook");
+    if (typeof preLook === "string" && preDone === null) {
+      const [look, focus] = preLook.split("/");
+      prepaint({ look, focus: focus === "on" });
+    }
+  } catch (e) { /* the panel's first answer registers it */ }
+}
+prepaintFromStore();
 
 chrome.webNavigation.onCommitted.addListener((d) => {
   if (d.frameId === 0) toolbarShown.delete(d.tabId);

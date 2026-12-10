@@ -4,6 +4,26 @@ What `STATUS.md` no longer carries, kept for when a detail matters: each version
 every check that verified it, and the research behind "Later" items. Newest first; `git log`
 has the rest. `STATUS.md` stays short and current; move lines here when they stop being.
 
+## 1.81.19–1.81.20 (2026-12-09)
+
+1.81.19 (add-on 2.15, QA on 1.81.15–1.81.18 and reports #3–#8; never published: static failed
+on the new pixel check, no PIL in the static job, now `tests/png-pixel.py`): Dark no longer
+applied twice (nested wrappers' marks cleared, the filter anchored to body; `look-test.sh`
+`nested-dark-*`); ⌘⌥E/⌘⌥W `--no-repeat` and one toggle at a time; the look followed within
+~0.25 s (bg.js waits on the panel; carrel-watch polled four times a second); report details.
+The add-on update test failed at times on its first run (Chrome 159; a used profile's page ran
+no add-on script); bg.js's look watcher then started from a page's ask (add-on 2.16): green.
+1.81.20 = 1.81.19 under a new version. Green: Haint Blue CI 48458427535 (cbdaafb), Look on the
+real apps 48457156860 (ba8b94d), Writer lab 48454263999 (1f7194a). On the 11" (Austin, reports
+#9–#11, Dec 9 21:50–22:10 Central, and an iPhone slow-motion film): QA's A (four documents from
+Docs' home page, Dark/Paper, focus off/on; every snapshot `doubled` 0, `middle`
+div#docs-editor-container with one filter), I (held ⌘⌥E = one flip), follow speed in Docs, Word
+and Writer, F (Writer's look and focus from the panel and the ghost), the first page after the
+update's restart had its look, Restart in Dark with no white flash, no lag in Dark. Reports #2,
+#3, #5, #8 confirmed fixed; #7 (J) open. QA's findings for 1.81.21: R (one white frame, Docs'
+home page → a document), N (⌘⌥E dead after its apply started the tint), S (two background sets),
+M (a wrapper pass per change in Docs' writing area), O (log flood), P (stat four times a second).
+
 ## 1.81.17–1.81.18 (2026-12-09)
 
 1.81.17: Writer's pipe calls run on LibreOffice's main thread (the pipe stall): green (run

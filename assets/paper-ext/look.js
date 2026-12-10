@@ -163,8 +163,8 @@
       // filter covers all of it, so a mark left inside would filter twice: Docs' writing area,
       // two empty wrappers as a document opened from Docs' home page loads, came out light grey
       // in Dark when only the outer mark went (reports #2, #3, #5, #8; QA, 1.81.18).
-      if (e.hasAttribute("data-haint-parts")) e.removeAttribute("data-haint-parts");
-      for (const m of e.querySelectorAll("[data-haint-parts]")) m.removeAttribute("data-haint-parts");
+      if (e.hasAttribute("data-haint-parts")) { e.removeAttribute("data-haint-parts"); unmarked = true; }
+      for (const m of e.querySelectorAll("[data-haint-parts]")) { m.removeAttribute("data-haint-parts"); unmarked = true; }
       // Docs' title bar and menus above the parts after them: static, as Docs makes it, it's
       // lifted whole; if Docs ever positions it with no z-index, it's only raised (QA, 1.81.14).
       if (depth === 0 && e.id === "docs-chrome" && !e.hasAttribute("data-haint-lift") && !e.hasAttribute("data-haint-lift-z")) {
@@ -173,11 +173,38 @@
       }
     }
   }
+  // A pass over body's parts. A wrapper that stopped being one (Docs' writing area as it fills)
+  // is watched no longer: an observer can't let go of one element, so it starts again on body
+  // and the wrappers still marked. Kept watching, each of the writing area's own changes ran a
+  // pass, each forcing a layout (QA, 1.81.20: 54 layouts on 50 changes, 4 before 2.16).
+  let unmarked = false, partsFrame = 0, partsDue = false;
+  function passParts() {
+    unmarked = false;
+    markParts(document.body, 0);
+    if (unmarked && partsWatch) {
+      partsWatch.disconnect();
+      partsWatch.observe(document.body, { childList: true });
+      for (const w of document.querySelectorAll("[data-haint-parts]")) partsWatch.observe(w, { childList: true });
+    }
+  }
   function watchParts() {
     if (partsWatch || !document.body) return;
-    // New wrappers are marked before they're drawn (an observer runs before the next frame).
-    partsWatch = new MutationObserver(() => markParts(document.body, 0));
+    // New wrappers are marked before they're drawn (an observer runs before the next frame). The
+    // first change after a frame is looked at at once; more in the same frame, once, in the next
+    // frame's animation step (before its layout and paint): about one pass a frame at most.
+    partsWatch = new MutationObserver(() => {
+      if (partsFrame) { partsDue = true; return; }
+      passParts();
+      partsFrame = requestAnimationFrame(partsFrameDone);
+    });
     partsWatch.observe(document.body, { childList: true });
+  }
+  function partsFrameDone() {
+    partsFrame = 0;
+    if (!partsDue || !document.body) return;
+    partsDue = false;
+    passParts();
+    partsFrame = requestAnimationFrame(partsFrameDone);
   }
   // What takes the filter: body's children that aren't wrappers, and the children of a chain of
   // wrappers from body (wrappers go 4 deep: isWrapper). Anchored to body, so a stray mark
@@ -189,7 +216,7 @@
   function lookFilterCss(look, v) {
     if (DOCS_PARTS) {
       // Watched first: wrappers marked by this first pass are observed too (QA, 1.81.18).
-      if (document.body) { watchParts(); markParts(document.body, 0); }
+      if (document.body) { watchParts(); passParts(); }
       return `${PARTS_SEL} { filter: ${v} !important; }`
         + `\n[data-haint-lift] { position: relative !important; z-index: 1 !important; } [data-haint-lift-z] { z-index: 1 !important; }`
         + `\nhtml, body { background-color: ${LOOK_WHITE[look] || "#ffffff"} !important; }`
@@ -686,6 +713,21 @@
   }
   if (TOP) for (const t of ["pointerdown", "mousedown", "click"]) window.addEventListener(t, probe, true);
 
+  // bg.js's pre-paint file (pre/*.css) colours html and body until html says the look is in:
+  // marked in the same task as the look's own style, so no frame falls between the two.
+  function mark(look) {
+    const h = document.documentElement;
+    if (h && h.getAttribute("data-haint-look") !== look) h.setAttribute("data-haint-look", look);
+  }
+  function hold(look) {
+    const desk = LOOK_DESK[look];
+    if (!desk || !(TOP || WORD_FRAME)) return;
+    const css = `html, body { background-color: ${desk} !important; }`;
+    if (lookStyle.textContent !== css) lookStyle.textContent = css;
+    put(lookStyle, true);
+    mark(look);
+  }
+
   function apply(s) {
     if (!["paper", "dark", "color"].includes(s.look)) return;   // no look known yet (check)
     probeOn = !!s.probe;
@@ -697,7 +739,10 @@
       const minimal = !!s.focus && !toolbarShown;
       // (A plain /view page, someone's read-only link, is left alone when focus is off.)
       const onEdit = /\/edit$/.test(PATH);
-      if (minimal && onEdit) { docsGo(true); if (!broken) return; }
+      // The page left behind for the minimal editor takes the desk's colour first: it was left
+      // white, the flash between Docs' home page and a document (QA, 1.81.20). (bg.js's
+      // pre-paint file usually has it so from the first frame; this, when it hasn't.)
+      if (minimal && onEdit) { hold(s.look); docsGo(true); if (!broken) return; }
       if (!minimal && docsMinimal()) { docsGo(false); if (!broken) return; }
     }
     const look = s.look;
@@ -709,6 +754,7 @@
       const css = lookCss(look);
       if (lookStyle.textContent !== css) lookStyle.textContent = css;
       put(lookStyle, !!css);
+      mark(look);
     }
     put(accentStyle, look !== "color");
     if (TOP && (DOCS || DOCS_HOME)) put(tidyStyle, true);

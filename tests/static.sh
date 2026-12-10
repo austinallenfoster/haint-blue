@@ -36,6 +36,7 @@ check python3 -I tests/backlight-test.py     # the curtain lifted: noted at star
 check python3 -I tests/sound-test.py         # the volume keys, the bar's speaker, the start and shut-down sounds
 check python3 -I tests/report-test.py        # Report a problem: kept on the Mac, sent when online, oldest first
 check python3 -I tests/panel-look-test.py    # the look: a missing file is Paper, the add-on waits on a change
+check bash tests/paper-lock-test.sh         # ⌘⌥E never left dead by the tint; the screen set once at a time
 check node tools/report-worker/test.mjs      # the report service: an issue per report, limits, no mentions
 # Broadcom's Wi-Fi driver only for a Broadcom Wi-Fi chip (not Broadcom's Ethernet or card reader).
 wifi_case() {   # expected, then vendor:class pairs of a pretend machine
@@ -53,7 +54,7 @@ check tests/look-test.sh   # the look add-on on a Docs-shaped page (skips withou
 # is only noted here (raise its version; CI signs it).
 crx_stale() {
   local f
-  for f in look.js bg.js manifest.json; do
+  for f in look.js bg.js manifest.json $(cd assets/paper-ext && ls pre/*.css); do
     if [[ $f == manifest.json ]]; then
       [[ $(unzip -p package/usr/lib/carrel/paper.crx manifest.json | python3 -I -c 'import json,sys; print(json.load(sys.stdin)["version"])') == \
          $(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' assets/paper-ext/manifest.json) ]] || { echo "paper.crx: manifest version differs"; return 1; }

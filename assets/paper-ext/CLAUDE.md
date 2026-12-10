@@ -64,6 +64,26 @@ update URL (`http://127.0.0.1:8099/paper-update.xml`). `@@PORT@@` in the sources
   (the panel says `probe`), then Alt+click anywhere in Docs or Word shows what's there (element,
   ancestors, its part's position, z-index and filter) and holds the click back; `sudo rm` it
   after. Temporary (QA, 1.81.14): take it out once the toolbar is confirmed.
+- The look's colour from the first frame (1.81.21, QA on 1.81.20: one white frame opening a
+  document from Docs' home page in Dark; with focus mode on, look.js hopped /edit to the minimal
+  editor without colouring it). `bg.js` registers `pre/<look>.css` (and `pre/<look>-desk.css` on
+  Docs' document pages with focus on) with `chrome.scripting.registerContentScripts`: content
+  script CSS goes in before anything of a page is built or shown. Only top pages, plus every
+  frame of `*.officeapps.live.com` (where look.js draws its look). The files colour html and body
+  only until look.js marks html (`data-haint-look`), in the same task as its own style: left on,
+  a page under one filter (Docs' home page) filters the colour again (#bdbdbd in Dark). Never in
+  the manifest (a fixed colour is wrong for the other look). Registered scripts survive browser
+  restarts but not an add-on update or reload: the last look is kept in `storage.local`
+  (`preLook`) and registered again as the add-on starts. A new pre-paint file goes in
+  `static.sh`'s signed-add-on check by itself (`pre/*.css`). Match patterns match the query too
+  (`GURL::PathForRequest`). `tests/look-film.py` films it on real Docs in CI at 60 fps (2.16 as
+  the control).
+- Docs' wrappers: the observer starts again (body plus the wrappers still marked) whenever a
+  pass unmarks one: an observer can't let go of one element, and 2.16 ran a pass, with a forced
+  layout, on every change inside Docs' filled writing area (`look-test.sh` `busy-writing`). The
+  first change after a frame gets a pass at once (marked before it's drawn, even when Docs adds
+  a wrapper in its own animation step); more in the same frame, one pass at the next frame's
+  `requestAnimationFrame`.
 - Layout snapshots (1.81.16): a Docs document page sends its layout (boxes and element names,
   never words; what's at the toolbar's middle, `covered` if it isn't the toolbar's) 3 s and
   10 s after it starts; the panel keeps the last six in memory and a report carries them. For

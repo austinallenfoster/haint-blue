@@ -52,11 +52,30 @@ const chrome = {
   },
   tabs: { query: async () => [{ id: 7 }, { id: 8 }], get: async () => null, reload: async () => {}, onRemoved: event("tabs.onRemoved"),
           sendMessage: async (id, m) => { told.push([id, m && m.q]); } },
-  scripting: { executeScript: async () => [] },
+  scripting: { executeScript: async () => [], ...registry() },
   webNavigation: { onCommitted: event("onCommitted"), onErrorOccurred: event("onErrorOccurred") },
   storage: { session: store(), local: store() },
 };
+// Registered content scripts as Chrome keeps them: ids must be new to register and known to
+// unregister, and every file must exist in the add-on (Chrome refuses the call otherwise).
+function registry() {
+  const reg = new Map();
+  const files = (s) => (s.css || []).concat(s.js || []).every((f) => fs.existsSync(path.join(ROOT, "assets/paper-ext", f)));
+  return {
+    reg,
+    getRegisteredContentScripts: async (f) => [...reg.values()].filter((s) => !f || !f.ids || f.ids.includes(s.id)).map((s) => JSON.parse(JSON.stringify(s))),
+    registerContentScripts: async (list) => {
+      for (const s of list) if (reg.has(s.id) || !files(s)) throw new Error("can't register " + s.id);
+      for (const s of list) reg.set(s.id, JSON.parse(JSON.stringify(s)));
+    },
+    unregisterContentScripts: async (f) => {
+      for (const id of f.ids) if (!reg.has(id)) throw new Error("not registered: " + id);
+      for (const id of f.ids) reg.delete(id);
+    },
+  };
+}
 vm.runInNewContext(src, { chrome, fetch, console, setTimeout, clearTimeout, URL, Date, JSON, Promise });
+const registered = () => Object.fromEntries([...chrome.scripting.reg.values()].map((s) => [s.id, s]));
 
 function ask(msg) {
   return new Promise((resolve) => {
@@ -97,5 +116,37 @@ function ask(msg) {
   await new Promise((ok) => setTimeout(ok, 100));
   check(told.filter(([, q]) => q === "look-changed").map(([id]) => id).join() === "7,8", `a look change: every app page told at once (${JSON.stringify(told)})`);
   check(asked.some(([, p]) => p === "/api/look?wait=dark%2Fon"), "and it waits again for the next one");
+
+  // The look's colour from a page's first frame (QA, 1.81.20): a pre-paint file for the look in
+  // use, registered as the look changes; the focus desk on Docs' document pages in focus mode.
+  await new Promise((ok) => setTimeout(ok, 100));
+  let r = registered();
+  check(r["pre-top"] && r["pre-top"].css.join() === "pre/dark.css" && r["pre-doc"] && r["pre-doc"].css.join() === "pre/dark-desk.css"
+        && r["pre-frame"] && r["pre-frame"].css.join() === "pre/dark.css",
+        `Dark, focus on: the look's white, the desk on documents (${Object.values(r).map((s) => s.id + "=" + s.css).join(" ")})`);
+  check(r["pre-top"] && !r["pre-top"].allFrames && r["pre-top"].matches.includes("https://docs.google.com/*")
+        && r["pre-top"].excludeMatches.includes("https://docs.google.com/document/d/*") && !r["pre-top"].matches.some((m) => m.includes("officeapps"))
+        && r["pre-frame"].allFrames && r["pre-frame"].matches.join() === "https://*.officeapps.live.com/*" && r["pre-doc"].persistAcrossSessions,
+        "top pages only, except Word's editor frames (every frame there), kept across restarts");
+  PANEL["/api/look"] = { ...PANEL["/api/look"], look: "paper", focus: false, stamp: "paper/off" };
+  await ask({ q: "look" });
+  await new Promise((ok) => setTimeout(ok, 100));
+  r = registered();
+  check(Object.keys(r).sort().join() === "pre-frame,pre-top" && r["pre-top"].css.join() === "pre/paper.css" && !r["pre-top"].excludeMatches,
+        `Paper, focus off: Paper's white everywhere, no desk (${Object.keys(r)})`);
+  PANEL["/api/look"] = { ...PANEL["/api/look"], look: null, stamp: "None/off" };
+  await ask({ q: "look" });
+  await new Promise((ok) => setTimeout(ok, 100));
+  check(Object.keys(registered()).sort().join() === "pre-frame,pre-top", "an answer without a look changes nothing");
+
+  // An add-on update clears what it registered (Chrome): the new one registers the last look
+  // again as it starts, before any panel answer.
+  const reg2 = registry(), local2 = store();
+  await local2.set({ preLook: "dark/on" });
+  const chrome2 = { ...chrome, scripting: { executeScript: async () => [], ...reg2 }, storage: { session: store(), local: local2 } };
+  vm.runInNewContext(src, { chrome: chrome2, fetch: () => new Promise(() => {}), console, setTimeout, clearTimeout, URL, Date, JSON, Promise });
+  await new Promise((ok) => setTimeout(ok, 100));
+  check([...reg2.reg.keys()].sort().join() === "pre-doc,pre-frame,pre-top" && reg2.reg.get("pre-doc").css.join() === "pre/dark-desk.css",
+        "after an update: the last look registered again at the add-on's start");
   process.exit(fail);
 })();

@@ -8,7 +8,8 @@
 #    cover): the logo on paper, or on the panel's dark grey (carrel-boot-screen makes both);
 #  * the thin edges sway draws (floating windows, Writer's hairline of a tab).
 #   carrel-paper toggle   the other look: Paper or Dark (Cmd+Option+E)
-#   carrel-paper apply    match the screen to the saved look (carrel-watch, every 2 seconds)
+#   carrel-paper apply    match the screen to the saved look (the panel, as the look changes;
+#                         carrel-watch, every 2 seconds)
 #   carrel-paper reveal   lift the startup logo, in the same frame the tint arrives
 #   carrel-paper down     shutting down: the logo back, in the same frame the tint leaves
 # The tint is there only while the writing apps are: not over the startup logo (the boot
@@ -25,10 +26,29 @@ look() { local l; l=$(cat "$LOOK" 2>/dev/null); case $l in dark) echo dark ;; *)
 
 tinted() { pgrep -u "$(id -u)" -x gammastep >/dev/null; }
 
-# The background, the cover's picture and sway's edges for a look (once per change: setting the
-# background starts sway's background program again).
+# One change to the screen at a time: ⌘⌥E's own apply and carrel-watch's (within a quarter
+# second of each other) both found the screen not yet set and both set it, so sway's background
+# program started twice (QA, 1.81.20: the journal's pairs in reports #9-#11). The look is read
+# inside the lock, so the later of two sets the look as it is by then. Nothing started here and
+# left running may hold a lock: gammastep starts with this one and the toggle's closed (QA,
+# 1.81.20: it kept the toggle's, and every later ⌘⌥E waited 5 s and did nothing).
+LOCK=$RUN/carrel-paper.lock
+locked() {   # how: "skip" (another holds the lock for 5 s: leave it to them) or "go" (go ahead)
+  local how=$1; shift
+  {
+    if ! flock -w 5 8; then
+      [[ $how == skip ]] && return 0
+      logger -t carrel-paper "The screen's lock was held for 5 s: going ahead"
+    fi
+    "$@"
+  } 8>"$LOCK"
+}
+
+# The background, the cover's picture and sway's edges for the look (once per change: setting
+# the background starts sway's background program again).
 screen() {
-  local l=$1 picture color
+  local l picture color
+  l=$(look)
   [[ $(cat "$SCREEN" 2>/dev/null) == "$l" ]] && return 0
   if [[ $l == dark ]]; then picture=$PICTURES/menu-dark.png color='#1f1e1b'
   else picture=$PICTURES/menu.png color='#f6f4ef'; fi
@@ -50,39 +70,46 @@ screen() {
   logger -t carrel-paper "The screen around the apps: $l"
 }
 
-apply() {
-  screen "$(look)"
+# The warm tint, while the writing apps show. Same warm temperature day and night, no fading:
+# a constant paper tone. (It keeps no lock: 8 and 9 closed.)
+tint() {
   [[ -e $SHOWN && ! -e $GOING_DOWN ]] || return 0
   if command -v gammastep >/dev/null && ! tinted; then
-    # Same warm temperature day and night, no fading: a constant paper tone.
-    gammastep -m wayland -l 0:0 -t 4300:4300 -r >/dev/null 2>&1 &
+    gammastep -m wayland -l 0:0 -t 4300:4300 -r >/dev/null 2>&1 8>&- 9>&- &
   fi
 }
 
-reveal() {
-  screen "$(look)"
+apply_() {
+  screen
+  tint
+}
+apply() { locked skip apply_; }
+
+reveal_() {
+  screen
   touch "$SHOWN"
   if command -v gammastep >/dev/null && ! tinted; then
     # A sway without the "gamma" form says no: then the logo just lifts.
     swaymsg startup_cover off gamma >/dev/null 2>&1 || swaymsg startup_cover off >/dev/null 2>&1
-    apply
+    tint
     logger -t carrel-paper "Warm tint arriving as the logo lifts"
   else
     swaymsg startup_cover off >/dev/null 2>&1
   fi
 }
+reveal() { locked go reveal_; }
 
-down() {
+down_() {
   touch "$GOING_DOWN"
-  screen "$(look)"
+  screen
   if tinted; then
     swaymsg startup_cover on gamma >/dev/null 2>&1 || swaymsg startup_cover on >/dev/null 2>&1
     pkill -u "$(id -u)" -x gammastep 2>/dev/null || true
   else
     swaymsg startup_cover on >/dev/null 2>&1
   fi
-  sleep 0.3
 }
+down() { locked go down_; sleep 0.3; }
 
 case "${1:-apply}" in
   reveal) reveal ;;
@@ -102,6 +129,9 @@ req = urllib.request.Request(
     headers={"X-Writerdeck": "1", "Content-Type": "application/json"})
 urllib.request.urlopen(req, timeout=5).read()
 PY
+    # The look is set: the next press may go (before the screen follows, which can start the
+    # tint, and the tint must not keep this lock).
+    flock -u 9; exec 9>&-
     apply
     ;;
   *) apply ;;

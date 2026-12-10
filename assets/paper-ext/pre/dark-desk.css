@@ -1,0 +1,6 @@
+/* The look's colour before the page draws (QA, 1.81.20: a white frame opening a document from
+   Docs' home page in Dark). bg.js registers this file for the look in use; Chrome puts it in
+   before anything of the page is built or shown, so the first frame is the look's colour.
+   look.js marks html (data-haint-look) as its own look goes in, and this steps aside.
+   Dark's focus desk (#e3e0da under the dark filter). */
+html:not([data-haint-look]), html:not([data-haint-look]) > body { background: #343434 !important; }

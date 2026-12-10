@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-09 (1.81.20). Short and current: what's released, verified, open, waiting. A new
+Updated 2026-12-09 (1.81.21). Short and current: what's released, verified, open, waiting. A new
 session starts here (with `CLAUDE.md`, and `docs/ARCHITECTURE.md` for structural work). Older
 version notes, past checks and research: `docs/history.md`. Keep this file about 100 lines:
 move what stops being current there.
@@ -15,51 +15,56 @@ move what stops being current there.
 ## Versions
 
 - `main`: **1.66** (official, on R2 `latest/`). Customers update from 1.7.
-- `test/next`: **1.81.20** (add-on 2.16): QA on 1.81.15–1.81.18 + reports #3–#8 (1.81.19, never
-  published: its runs failed in static before the preview). **Green**: Haint Blue CI 48458427535
-  (cbdaafb, every job first try); Look on the real apps 48457156860 and Writer lab 48454263999
-  on the same add-on and Writer code (a notes-and-version commit starts neither). First run
-  (1f7194a, add-on 2.15): static failed only on the new pixel check (no PIL in the static job:
-  now `tests/png-pixel.py`, stdlib); real Docs all green (Dark focus and four fresh opens: page
-  dark, `doubled` 0); the add-on update test failed at times (a used profile's start, the page
-  ran no add-on script: 2 of 4 cases, then 1 on a rerun; never before in 10 runs; passes here on
-  Chrome 158, CI has 159). Suspect: bg.js's look watcher starting as the background loaded; it
-  now starts from a page's ask: `update` green on ba8b94d (Look on the real apps
-  48457156860, docs green too). Unproven: if `update` fails again, look elsewhere. Dark twice fixed (reports #2, #3, #5, #8: nested wrappers' marks cleared,
-  the filter anchored to body; `look-test.sh` `nested-dark-*` reproduces #bbbbbb/#3f3f3f without
-  the fix); ⌘⌥E/⌘⌥W `--no-repeat` and one toggle at a time; the look followed within ~0.25 s
-  (bg.js waits on the panel, Writer and the screen around the apps poll faster); report
-  details (`doubled`, `middle`, a snapshot per look change, `seen` errors, the add-on's switch in
-  the journal, `covered: "dialog"`, `from`); low fixes. 1.81.18 (green, runs 48397170743 and
-  48397170721) and earlier: `docs/history.md`.
+- `test/next`: **1.81.21** (add-on 2.17): QA on 1.81.20 after Austin's 11" (reports #9-#11 and
+  his slo-mo). **Pushed, CI running** (see Open, 1). R: the look's colour from a page's first
+  frame (bg.js registers `pre/<look>.css`, content-script CSS Chrome puts in before a page is
+  built; the /edit page focus mode hops away from now takes the desk's colour: it was left
+  white, very likely the frame Austin filmed). N: ⌘⌥E no longer dies when its apply starts the
+  tint (gammastep inherited the toggle's lock). S: one screen change at a time (lock, the look
+  read inside it). M: Docs' writing area no longer re-runs the wrapper pass on each of its
+  changes. O: an unreadable look file logged once. P: the panel has sway run `carrel-paper
+  apply` as it saves a look; carrel-watch back to every 2 s. Tests that fail on 1.81.20 and pass
+  now (run here): `look-test.sh` busy-writing (51 layouts → ≤ 5), pre-home (#bbbbbb → #1f1f1f),
+  pre-hop (/edit left white → desk); `addon-bg-test.js` registrations; `paper-lock-test.sh` (dead
+  key 5.0 s → 0.4 s; background set twice → once); `panel-look-test.py` (5 log lines → 1; the
+  screen follows each new look). New in CI: `tests/look-film.py` (Look on the real apps, docs
+  job): films real Docs at 60 fps, Dark + focus, into a document's /edit from another document
+  and from the sign-in page; add-on 2.16 filmed first as the control (reported only).
+- 1.81.20 (add-on 2.16): green (Haint Blue CI 48458427535); passed QA's checks on the 11"
+  (`docs/history.md`).
 - Versions stay 1.81.x until 2.0. Austin wants everything released together as 2.0 after
   his Mac checks and QA; he decides when `main` gets it.
 
 ## Verified
 
 Current facts only; each version's checks are in `docs/history.md`.
-- Austin's 11" (2015 Air, MacBookAir7,1): 1.81.14 fixed report #1 and the scroll freeze after
-  focus off. Not fixed: hover lag on Docs' home page. Once, on the first Docs page after an
-  update, the toolbar right of the zoom list took no clicks (⌘R cleared it). Earlier 1.81.x:
-  Dark, Writer's live look and the save before every shutdown confirmed.
+- Austin's 11" (2015 Air, MacBookAir7,1), 1.81.20: Dark from Docs' home page never light grey
+  (reports #2, #3, #5, #8), held ⌘⌥E one flip, every app follows the look within a second,
+  Writer's look and focus switches, no lag in Dark, Restart in Dark without a white flash.
+  Seen, not yet fixed on a Mac: one white frame opening a document from Docs' home page (R,
+  1.81.21); apps show their old look for a moment after a look change or a restart in Dark (J).
+  Older: hover lag on Docs' home page (H, plan only).
 - CI on every push to `test/next`: static, both VMs (fresh; update from 1.4), both installer
   routes, real Docs and Word signed out (`look-real.py`, `look-tabs.py` on Austin's test
-  document), the add-on across an update, the Writer lab (Debian 13 sway + LibreOffice 26.8).
+  document, `look-film.py` from 1.81.21), the add-on across an update, the Writer lab
+  (Debian 13 sway + LibreOffice 26.8).
 - CI can't see: signed-in Docs (toolbar row, Gemini), the Macs' GPU, real hardware (lid,
   backlight, firmware). Those wait for Austin.
 
 ## Open, in this order
 
-1. **Next: Austin on 1.81.20 on the 11" (green).** Ask him (signed in): open a document
-   from Docs' home page in Dark with focus on, several times: never light grey (reports #2, #3,
-   #5, #8; close them only once he confirms); hold ⌘⌥E: one flip; ⌘⌥E with Docs, Word and Writer
-   each showing: each follows in well under a second. Writer's look and focus switches (panel and
-   ghost) still work (apply_look now runs whole on LibreOffice's main thread). Still open from
-   1.81.18's list: Docs' pop-ups, the account card and Share in Dark, the toolbar after focus
-   off (right of the zoom list), Writer ghost → Switch to Docs → ⌘Tab back → type, a Word
-   document named "Copilot test". If anything in Docs is dead: the probe (as keeper,
-   `sudo touch /var/lib/carrel/look-probe`, Alt+click, photo, `sudo rm` it) or Report.
-2. **QA item 2 (next version, its own): an app shows its old look for a moment** on switching
+1. **Next: 1.81.21's CI** (Haint Blue CI, Look on the real apps; the Writer lab doesn't run:
+   no Writer change). Read `look-film.log` on `look-results`: the control (2.16) line says
+   whether CI's browser shows the flash at all; 1.81.21 must have no frame over 20% near white.
+   If 1.81.21 shows white frames, that's the browser's own background between pages: find where
+   Chromium paints it (source) before any browser-level change (QA). `update` job: QA's Q: if
+   it flakes again, first have the page log whether look.js ran (a journal line through the
+   panel), before changing more. Then Austin on the 11": the slo-mo again (Docs' home page →
+   a document, Dark, focus on, and Paper); hold ⌘⌥E several times with the tint on and off
+   (should never go dead); a look change from the panel moves the background at once; journal:
+   one "The screen around the apps" line per change. Close reports #2, #3, #5, #8 (Austin
+   confirmed on 1.81.20); #7 stays open (J).
+2. **J (QA, its own version after 1.81.21): an app shows its old look for a moment** on switching
    to it after a look change, and the first time each app shows after a restart in Dark (report
    #7). Verified in sway 1.10.1's source: a hidden workspace's layers are disabled
    (desktop/transaction.c, arrange_output) and frame callbacks go only to enabled buffers on the
@@ -75,17 +80,11 @@ Current facts only; each version's checks are in `docs/history.md`.
    (grayscale, contrast, invert, hue-rotate) don't. Paper/Dark on the home page alone could use
    them, losing Haint Blue links there. Control-click as right-click (report #6; a two-finger
    tap already works).
-4. **Then QA on 1.81.20**, then Austin's okay to merge 2.0 to `main` (full CI green on that
+4. **Then QA on 1.81.21**, then Austin's okay to merge 2.0 to `main` (full CI green on that
    commit first). Before 2.0: take the probe out once the toolbar is confirmed.
-5. **The Writer pipe stall: fixed in 1.81.17 (migrate VM green on 1.81.17 and 1.81.18;
-   it came and went before, so keep watching the next runs).** LibreOffice runs a pipe
-   call on the pipe's own thread; opening a document there built its menu bar, whose Paste
-   check called `gtk_clipboard_wait_for_targets` (a nested GLib loop) off the main thread,
-   and it never returned (stacks: `ci-results`, runs/48376231917/vm-migrate/). The
-   product's pipe calls built toolbars the same way. Fix: `on_main` (AsyncCallback; calls
-   made back from notify run on the main thread: checked locally with gdb, LibreOffice
-   24.2). `carrel-writer-close` (the save before shutdown) stays on the pipe thread on
-   purpose, so it works even if the main thread is stuck. If the stall returns: elsewhere.
+5. **The Writer pipe stall: fixed in 1.81.17** (pipe calls on LibreOffice's main thread,
+   `on_main`; migrate VM green since; `carrel-writer-close` stays on the pipe thread on purpose).
+   If it returns: elsewhere (`docs/history.md`).
 6. **Watch:** Docs error banners from the Gemini block (`noai-rules.json` blocks it from
    docs.google.com; Stevo's list only from Drive); the first-run tour, not yet seen by someone
    new; a stale Chromium `SingletonLock` after a long-press power-off; Ubuntu mirror stalls in

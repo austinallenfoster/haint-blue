@@ -1038,18 +1038,29 @@ def _write_state(path, value):
     os.replace(tmp, path)
 
 
+_look_error = None   # the last reason the look file couldn't be read, already logged
+
+
 def saved_look():
     """The saved look: paper when there's no look file yet (a new install), None when the file
     is there but can't be read (an answer without a look changes nothing in the apps; Paper
-    would be a guess: QA, 1.81.18). The old "haint" look, and "color", are paper now."""
+    would be a guess: QA, 1.81.18). The old "haint" look, and "color", are paper now. Why it
+    can't be read is logged once, not at every ask: each waiting browser asks ten times a
+    second (wait_look; QA, 1.81.20)."""
+    global _look_error
     try:
         with open(LOOK_FILE) as fh:
             look = fh.read().strip()
     except FileNotFoundError:
+        _look_error = None
         return "paper"
     except OSError as e:
-        print(f"carrel-panel: the look file can't be read: {e}", file=sys.stderr, flush=True)
+        why = f"{type(e).__name__}: {e}"
+        if why != _look_error:
+            _look_error = why
+            print(f"carrel-panel: the look file can't be read: {e}", file=sys.stderr, flush=True)
         return None
+    _look_error = None
     return look if look in LOOKS else "paper"
 
 
@@ -1097,11 +1108,36 @@ def set_look(body):
             body = dict(body, look="paper")
         if body["look"] not in LOOKS:
             return {"ok": False, "error": "Unknown look."}
+        changed = saved_look() != body["look"]
         _write_state(LOOK_FILE, body["look"])
         _write_state(PAPER_FILE, "on" if body["look"] == "paper" else "off")
+        if changed:
+            screen_follows()
     if "focus" in body:
         _write_state(FOCUS_FILE, "on" if body["focus"] else "off")
     return dict(look_status(), ok=True)
+
+
+def screen_follows():
+    """A new look: the screen around the apps follows at once (carrel-paper apply, in the
+    writer's session through sway, as apps are started), rather than at carrel-watch's next
+    check, every 2 s. (1.81.19-1.81.20 had carrel-watch look for a change four times a second,
+    a process each time, all session long: QA, 1.81.20.) In the background: the answer to the
+    page or the key that changed the look doesn't wait on it."""
+    def go():
+        import pwd
+        try:
+            user = pwd.getpwnam(read_conf().get("WRITER_USER", "writer"))
+            run_dir = f"/run/user/{user.pw_uid}"
+            socks = sorted(glob.glob(f"{run_dir}/sway-ipc.{user.pw_uid}.*.sock"), key=os.path.getmtime)
+            if not socks:
+                return
+            subprocess.run(["runuser", "-u", user.pw_name, "--", "env", f"XDG_RUNTIME_DIR={run_dir}",
+                            f"SWAYSOCK={socks[-1]}", "swaymsg", "exec", "/usr/lib/carrel/bin/carrel-paper apply"],
+                           timeout=10, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except Exception:
+            pass   # carrel-watch has it within 2 s
+    threading.Thread(target=go, daemon=True).start()
 
 
 def paper_on():   # the pre-1.12 paper switch, kept for older add-ons and scripts

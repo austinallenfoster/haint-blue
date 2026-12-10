@@ -54,17 +54,40 @@ t0 = time.monotonic()
 r = p.wait_look("paper/off", seconds=0.5)
 check(0.4 < time.monotonic() - t0 < 1.5 and r["look"] == "paper", "nothing changes: answered after the wait")
 
-# A look file that's there but can't be read (not a missing one): no look, and it's logged.
+# A look file that's there but can't be read (not a missing one): no look, and it's logged,
+# once: a waiting add-on asks ten times a second (QA, 1.81.20: the journal flooded).
+import contextlib
+import io
 look = Path(p.LOOK_FILE)
 look.unlink()
 look.mkdir()                       # (reading a folder fails with IsADirectoryError, an OSError)
-check(p.look_status()["look"] is None, "a look file that can't be read: no look, not Paper")
+err = io.StringIO()
+with contextlib.redirect_stderr(err):
+    check(p.look_status()["look"] is None, "a look file that can't be read: no look, not Paper")
+    p.wait_look("None/on", seconds=0.6)
+n = err.getvalue().count("the look file can't be read")
+check(n == 1, f"and why is logged once, however often it's asked ({n} lines)")
 look.rmdir()
 check(p.look_status()["look"] == "paper", "a missing look file: Paper")
+look.mkdir()
+err = io.StringIO()
+with contextlib.redirect_stderr(err):
+    p.look_status()
+check(err.getvalue().count("can't be read") == 1, "unreadable again after that: logged again")
+look.rmdir()
+
+# A new look: the screen around the apps follows at once (the panel has carrel-paper apply run in
+# the writer's session), not at carrel-watch's next check; the same look again, or focus mode
+# alone, changes nothing there (QA, 1.81.20).
+follows = []
+p.screen_follows = lambda: follows.append(1)
+p.set_look({"look": "dark"})
+p.set_look({"look": "dark"})
+p.set_look({"focus": True})
+p.set_look({"look": "paper", "focus": False})
+check(len(follows) == 2, f"the screen follows each new look, only then ({len(follows)} of 2)")
 
 # The add-on switching at a start: a journal line, sites only (QA, 1.81.18).
-import contextlib
-import io
 err = io.StringIO()
 with contextlib.redirect_stderr(err):
     ok = p.addon_note({"event": "switched", "version": "2.15", "pages": ["docs.google.com", "https://docs.google.com/document/d/x"]})

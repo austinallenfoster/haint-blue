@@ -89,6 +89,13 @@ mirror the installed system.
   the menus) as its own options page does. No `GTK_THEME` in Writer's environment: it would
   pin the menus dark. The warm screen tint (`bin/carrel-paper`) is on with Paper and Dark,
   off with Color (Austin: less blue light at night).
+  The screen around the apps follows a new look at once: the panel's `set_look` has sway run
+  `carrel-paper apply` (`screen_follows`), ⌘⌥E applies its own, and `carrel-watch` checks
+  every 2 s as the catch-all (1.81.19-1.81.20 polled four times a second instead). One change
+  to the screen at a time: `carrel-paper` takes a lock (fd 8) and reads the look inside it.
+  **Nothing it leaves running may hold a lock:** gammastep starts with fds 8 and 9 closed, and
+  the toggle drops its own (fd 9) before applying (1.81.20: gammastep inherited it, and every
+  later ⌘⌥E waited 5 s and did nothing). `tests/paper-lock-test.sh`.
 - Report a problem: `panel-server.py` keeps each report in `/var/lib/carrel/reports` (0700),
   then sends it to the address in `report-url` (this folder; `https://` only) whenever the Mac
   is online, oldest first, every 15 minutes. The service is `tools/report-worker` (a

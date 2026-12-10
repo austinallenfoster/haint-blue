@@ -438,6 +438,95 @@ for d in -1 0 300 1500; do
   nested_page "nested-dark-${d#-}" "$d"; nested_run "nested-dark-${d#-}" "editor=look doubled=0 page=#1f1f1f"
 done
 
+# Once the writing area has filled, its own changes don't make the add-on look at the page again
+# (QA, 1.81.20): 2.16 kept watching the wrappers it had marked on its first pass, so after the
+# fill each of Docs' changes inside the writing area ran a pass over body, each forcing a layout
+# (54 layouts on 50 changes; 4 on 2.14). The page: the writing area empty at first, filled at
+# 300 ms, then 50 changes inside it, one every 20 ms; layouts counted from just before them to
+# 2.7 s (the add-on's own two-second check is one pass: one or two layouts).
+busy_page() {   # name
+  cat > "$T/$1.html" <<HTML
+<!doctype html><html><head>
+<meta http-equiv="Content-Security-Policy" content="require-trusted-types-for 'script'">
+<script>
+window.__haintHost = "docs.google.com"; window.__haintPath = "/document/d/test/edit";
+try { sessionStorage.setItem("haintToolbar", "1"); } catch (e) {}
+window.chrome = { runtime: { lastError: null, getURL: (p) => p,
+  sendMessage: (m, cb) => cb(m.q === "look" ? { look: "dark", focus: false, toolbar: false } : { ok: true }) } };
+let layouts = 0, counting = false;
+const gbcr = Element.prototype.getBoundingClientRect;
+Element.prototype.getBoundingClientRect = function () { if (counting) layouts++; return gbcr.call(this); };
+</script><script src="${LOOKJS:-$PWD/assets/paper-ext/look.js}"></script></head>
+<body style="margin:0"><div id="docs-chrome" style="height:60px;background:#fff">menus</div>
+<div id="docs-editor-container"><div id="docs-editor"></div></div>
+<pre id="out" style="position:absolute;top:700px"></pre>
+<script>
+setTimeout(() => { const k = document.createElement("div"); k.className = "kix-appview-editor";
+  k.style.cssText = "height:400px;background:#ffffff;color:#000"; document.getElementById("docs-editor").appendChild(k); }, 300);
+setTimeout(() => { counting = true; let n = 0;
+  const t = setInterval(() => { const l = document.createElement("p"); l.textContent = "line " + n;
+    document.getElementById("docs-editor").appendChild(l); if (++n >= 50) clearInterval(t); }, 20); }, 900);
+setTimeout(() => { counting = false; }, 2700);   // (before the page's 3-second layout snapshot)
+setTimeout(() => {
+  const on = (e) => getComputedStyle(e).filter !== "none";
+  document.getElementById("out").textContent = "BUSY editor=" + (on(document.getElementById("docs-editor-container")) ? "look" : "none")
+    + " layouts=" + (layouts <= 5 ? "few" : layouts); }, 3000);</script></body></html>
+HTML
+}
+busy_run() {   # name, expected
+  local got
+  got=$("$CHROME" --headless=new --no-sandbox --disable-gpu --allow-file-access-from-files --window-size=800,800 \
+    --virtual-time-budget=5000 --dump-dom "file://$T/$1.html" 2>/dev/null | grep -oE 'BUSY [^<]*' | head -n 1 || true)
+  if [[ $got == "BUSY $2" ]]; then echo "ok    $1: $2"; else echo "FAIL  $1: wanted '$2', got '$got'"; fail=1; fi
+}
+busy_page busy-writing; busy_run busy-writing "editor=look layouts=few"
+
+# The look's colour from the first frame (QA, 1.81.20: one white frame opening a document from
+# Docs' home page in Dark, filmed on the 11"). bg.js registers pre/<look>.css, which Chrome puts
+# in before the page is built: html and body in the look's colour until look.js's look is in
+# (answer held back 1 s here), then it steps aside. On a page under one filter (Docs' home page)
+# a colour left on would be filtered again: #1f1f1f comes out light grey (#bdbdbd).
+pre_page() {   # name, path, pre-paint file ("" for none), focus
+  cat > "$T/$1.html" <<HTML
+<!doctype html><html style="background:#ffffff"><head>
+<meta http-equiv="Content-Security-Policy" content="require-trusted-types-for 'script'">
+${3:+<link rel="stylesheet" href="$PWD/assets/paper-ext/pre/$3">}
+<script>
+window.__haintHost = "docs.google.com";
+window.__haintPath = new URLSearchParams(location.search).get("rm") === "minimal" ? "/document/d/test/view" : "$2";
+// The /edit page the minimal editor replaces: what it showed as it went.
+addEventListener("pagehide", () => { try { sessionStorage.setItem("left", getComputedStyle(document.documentElement).backgroundColor
+  + "/" + document.documentElement.getAttribute("data-haint-look")); } catch (e) {} });
+window.chrome = { runtime: { lastError: null, getURL: (p) => p,
+  sendMessage: (m, cb) => setTimeout(() => cb(m.q === "look" ? { look: "dark", focus: $4, toolbar: false } : { ok: true }), 1000) } };
+</script><script src="${LOOKJS:-$PWD/assets/paper-ext/look.js}"></script></head>
+<body style="margin:0;background:#ffffff"><div id="docs-editor" style="height:300px"></div><pre id="out" style="position:absolute;top:700px"></pre>
+<script>
+const bg = () => getComputedStyle(document.documentElement).backgroundColor + "," + getComputedStyle(document.body).backgroundColor;
+let before = ""; setTimeout(() => { before = bg(); }, 300);
+setTimeout(() => { let left = "none"; try { left = sessionStorage.getItem("left") || "none"; } catch (e) {}
+  document.getElementById("out").textContent = "PRE before=" + before.replace(/ /g, "") + " left=" + left.replace(/ /g, ""); }, 3000);
+</script></body></html>
+HTML
+}
+pre_run() {   # name, expected
+  local got px
+  got=$("$CHROME" --headless=new --no-sandbox --disable-gpu --allow-file-access-from-files --window-size=800,800 \
+    --virtual-time-budget=6000 --dump-dom "file://$T/$1.html" 2>/dev/null | grep -oE 'PRE [^<]*' | head -n 1 || true)
+  "$CHROME" --headless=new --no-sandbox --disable-gpu --allow-file-access-from-files --window-size=800,800 \
+    --virtual-time-budget=6000 --screenshot="$T/$1.png" "file://$T/$1.html" >/dev/null 2>&1 || true
+  px=$(python3 -I tests/png-pixel.py "$T/$1.png" 400 500 2>/dev/null || echo none)
+  got="$got page=$px"
+  if [[ $got == "PRE $2" ]]; then echo "ok    $1: $2"; else echo "FAIL  $1: wanted '$2', got '$got'"; fail=1; fi
+}
+pre_page pre-home /document/u/0/ dark.css false
+pre_run pre-home "before=rgb(31,31,31),rgb(31,31,31) left=none page=#1f1f1f"
+# Focus mode on: Docs' /edit page goes to the minimal editor as the look arrives. 2.16 left it
+# white as it went (no pre-paint file here: look.js alone): now the desk's colour.
+pre_page pre-hop /document/d/test/edit "" true
+# ("before" is the minimal page's own, without a pre-paint file: its white.)
+pre_run pre-hop "before=rgb(255,255,255),rgb(255,255,255) left=rgb(52,52,52)/dark page=#343434"
+
 # The keyholder's probe (QA, 1.81.14): with the panel's probe on, Alt+click shows what's under
 # the pointer and holds the click back; off, Alt+click is an ordinary click.
 probe_page() {   # name, probe (true/false)
