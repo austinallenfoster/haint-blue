@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-09 (1.81.22). Short and current: what's released, verified, open, waiting. A new
+Updated 2026-12-10 (1.81.23). Short and current: what's released, verified, open, waiting. A new
 session starts here (with `CLAUDE.md`, and `docs/ARCHITECTURE.md` for structural work). Older
 version notes, past checks and research: `docs/history.md`. Keep this file about 100 lines:
 move what stops being current there.
@@ -15,7 +15,17 @@ move what stops being current there.
 ## Versions
 
 - `main`: **1.66** (official, on R2 `latest/`). Customers update from 1.7.
-- `test/next`: **1.81.22** (add-on 2.18): 1.81.21 plus QA's Q: 10 s after a browser's start the
+- `test/next`: **1.81.23** (add-on 2.19), QA on 1.81.22: **out, still being tested** (CI not yet
+  green). T and U: one owner for html/body's colour on Docs' document pages (look.js's
+  `paint`; focus mode's style reads `--haint-page`): the minimal editor stays the desk from its
+  first frame (2.18: desk → white → desk), the hop back to /edit keeps the look in, and (found in
+  the impact check) the ghost's hop from a drawn /edit page no longer takes the filters off Docs
+  as it goes. `look-test.sh` `desk-*` (4 cases; all fail on 2.18, pass on 2.19, 3 runs). W and V:
+  `look-film.py` starts the document way in the minimal editor (stand-in panel with stamp and
+  ?wait; why printed and reopened if not), checks T's margin on film, and reports V's three
+  experiments (real click, sign-in page coloured #1f1f1f first, browser `--force-dark-mode`).
+  X: noted in `assets/paper-ext/CLAUDE.md`, no change.
+- 1.81.22 (add-on 2.18): 1.81.21 plus QA's Q: 10 s after a browser's start the
   add-on notes in the journal how many app pages are open and which run none of its script
   (`look add-on …: N app pages open 10 s after the browser's start; …`); the update test prints
   these notes when a case fails. **Green**, first try: Haint Blue CI 48478091460 and Look on the
@@ -57,16 +67,21 @@ Current facts only; each version's checks are in `docs/history.md`.
 
 ## Open, in this order
 
-1. **Next: Austin on the 11" (1.81.22, green): the slo-mo again (Docs' home page
+1. **Next: 1.81.23's CI** (Haint Blue CI and Look on the real apps on its commit). Then read
+   `look-film.log` on `look-results`: the T margin check, whether the document way started in the
+   minimal editor (if not, the printed why), and V's three notes; QA decides from them where the
+   sign-in white comes from (item 2). Then Austin on the 11" (1.81.23 once green): the slo-mo again (Docs' home page
    → a document, Dark, focus on; and Paper): 2.17 removed the white in CI on this same-origin
    path. Hold ⌘⌥E several times with the tint on and off (never dead); a look change from the
    panel moves the background at once; journal: one "The screen around the apps" line per
    change, and the add-on's "app pages open 10 s after the browser's start" line after each
    restart (Q). Reports #2, #3, #5, #8 closed (confirmed on 1.81.20); #7 open (J); #9-#11 are
    Austin's passes on 1.81.20 (open: his call).
-2. **The white from another origin into a document** (CI's film, sign-in page → /edit, 19 frames
-   with the pre-paint files): very likely the browser's own background between two renderers.
-   QA: find where Chromium paints it (its source) before any browser-level change. Real-life
+2. **The white from another origin into a document** (V; CI's film, sign-in page → /edit, 23
+   frames on 2.18): very likely the browser's own background between two renderers (QA's leads:
+   Paint Holding needs user activation cross-origin; ContentsWebView's theme NTP colour; the old
+   view's background carried over). 1.81.23's film runs QA's three experiments: read them first,
+   no browser-level change before. Real-life
    cases: after signing in, links between Word's and Docs' sites. Not Austin's filmed path. The
    film's strips (`look-results`, `look-real/film/*-white-run.png`): sign-in page → pure white,
    nothing drawn → dark blank → document; 2.16 on QA's path looked the same as Austin's slo-mo.
@@ -88,7 +103,7 @@ Current facts only; each version's checks are in `docs/history.md`.
    (grayscale, contrast, invert, hue-rotate) don't. Paper/Dark on the home page alone could use
    them, losing Haint Blue links there. Control-click as right-click (report #6; a two-finger
    tap already works).
-6. **Then QA on 1.81.22**, then Austin's okay to merge 2.0 to `main` (full CI green on that
+6. **Then QA on 1.81.23**, then Austin's okay to merge 2.0 to `main` (full CI green on that
    commit first). Before 2.0: take the probe out once the toolbar is confirmed.
 7. **The Writer pipe stall: fixed in 1.81.17** (pipe calls on LibreOffice's main thread,
    `on_main`; migrate VM green since; `carrel-writer-close` stays on the pipe thread on purpose).
