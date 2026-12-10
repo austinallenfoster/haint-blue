@@ -51,7 +51,10 @@ update URL (`http://127.0.0.1:8099/paper-update.xml`). `@@PORT@@` in the sources
   in empty static wrappers. Since 1.81.15: empty static wrappers hand the look to their children
   (`data-haint-parts`, marked by script and a MutationObserver; checked again every time, never
   kept: 1.81.15 kept the mark, and Docs' writing area, empty for a moment as it loaded, stayed
-  unfiltered, bright in Dark), `#docs-chrome` is lifted (only raised if Docs ever positions it)
+  unfiltered, bright in Dark; and 1.81.15–1.81.18 cleared only the outer mark of nested wrappers
+  once they filled, so the inner one's children were filtered inside a filtered part: Dark twice,
+  light grey, reports #2, #3, #5, #8. Now a non-wrapper clears every mark inside it and the
+  selector is anchored to chains from body: `look-test.sh`'s `nested-dark-*` cases), `#docs-chrome` is lifted (only raised if Docs ever positions it)
   (`position: relative; z-index: 1`), html and body take the look's colours (white, the focus
   desk) directly, and Docs' home page and every other docs.google.com page keep `html { filter }`
   (never Word's frame handling: a big frame there flipped it). CI's Chromium is signed out (no

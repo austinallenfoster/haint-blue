@@ -10,7 +10,20 @@ last_conn="" warned=0 tick=0 last_touchpad=""
 last_flag=$(stat -c %Y /run/carrel/portal-request 2>/dev/null || echo 0)
 BAT=$(ls -d /sys/class/power_supply/BAT* 2>/dev/null | head -n 1)
 SHOWN=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/carrel-shown
-while sleep 2; do
+# Every 2 s, or at once when the look changes (the panel; Cmd+Option+E applies its own): the
+# screen around the apps follows within a quarter second (QA, 1.81.18).
+# (The panel writes the look file anew each time, so its inode changes even within a second.)
+look_at=$(stat -c %i.%Y /var/lib/carrel/look 2>/dev/null || echo none)
+wait_tick() {
+  local _ now
+  for _ in 1 2 3 4 5 6 7 8; do
+    sleep 0.25
+    now=$(stat -c %i.%Y /var/lib/carrel/look 2>/dev/null || echo none)
+    [[ $now != "$look_at" ]] && { look_at=$now; return 0; }
+  done
+  return 0
+}
+while wait_tick; do
   (( tick > 50 )) && [[ ! -e $SHOWN ]] && touch "$SHOWN"
   /usr/lib/carrel/bin/carrel-paper apply
   touchpad=$(stat -c %Y /var/lib/carrel/touchpad.json 2>/dev/null || echo none)

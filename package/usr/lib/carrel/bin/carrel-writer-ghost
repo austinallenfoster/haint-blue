@@ -647,6 +647,7 @@ def only_ghost():
         except OSError as e:
             if not isinstance(e, BlockingIOError):
                 log(f"no ghost lock ({e}): starting without it")
+                os.close(fd)
                 return -1
             if i == 10:
                 try:
@@ -659,6 +660,7 @@ def only_ghost():
                     pass
             time.sleep(0.1)
     else:
+        os.close(fd)
         return None
     try:
         os.ftruncate(fd, 0)

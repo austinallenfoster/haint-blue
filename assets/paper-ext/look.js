@@ -159,7 +159,12 @@
         markParts(e, depth + 1);
         continue;
       }
+      // Not a wrapper (any more): neither it nor anything inside it hands the look on. Its own
+      // filter covers all of it, so a mark left inside would filter twice: Docs' writing area,
+      // two empty wrappers as a document opened from Docs' home page loads, came out light grey
+      // in Dark when only the outer mark went (reports #2, #3, #5, #8; QA, 1.81.18).
       if (e.hasAttribute("data-haint-parts")) e.removeAttribute("data-haint-parts");
+      for (const m of e.querySelectorAll("[data-haint-parts]")) m.removeAttribute("data-haint-parts");
       // Docs' title bar and menus above the parts after them: static, as Docs makes it, it's
       // lifted whole; if Docs ever positions it with no z-index, it's only raised (QA, 1.81.14).
       if (depth === 0 && e.id === "docs-chrome" && !e.hasAttribute("data-haint-lift") && !e.hasAttribute("data-haint-lift-z")) {
@@ -174,13 +179,18 @@
     partsWatch = new MutationObserver(() => markParts(document.body, 0));
     partsWatch.observe(document.body, { childList: true });
   }
+  // What takes the filter: body's children that aren't wrappers, and the children of a chain of
+  // wrappers from body (wrappers go 4 deep: isWrapper). Anchored to body, so a stray mark
+  // anywhere else can never filter something twice (QA, 1.81.18).
+  const PARTS_SEL = [0, 1, 2, 3, 4].map((n) => "body > " + "[data-haint-parts] > ".repeat(n) + ":not([data-haint-parts])").join(", ");
   // The focus desk (#e3e0da) as each look shows it: html and body take no filter on Docs'
   // document page, so they're given its colour as seen (QA, 1.81.14: Dark's desk was light).
   const LOOK_DESK = { paper: "#e3e3e3", dark: "#343434" };
   function lookFilterCss(look, v) {
     if (DOCS_PARTS) {
-      if (document.body) { markParts(document.body, 0); watchParts(); }
-      return `body > :not([data-haint-parts]), [data-haint-parts] > :not([data-haint-parts]) { filter: ${v} !important; }`
+      // Watched first: wrappers marked by this first pass are observed too (QA, 1.81.18).
+      if (document.body) { watchParts(); markParts(document.body, 0); }
+      return `${PARTS_SEL} { filter: ${v} !important; }`
         + `\n[data-haint-lift] { position: relative !important; z-index: 1 !important; } [data-haint-lift-z] { z-index: 1 !important; }`
         + `\nhtml, body { background-color: ${LOOK_WHITE[look] || "#ffffff"} !important; }`
         + `\n:root { --haint-desk: ${LOOK_DESK[look] || DESK}; }`;
@@ -617,7 +627,9 @@
   // press of the ghost button, or focus mode turned on or off, is someone asking, and starts
   // the count again (1.67 counted those too: a fourth toggle within 30 seconds was refused).
   const DOCS_PAGE = DOCS && TOP && /\/(edit|view)$/.test(PATH);
-  let hopWhy = "the panel";                    // what turned focus mode on or off, for the layout snapshot
+  // What turned focus mode on or off, for the layout snapshot: the standing setting (a document
+  // opened with focus mode on), the panel changing it, or the ghost (QA, 1.81.18).
+  let hopWhy = "the focus setting";
   function docsMinimal() { return /\/view$/.test(PATH) && new URLSearchParams(location.search).get("rm") === "minimal"; }
   function docsGo(minimal) {
     const u = new URL(location.href);
@@ -655,7 +667,7 @@
     while (part && part.parentElement && part.parentElement !== document.body && part.parentElement !== document.documentElement) part = part.parentElement;
     if (part && part.nodeType === 1) {
       const cs = getComputedStyle(part);
-      lines.push(`part ${probeName(part)}: ${cs.position} z ${cs.zIndex}, filter ${cs.filter === "none" ? "none" : "look"}`
+      lines.push(`part ${probeName(part)}: ${cs.position} z ${cs.zIndex}, filter ${cs.filter.replace(/^url\("?(.*?)"?\)$/, "$1")}`
         + (part.hasAttribute("data-haint-lift") ? ", lifted" : "") + (part.hasAttribute("data-haint-parts") ? ", wrapper" : ""));
     }
     const chromeEl = document.getElementById("docs-chrome");
@@ -677,7 +689,7 @@
   function apply(s) {
     if (!["paper", "dark", "color"].includes(s.look)) return;   // no look known yet (check)
     probeOn = !!s.probe;
-    if (last.focus !== undefined && !!s.focus !== !!last.focus) { asked(); broken = false; }
+    if (last.focus !== undefined && !!s.focus !== !!last.focus) { asked(); broken = false; hopWhy = "the panel"; }
     last = s;
     if (DOCS_HOME) toolbarShown = docsToolbarWanted();
     if (DOCS_PAGE && !broken) {
@@ -689,6 +701,8 @@
       if (!minimal && docsMinimal()) { docsGo(false); if (!broken) return; }
     }
     const look = s.look;
+    // A snapshot a second after each look change on a Docs document page (QA, 1.81.18).
+    if (DOCS_PAGE && drawn && drawn !== look) setTimeout(() => { try { send({ q: "layout", snap: layoutSnap("look " + look) }); } catch (e) { /* */ } }, 1000);
     drawn = look;
     if (TOP || WORD_FRAME) {
       put(filters, look !== "color", document.documentElement);
@@ -741,13 +755,13 @@
     }
   }
 
-  function send(message, reply) {
+  function send(message, reply, failed) {
     try {
       chrome.runtime.sendMessage(message, (r) => {
-        if (chrome.runtime.lastError) return;
+        if (chrome.runtime.lastError) { failed && failed(chrome.runtime.lastError); return; }
         reply && reply(r);
       });
-    } catch (e) { /* the add-on is reloading */ }
+    } catch (e) { failed && failed(e); /* the add-on is reloading */ }
   }
   // The look as the panel has it. An answer without a look this add-on knows (the panel not
   // answering, right after an update say) changes nothing: never Paper by default (QA,
@@ -759,15 +773,17 @@
   const KNOWN = ["paper", "dark", "color"];
   let drawn = null, retry = 0;
   const seen = [];
+  // seen: each answer's look; "none" for an answer without one (null or missing alike), "no
+  // answer", and "error" for an ask that came back as an error (QA, 1.81.18).
+  const saw = (what) => { if (seen.length < 12 && performance.now() < 10000) seen.push([Math.round(performance.now() / 100) / 10, what]); };
   function check() {
     send({ q: "look" }, (s) => {
-      if (seen.length < 12 && performance.now() < 10000)
-        seen.push([Math.round(performance.now() / 100) / 10, s ? (s.look === undefined ? "none" : s.look) : "no answer"]);
+      saw(s ? (s.look == null ? "none" : s.look) : "no answer");
       if (s && s.look === "haint") s = Object.assign({}, s, { look: "paper" });   // 1.2's name for Paper
       if (s && KNOWN.includes(s.look)) { apply(Object.assign({ fromBackground: true }, s)); return; }
       if (KNOWN.includes(last.look)) apply(Object.assign({}, last));   // the last state known, again
       if (!retry) retry = setTimeout(() => { retry = 0; check(); }, 500);
-    });
+    }, () => saw("error"));
   }
   // Docs' layout as this page has it, 3 s and 10 s after it starts, kept by the panel for the next
   // report (QA, 1.81.14): the faults Austin met signed in on the 11" (a half-drawn editor, a
@@ -781,7 +797,9 @@
     if (br && br.width > 0 && br.height > 0) {               // (focus mode puts the toolbar away)
       const r = br, e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2), names = [];
       for (let n = e; n && n !== document.documentElement && names.length < 6; n = n.parentElement) names.push(probeName(n));
-      hit = names.join(" < "); covered = !(e && c.contains(e));
+      hit = names.join(" < ");
+      // (One of Docs' own dialogs over the toolbar is Docs', not a fault: QA, 1.81.18.)
+      covered = e && c.contains(e) ? false : e && e.closest(".modal-dialog, [role=dialog], [role=alertdialog]") ? "dialog" : true;
     }
     let from = "";
     try { from = sessionStorage.getItem("haintFrom") || ""; } catch (err) { /* */ }
@@ -789,13 +807,27 @@
     // drawn: the look this page last put on; filter: which of the look's filters its style
     // names, and how many elements answer to that name (a second one could be drawn instead).
     const named = (lookStyle.isConnected && (lookStyle.textContent.match(/url\(#(haint-[a-z]+)\)/) || [])[1]) || null;
+    // doubled: the page's parts (and wrappers' children) filtered inside something filtered:
+    // the look twice (Dark twice is light grey: QA, 1.81.18). middle: what's at the window's
+    // middle, its part (body's child) and that part's filter, and how many filters lie over it.
+    const filtered = (e) => getComputedStyle(e).filter !== "none";
+    const under = (e) => { let n = 0; for (let a = e.parentElement; a && a !== document.body && a !== document.documentElement; a = a.parentElement) if (filtered(a)) n++; return n; };
+    let doubled = 0;
+    for (const e of document.querySelectorAll("body > *, [data-haint-parts] > *")) if (filtered(e) && under(e)) doubled++;
+    let middle = null;
+    const m = document.elementFromPoint(innerWidth / 2, innerHeight / 2);
+    if (m && m !== document.body && m !== document.documentElement) {
+      let part = m;
+      while (part.parentElement && part.parentElement !== document.body && part.parentElement !== document.documentElement) part = part.parentElement;
+      middle = [probeName(m), probeName(part), getComputedStyle(part).filter, (filtered(m) ? 1 : 0) + under(m)];
+    }
     return { addon: window.__haintLook, at, page: docsMinimal() ? "minimal" : "edit", look: last.look || null, from,
              seen: seen.slice(), drawn, filter: named ? [named, document.querySelectorAll("#" + named).length] : null,
              window: [innerWidth, innerHeight], chrome: box(c), chromeHeight: c ? c.style.height || null : null, toolbar: box(bar),
              editorContainer: box(document.getElementById("docs-editor-container")), editor: box(document.getElementById("docs-editor")),
              page_: box(document.querySelector(".kix-appview-editor")), tabsPanel: box(document.querySelector(".left-sidebar-container")),
              parts: document.querySelectorAll("[data-haint-parts]").length, lifted: !!(c && (c.hasAttribute("data-haint-lift") || c.hasAttribute("data-haint-lift-z"))),
-             hit, covered };
+             hit, covered, doubled, middle };
   }
   if (DOCS_PAGE) {
     for (const at of [3, 10]) {
@@ -808,5 +840,9 @@
   if (NO_AI.length) put(noAiStyle, true);     // at once, before the page draws
   check();
   setInterval(check, 2000);
+  // The look changed (the background waits on the panel for that): ask at once (QA, 1.81.18).
+  try {
+    chrome.runtime.onMessage.addListener((m) => { if (m && m.q === "look-changed") check(); return false; });
+  } catch (e) { /* (the tests' stand-in browser has no messages to the page) */ }
   document.addEventListener("DOMContentLoaded", check);
 })();

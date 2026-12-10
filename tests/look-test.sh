@@ -60,6 +60,8 @@ page dark-focus dark true false 600px;     run dark-focus "min=true chrome=none 
 # an update, with Dark set). And after Dark, such answers leave Dark on.
 page no-look none true false 600px;        run no-look "min=false chrome=block veil=false button=false gray=false state=none scroller=0px/300 grid=inline"
 page dark-then-none "dark>none" true false 600px; run dark-then-none "min=true chrome=none veil=false dark=true button=true gray=false state=focus scroller=0px/300 grid=none"
+# (bg.js's answer without a look says focus off too: QA, 1.81.18.)
+page dark-then-none-nofocus "dark>none" false false 600px; run dark-then-none-nofocus "min=false chrome=block veil=false dark=true button=false gray=false state=none scroller=0px/300 grid=none"
 page writing-hidden paper true false "40px !important"; run writing-hidden "min=true chrome=block veil=true button=false gray=false state=none scroller=0px/300 grid=none"
 # Docs' home page: the ghost is there too (it sets whether documents open in focus mode).
 page docs-home paper true false 600px /document/u/0/;   run docs-home "min=false chrome=block veil=true button=true gray=false state=focus scroller=0px/300 grid=none"
@@ -388,6 +390,52 @@ parts_page parts-color-focus color true; parts_run parts-color-focus "html=none 
 parts_page parts-dark-late dark false true;   parts_run parts-dark-late "html=none editor=look palette=400,200 snack-bottom=20 bubble=top share=look desk=rgb(31,31,31) snap=covered:false"
 # The layout snapshot says when something lies over the toolbar.
 parts_page parts-color-cover color false false true; parts_run parts-color-cover "html=none editor=none palette=400,200 snack-bottom=20 bubble=top share=none desk=rgba(0,0,0,0) snap=covered:true"
+
+# Dark applied twice (reports #2, #3, #5, #8; QA, 1.81.18): opened from Docs' home page, Docs'
+# writing area is two empty wrappers at the first pass (body > #docs-editor-container >
+# #docs-editor), filled 0–300 ms later. Both were marked; filled, only the outer one lost its
+# mark, so the outer part and the inner one's children both took the filter: the page came out
+# #bbbbbb with #3f3f3f text in Dark. Each delay: the page is Dark's white (#1f1f1f on screen) and
+# no filtered element sits under a filtered ancestor.
+nested_page() {   # name, delay in ms before the writing area fills (-1: there at the start)
+  cat > "$T/$1.html" <<HTML
+<!doctype html><html><head>
+<meta http-equiv="Content-Security-Policy" content="require-trusted-types-for 'script'">
+<script>
+window.__haintHost = "docs.google.com"; window.__haintPath = "/document/d/test/edit";
+try { sessionStorage.setItem("haintToolbar", "1"); } catch (e) {}
+window.chrome = { runtime: { lastError: null, getURL: (p) => p,
+  sendMessage: (m, cb) => cb(m.q === "look" ? { look: "dark", focus: false, toolbar: false } : { ok: true }) } };
+</script><script src="${LOOKJS:-$PWD/assets/paper-ext/look.js}"></script></head>
+<body style="margin:0"><div id="docs-chrome" style="height:60px;background:#fff">menus</div>
+<div id="docs-editor-container"><div id="docs-editor"></div></div>
+<pre id="out" style="position:absolute;top:700px"></pre>
+<script>
+function fill() { const k = document.createElement("div"); k.className = "kix-appview-editor";
+  k.style.cssText = "height:400px;background:#ffffff;color:#000"; k.textContent = "the page";
+  document.getElementById("docs-editor").appendChild(k); }
+if ($2 < 0) fill(); else setTimeout(fill, $2);
+setTimeout(() => {
+  const on = (e) => getComputedStyle(e).filter !== "none";
+  let doubled = 0;
+  for (const e of document.body.querySelectorAll("*")) if (on(e)) for (let a = e.parentElement; a && a !== document.body; a = a.parentElement) if (on(a)) { doubled++; break; }
+  document.getElementById("out").textContent = "NESTED editor=" + (on(document.getElementById("docs-editor-container")) ? "look" : "none") + " doubled=" + doubled;
+}, 3000);</script></body></html>
+HTML
+}
+nested_run() {   # name, expected
+  local got px
+  got=$("$CHROME" --headless=new --no-sandbox --disable-gpu --allow-file-access-from-files --window-size=800,800 \
+    --virtual-time-budget=5000 --dump-dom "file://$T/$1.html" 2>/dev/null | grep -oE 'NESTED [^<]*' | head -n 1 || true)
+  "$CHROME" --headless=new --no-sandbox --disable-gpu --allow-file-access-from-files --window-size=800,800 \
+    --virtual-time-budget=5000 --screenshot="$T/$1.png" "file://$T/$1.html" >/dev/null 2>&1 || true
+  px=$(python3 -I -c 'import sys; from PIL import Image; print("#%02x%02x%02x" % Image.open(sys.argv[1]).convert("RGB").getpixel((700, 300)))' "$T/$1.png" 2>/dev/null || echo none)
+  got="$got page=$px"
+  if [[ $got == "NESTED $2" ]]; then echo "ok    $1: $2"; else echo "FAIL  $1: wanted '$2', got '$got'"; fail=1; fi
+}
+for d in -1 0 300 1500; do
+  nested_page "nested-dark-${d#-}" "$d"; nested_run "nested-dark-${d#-}" "editor=look doubled=0 page=#1f1f1f"
+done
 
 # The keyholder's probe (QA, 1.81.14): with the panel's probe on, Alt+click shows what's under
 # the pointer and holds the click back; off, Alt+click is an ordinary click.

@@ -192,13 +192,38 @@ with sync_playwright() as p:
         after = page.evaluate(SCROLLER)
         page.mouse.wheel(0, -600); time.sleep(0.8)
         return before, after
+    # Nothing filtered twice (a filtered element inside a filtered one: Dark twice is light grey,
+    # reports #2, #3, #5, #8; QA, 1.81.18).
+    DOUBLED = """() => { const on = (e) => getComputedStyle(e).filter !== "none"; let n = 0;
+      for (const e of document.body.querySelectorAll("*")) if (on(e)) for (let a = e.parentElement; a && a !== document.body; a = a.parentElement) if (on(a)) { n++; break; }
+      return n; }"""
     for look in ("dark", "paper"):
         shot(f"9-{look}-focus", look, True, wait=12)
+        if look == "dark":
+            mid = middle(OUT / "docs-9-dark-focus.png")
+            check("Dark, focus mode: the page is dark, nothing filtered twice", mid < 0.4 and page.evaluate(DOUBLED) == 0,
+                  f"middle {mid:.2f}, doubled {page.evaluate(DOUBLED)}")
         b0, a0 = scrolls()
         check(f"{look.title()}, focus mode: the wheel scrolls the page", a0 > b0, f"scrollTop {b0} -> {a0}")
         shot(f"9-{look}-focus-off", look, False, wait=12)
         b1, a1 = scrolls()
         check(f"{look.title()}, just after focus mode goes off: the wheel scrolls the page", a1 > b1, f"scrollTop {b1} -> {a1}")
+    # The document opened fresh in Dark with focus on, several times, as from Docs' home page (Docs'
+    # writing area can be empty at the add-on's first pass and fill in after: QA, 1.81.18). Signed
+    # out, Docs' home page is the sign-in, so the document is opened straight; the home page itself
+    # waits for Austin's Mac.
+    for i in range(1, 5):
+        state.update(look="dark", focus=True)
+        try:
+            page.goto(url, wait_until="domcontentloaded", timeout=45000)
+            page.wait_for_selector("#docs-editor", timeout=30000)
+        except Exception as e:
+            print(f"note: reopen {i} didn't open: {e}".splitlines()[0]); continue
+        time.sleep(12)
+        page.screenshot(path=str(OUT / f"docs-10-dark-reopen-{i}.png"))
+        mid, dbl = middle(OUT / f"docs-10-dark-reopen-{i}.png"), page.evaluate(DOUBLED)
+        check(f"Dark, focus mode, opened afresh ({i}): the page is dark, nothing filtered twice", mid < 0.4 and dbl == 0,
+              f"middle {mid:.2f}, doubled {dbl}")
     # The page's structure, for working out what to hide.
     html = page.evaluate("""() => [...document.querySelectorAll('body > *, #docs-editor-container > *, #docs-chrome > *, .kix-appview-editor-container > *')]
         .map((e) => e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + (e.className && typeof e.className === 'string' ? '.' + e.className.trim().split(/\\s+/).join('.') : '')

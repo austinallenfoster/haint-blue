@@ -4,6 +4,16 @@ What `STATUS.md` no longer carries, kept for when a detail matters: each version
 every check that verified it, and the research behind "Later" items. Newest first; `git log`
 has the rest. `STATUS.md` stays short and current; move lines here when they stop being.
 
+## 1.81.17–1.81.18 (2026-12-09)
+
+1.81.17: Writer's pipe calls run on LibreOffice's main thread (the pipe stall): green (run
+48390575611 after one `ui-watch.sh` flake rerun; Writer lab 48390575681). 1.81.18 (add-on 2.14;
+QA on 1.81.16, report #2): an answer without a look changes nothing (never Paper); `bg.js`
+answers no look when the panel doesn't answer; layout snapshots add `seen`, `drawn`, `filter`.
+Green first try: Haint Blue CI 48397170743, Look on the real apps 48397170721. On the 11"
+(reports #3–#8): Dark light grey on documents opened from Docs' home page (the look applied
+twice: fixed in 1.81.19), ⌘⌥E repeating when held, old looks shown on switching apps.
+
 ## 1.81.16 (2026-12-09)
 
 Docs' wrappers checked again each time (1.81.15 kept the mark, and Docs' writing area, empty

@@ -429,6 +429,12 @@ def apply_look(look):
     from them on every window (GTK's dark variant for menus and bars) and repaints the pages
     (LibreOffice 26.8: sfx2 appserv.cxx, MiscSettings::SetAppColorMode)."""
     uno, ctx, desktop = office()
+    on_main(ctx, lambda: set_look(uno, ctx, desktop, look))
+
+
+def set_look(uno, ctx, desktop, look):
+    """apply_look's work, all of it on LibreOffice's main thread (on_main): the settings'
+    commits too, which notify every window (QA, 1.81.18)."""
     provider = ctx.ServiceManager.createInstanceWithContext("com.sun.star.configuration.ConfigurationProvider", ctx)
     groups = {}
     for path, name, value, kind in look_settings(look):
@@ -455,8 +461,7 @@ def apply_look(look):
     if frame is None:
         raise RuntimeError("no window yet")
     helper = ctx.ServiceManager.createInstanceWithContext("com.sun.star.frame.DispatchHelper", ctx)
-    on_main(ctx, lambda: helper.executeDispatch(
-        frame, ".uno:ChangeTheme", "", 0, (prop(uno, "NewTheme", "COLOR_SCHEME_LIBREOFFICE_AUTOMATIC"),)))
+    helper.executeDispatch(frame, ".uno:ChangeTheme", "", 0, (prop(uno, "NewTheme", "COLOR_SCHEME_LIBREOFFICE_AUTOMATIC"),))
 
 
 def apply_focus(focus):
@@ -494,7 +499,8 @@ def start_ghost():
 
 def follow_panel(proc, look, focus, helpers):
     """Once Writer answers, its dark mode set the way LibreOffice sets it (the menus and bars
-    too); then, every second, the panel's look and focus mode followed."""
+    too); then the panel's look and focus mode followed, within a quarter second (QA, 1.81.18:
+    well under a second after Cmd+Option+E)."""
     for _ in range(60):
         if proc.poll() is not None:
             return
@@ -504,7 +510,7 @@ def follow_panel(proc, look, focus, helpers):
         except Exception:
             time.sleep(2)
     while proc.poll() is None:
-        time.sleep(1)
+        time.sleep(0.25)
         new_look = state("look", "paper")
         new_look = "dark" if new_look == "dark" else "paper"      # (Color went in 1.81.11)
         new_focus = state("focus", "on") == "on"

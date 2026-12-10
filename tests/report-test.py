@@ -163,6 +163,9 @@ check("saved 2 documents, 1 new one into Writing" in names and "Big" not in name
       and "2026-12-09T08:23:44-06:00 writerdeck carrel-writer[813]: " in names and "My poem" not in names
       and "08:24:16 closing for the shutdown: saved a new document as <a document>" in names and "Notes" not in names,
       "counts kept, quoted names out whole, each line's time and program kept")
+names = p.without_names("08:20:01 Writer saved before every shutdown.\n08:20:02 saved My Novel.docx, then closed")
+check("Writer saved before every shutdown." in names and "My Novel" not in names and "saved <a document>, then closed" in names,
+      f"only a name with a document's extension goes ({names!r})")
 # Docs' layout snapshots from the look add-on go with a report, the last six (QA, 1.81.14).
 for i in range(8):
     p.keep_layout({"snap": {"at": 3, "n": i, "covered": i == 7, "hit": "div#docs-editor-container"}})

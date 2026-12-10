@@ -104,7 +104,8 @@ password and never need the terminal.
 An MV3 Chromium extension, force-installed by policy, signed with `paper-ext.pem` (id
 `ehcgponipmpiacffpejjhfacobbbnkoi`; CI signs with the `PAPER_EXT_KEY` secret). `look.js`
 (content script in Docs and Word) draws the looks, focus mode, the ghost button's menu and
-the first-run tour; `bg.js` relays to the panel (`/api/look` every 2 s, apps, switching,
+the first-run tour; `bg.js` relays to the panel (`/api/look` every 2 s, plus one ask held by the panel until the look
+changes (`?wait=<stamp>`), on which every app page asks again at once; apps, switching,
 the tour's mark, the blocked-pages log, layout snapshots). `signin-rules.json` sends Google's
 post-sign-in page to Docs; `noai-rules.json` blocks Docs' Gemini requests.
 
@@ -114,7 +115,10 @@ post-sign-in page to Docs; `noai-rules.json` blocks Docs' Gemini requests.
     Chromium left Docs' full editor half drawn under a whole-window filter: report #1).
     A filter makes its element the containing block and stacking context of everything in
     it, so empty static wrappers (Docs keeps pop-ups in them) pass the look to their children
-    (`data-haint-parts`, checked again on every pass and on body's mutations), and
+    (`data-haint-parts`, checked again on every pass and on body's mutations; an element that
+    stops being a wrapper clears the marks inside it too, and the filter only follows chains of
+    marks from body: a mark left inside a filtered part filtered twice, Dark came out light
+    grey, reports #2, #3, #5, #8), and
     `#docs-chrome` (title bar, menus, toolbar) is lifted above the later parts (a later part
     once covered the toolbar). html and body get the look's colours directly.
   - Docs' home page and other docs.google.com pages: one filter on `html`.

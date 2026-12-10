@@ -88,6 +88,11 @@ case "${1:-apply}" in
   reveal) reveal ;;
   down) down ;;
   toggle)
+    # One toggle at a time: two overlapping ones both read the old look and both set the same
+    # new one ("paper" twice in a row in report #5's journal). Each press waits its turn, so two
+    # presses are two flips.
+    exec 9>"$RUN/carrel-paper-toggle.lock"
+    flock -w 5 9 || exit 0
     case $(look) in dark) new=paper ;; *) new=dark ;; esac
     python3 -I - "$PORT" "$new" <<'PY'
 import json, sys, urllib.request

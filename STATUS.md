@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-09 (1.81.18). Short and current: what's released, verified, open, waiting. A new
+Updated 2026-12-09 (1.81.19). Short and current: what's released, verified, open, waiting. A new
 session starts here (with `CLAUDE.md`, and `docs/ARCHITECTURE.md` for structural work). Older
 version notes, past checks and research: `docs/history.md`. Keep this file about 100 lines:
 move what stops being current there.
@@ -15,16 +15,14 @@ move what stops being current there.
 ## Versions
 
 - `main`: **1.66** (official, on R2 `latest/`). Customers update from 1.7.
-- `test/next`: **1.81.18** (add-on 2.14): **green** (Haint Blue CI 48397170743, Look on the
-  real apps 48397170721, first try), ready for Austin's 11" checks. QA on 1.81.16 (report #2): an answer without a look no longer means Paper
-  (it changes nothing; the page keeps its last state and asks again in 0.5 s); `bg.js` answers
-  no look, not "color", when the panel doesn't answer; Docs' layout snapshot adds `seen` (each
-  answer's look in the first 10 s), `drawn` and `filter`. Before it: **1.81.17**: the Writer
-  pipe stall fixed (calls that touch Writer's windows run on LibreOffice's main thread, tests
-  and product): **green** (run 48390575611 after one `ui-watch.sh` flake rerun, the migrate
-  VM included; Writer lab 48390575681). 1.81.16 (out;
-  not green only for that stall), 1.81.14 (green, confirmed on the 11"), 1.81.1–1.81.13 (the
-  2.0 batch, all green): notes in `docs/history.md`.
+- `test/next`: **1.81.19** (add-on 2.15): QA on 1.81.15–1.81.18 + reports #3–#8. Pushed; CI result
+  below once it's in. Dark twice fixed (reports #2, #3, #5, #8: nested wrappers' marks cleared,
+  the filter anchored to body; `look-test.sh` `nested-dark-*` reproduces #bbbbbb/#3f3f3f without
+  the fix); ⌘⌥E/⌘⌥W `--no-repeat` and one toggle at a time; the look followed within ~0.25 s
+  (bg.js waits on the panel, Writer and the screen around the apps poll faster); report
+  details (`doubled`, `middle`, a snapshot per look change, `seen` errors, the add-on's switch in
+  the journal, `covered: "dialog"`, `from`); low fixes. 1.81.18 (green, runs 48397170743 and
+  48397170721) and earlier: `docs/history.md`.
 - Versions stay 1.81.x until 2.0. Austin wants everything released together as 2.0 after
   his Mac checks and QA; he decides when `main` gets it.
 
@@ -43,32 +41,34 @@ Current facts only; each version's checks are in `docs/history.md`.
 
 ## Open, in this order
 
-1. **Next: Austin on 1.81.18 on the 11" (green), then QA on 1.81.17–1.81.18.**
-   Report #2 (Paper on the first document after an update, Dark set): stays open until he
-   confirms. What's known: its snapshot says the page had "dark" at 3 s and 10 s, so the
-   wrong answer, if that's what it was, came before 3 s; the panel keeps the look through an
-   update. `look-test.sh`'s `dark-then-none` shows the old code turning Dark into Paper on an
-   answer without a look. If it happens again, the report's `seen`/`drawn`/`filter` say which. Besides QA's list
-   below: Writer's look and focus switches (panel and ghost) and the ghost's Open still work
-   and never freeze Writer (they now run on LibreOffice's main thread). Ask Austin for these, signed in (QA's list):
-   - Docs after focus off, tabs panel open and closed: the whole toolbar clicks (right of the
-     zoom list too); report #1's steps; Paper and Dark.
-   - Docs' pop-ups: right-click menu, a link's bubble, a chip card's copy and its snackbar
-     (bottom left), Tools > Word count, Help > Search the menus, the cloud bubble.
-   - The account card and Share in Dark (dark or bright?); Docs' home page: scroll the list,
-     a document's ⋮ menu; Dark focus mode while a document loads (a light flash?).
-   - Writer: ghost → Switch to Docs → ⌘Tab back → type without clicking.
-   - A Word document named "Copilot test" (does its title show? the no-AI catch-all).
-   If anything in Docs is dead: as keeper, `sudo touch /var/lib/carrel/look-probe`,
-   Alt+click it, photo the label, `sudo rm /var/lib/carrel/look-probe`; or press Report: the
-   report carries Docs' layout snapshots (`covered` says the toolbar was covered).
-2. **Then QA on 1.81.15–1.81.16** (Austin relays it), then Austin's okay to merge 2.0 to
-   `main` (full CI green on that commit first). Before 2.0: take the probe out once the
-   toolbar is confirmed (or say why it stays).
-3. **Hover highlights lag on Docs' home page** (Word's are fine; still on 1.81.14). Docs' home
-   is on one filter again since 1.81.15. Likely the look's filter itself over a page of
-   thumbnails. Not started: tell Austin the plan first (a lighter look on Docs' home page?).
-4. **The Writer pipe stall: fixed in 1.81.17 (migrate VM green on 1.81.17 and 1.81.18;
+1. **Next: CI green on 1.81.19, then Austin on the 11".** Ask him (signed in): open a document
+   from Docs' home page in Dark with focus on, several times: never light grey (reports #2, #3,
+   #5, #8; close them only once he confirms); hold ⌘⌥E: one flip; ⌘⌥E with Docs, Word and Writer
+   each showing: each follows in well under a second. Writer's look and focus switches (panel and
+   ghost) still work (apply_look now runs whole on LibreOffice's main thread). Still open from
+   1.81.18's list: Docs' pop-ups, the account card and Share in Dark, the toolbar after focus
+   off (right of the zoom list), Writer ghost → Switch to Docs → ⌘Tab back → type, a Word
+   document named "Copilot test". If anything in Docs is dead: the probe (as keeper,
+   `sudo touch /var/lib/carrel/look-probe`, Alt+click, photo, `sudo rm` it) or Report.
+2. **QA item 2 (next version, its own): an app shows its old look for a moment** on switching
+   to it after a look change, and the first time each app shows after a restart in Dark (report
+   #7). Verified in sway 1.10.1's source: a hidden workspace's layers are disabled
+   (desktop/transaction.c, arrange_output) and frame callbacks go only to enabled buffers on the
+   output (desktop/output.c, `wlr_scene_output_for_each_buffer` → `send_frame_done_iterator`),
+   so a hidden app can't draw its new look; its last buffer shows on the switch. Plan: a patch
+   to Haint Blue's sway (`tools/sway/`): when a workspace is shown, its views that haven't
+   committed since the look changed stay under a cover in the look's colour until each commits a
+   new buffer (bounded, ~300 ms); after a start, the same until each app's first frame in the
+   look. Film it (CI's sway job, then the 11"). Not mixed into 1.81.19 so a sway regression
+   can't hide behind the Dark fix.
+3. **Plans only (tell Austin first, don't build):** hover lag on Docs' home page: url() filters
+   move pixels, so each hover redraws the whole filtered window; CSS colour functions
+   (grayscale, contrast, invert, hue-rotate) don't. Paper/Dark on the home page alone could use
+   them, losing Haint Blue links there. Control-click as right-click (report #6; a two-finger
+   tap already works).
+4. **Then QA on 1.81.19**, then Austin's okay to merge 2.0 to `main` (full CI green on that
+   commit first). Before 2.0: take the probe out once the toolbar is confirmed.
+5. **The Writer pipe stall: fixed in 1.81.17 (migrate VM green on 1.81.17 and 1.81.18;
    it came and went before, so keep watching the next runs).** LibreOffice runs a pipe
    call on the pipe's own thread; opening a document there built its menu bar, whose Paste
    check called `gtk_clipboard_wait_for_targets` (a nested GLib loop) off the main thread,
@@ -77,11 +77,11 @@ Current facts only; each version's checks are in `docs/history.md`.
    made back from notify run on the main thread: checked locally with gdb, LibreOffice
    24.2). `carrel-writer-close` (the save before shutdown) stays on the pipe thread on
    purpose, so it works even if the main thread is stuck. If the stall returns: elsewhere.
-5. **Watch:** Docs error banners from the Gemini block (`noai-rules.json` blocks it from
+6. **Watch:** Docs error banners from the Gemini block (`noai-rules.json` blocks it from
    docs.google.com; Stevo's list only from Drive); the first-run tour, not yet seen by someone
    new; a stale Chromium `SingletonLock` after a long-press power-off; Ubuntu mirror stalls in
    CI (bounded in `tests/ci-apt.sh`).
-6. **Known, not done:** Plymouth's theme (gmux Macs only) stays on Paper; pictures inside a
+7. **Known, not done:** Plymouth's theme (gmux Macs only) stays on Paper; pictures inside a
    document show as negatives in Dark; Austin's idea, not started: an optional screenshot in
    reports (preview, off by default; the Worker would store it in the reports repo, which
    needs the token's Contents: write).

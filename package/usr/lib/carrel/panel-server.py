@@ -192,12 +192,14 @@ def report_url():
 # ("saved Before the restart.docx", "saved a new document as …", QA on 1.81.6), and a report says
 # nothing written is sent. Since 1.81.13 the close logs counts ("saved 2 documents, 1 new one
 # into Writing"), which stay (QA, 1.81.14: the old pattern ate them).
-SAVED_NAME = re.compile(r"\b(saved(?: a new document as)?) (?!\d+ documents?, \d+ new ones? into Writing)[^\n]+")
+# Only a name with a document's extension: "Writer saved before every shutdown." stays (QA, 1.81.18).
+DOC_EXT = r"\.(?:docx?|dotx?|odt|ott|fodt|rtf|txt|md|pdf|html?|epub|pages)\b"
+SAVED_NAME = re.compile(r"\b(saved(?: a new document as)?) (?!\d+ documents?, \d+ new ones? into Writing)[^\n]*?" + DOC_EXT, re.I)
 # A name may hold apostrophes, colons and quotes ("Grandma's recipes.docx", "Ch. 1: Home.odt",
 # 'The "Big" Chapter.docx'): from the last slash, or the message's first character after a
 # space, to the extension. It can take the message's first words with it, never a name's start
 # (before 1.81.13 apostrophes and colons, before 1.81.15 quotes, left a name's start: QA).
-DOC_NAME = re.compile(r"[^\s/\"][^\n/]*?\.(?:docx?|dotx?|odt|ott|fodt|rtf|txt|md|pdf|html?|epub|pages)\b", re.I)
+DOC_NAME = re.compile(r"[^\s/\"][^\n/]*?" + DOC_EXT, re.I)
 # A line's time and program stay: the journal's "2026-12-09T08:23:44-06:00 host program[123]: "
 # and Writer's log's "08:24:16 " (QA, 1.81.14: a line with a name and no slash lost them).
 LINE_START = re.compile(r"^(?:\d{4}-\d\d-\d\dT\S+ \S+ [^\s:]+: |\d\d:\d\d(?::\d\d)? )")
@@ -223,6 +225,24 @@ def keep_layout(body):
     if not isinstance(snap, dict):
         return {"ok": False}
     LAYOUTS.append(time.strftime("%H:%M:%S ") + json.dumps(snap, separators=(",", ":"))[:2500])
+    return {"ok": True}
+
+
+def addon_note(body):
+    """The look add-on switching to a new version at a browser's start, and which pages it
+    reloaded (sites only), as a line in the journal for reports (QA, 1.81.18)."""
+    event = body.get("event")
+    version = str(body.get("version", ""))
+    pages = body.get("pages") if isinstance(body.get("pages"), list) else []
+    sites = [p for p in pages if isinstance(p, str) and re.fullmatch(r"[a-z0-9.-]{1,80}|\?", p)][:10]
+    if event not in ("switching", "switched") or not re.fullmatch(r"[0-9.]{1,12}", version):
+        return {"ok": False}
+    if event == "switching":
+        line = f"look add-on {version}: a newer one is in, switching to it at the browser's start"
+    else:
+        line = f"look add-on {version}: switched in at the browser's start; reloaded " + (
+            f"{len(sites)} page{'s' if len(sites) != 1 else ''} ({', '.join(sites)})" if sites else "no pages")
+    print("carrel-panel: " + line, file=sys.stderr, flush=True)
     return {"ok": True}
 
 
@@ -1018,16 +1038,46 @@ def _write_state(path, value):
     os.replace(tmp, path)
 
 
+def saved_look():
+    """The saved look: paper when there's no look file yet (a new install), None when the file
+    is there but can't be read (an answer without a look changes nothing in the apps; Paper
+    would be a guess: QA, 1.81.18). The old "haint" look, and "color", are paper now."""
+    try:
+        with open(LOOK_FILE) as fh:
+            look = fh.read().strip()
+    except FileNotFoundError:
+        return "paper"
+    except OSError as e:
+        print(f"carrel-panel: the look file can't be read: {e}", file=sys.stderr, flush=True)
+        return None
+    return look if look in LOOKS else "paper"
+
+
+def look_stamp():
+    """The look and focus setting as one word, for an add-on waiting on a change."""
+    return f"{saved_look()}/{_read_state(FOCUS_FILE, 'on')}"
+
+
 def look_status():
-    """How the writing apps look (the browser add-on asks every two seconds): paper (grayscale
-    with Haint Blue accents, and a warm screen) or dark (the same, light for dark); and focus
-    mode (just the page, no toolbars). The old "haint" look, and "color", are paper now."""
-    look = _read_state(LOOK_FILE, "paper")
-    if look not in LOOKS:
-        look = "paper"
-    return {"look": look, "focus": _read_state(FOCUS_FILE, "on") == "on", "looks": list(LOOKS),
+    """How the writing apps look (the browser add-on asks every two seconds, and waits on a
+    change: wait_look): paper (grayscale with Haint Blue accents, and a warm screen) or dark
+    (the same, light for dark); and focus mode (just the page, no toolbars)."""
+    return {"look": saved_look(), "focus": _read_state(FOCUS_FILE, "on") == "on", "looks": list(LOOKS),
             "addon": addon_version(), "tour": "seen" if os.path.exists(TOUR_FILE) else "new",
-            "probe": os.path.exists(PROBE_FILE)}
+            "probe": os.path.exists(PROBE_FILE), "stamp": look_stamp()}
+
+
+LOOK_WAIT_S = 25   # under the 30 s a browser add-on's background may wait on one answer
+
+
+def wait_look(stamp, seconds=LOOK_WAIT_S):
+    """The look once it's no longer `stamp` (Cmd+Option+E, the panel, the keyholder), or after
+    `seconds`: the add-on then tells the apps' pages at once, rather than at their next
+    two-second check (QA, 1.81.18). Each waiting add-on holds one of the server's threads."""
+    end = time.monotonic() + seconds
+    while look_stamp() == stamp and time.monotonic() < end:
+        time.sleep(0.1)
+    return look_status()
 
 
 def addon_version():
@@ -1445,7 +1495,8 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/api/paper":
             return self.send(200, {"on": paper_on()})
         if url.path == "/api/look":
-            return self.send(200, look_status())
+            wait = parse_qs(url.query).get("wait")
+            return self.send(200, wait_look(wait[0]) if wait else look_status())
         if url.path == "/api/report":
             return self.send(200, {"waiting": len(queued_reports()), "service": bool(report_url()),
                                    "draft": report_draft()})
@@ -1506,6 +1557,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, save_report(body))
         if path == "/api/layout":              # Docs' layout as the look add-on saw it, for reports
             return self.send(200, keep_layout(body))
+        if path == "/api/addon-note":          # the look add-on switched at a start: a journal line
+            return self.send(200, addon_note(body))
         if path == "/api/tour":                # the focus-mode tour was shown: not again, in any app
             _write_state(TOUR_FILE, "seen")
             return self.send(200, {"ok": True})

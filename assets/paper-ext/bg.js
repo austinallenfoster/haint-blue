@@ -43,6 +43,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     return true;
   }
   if (!(msg && msg.q === "look") && msg !== "paper?") return false;
+  watchLook();
   fetch(PANEL + "/api/look", { headers: HEADERS, cache: "no-store" })
     .then((r) => r.json())
     .then((d) => { freshen(d && d.addon); return d; })
@@ -55,6 +56,34 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     .catch(() => reply(msg === "paper?" ? false : { look: null, focus: false, toolbar: false }));
   return true; // reply comes later
 });
+
+// The look as soon as it changes (Cmd+Option+E, the panel), not at each page's next two-second
+// check (QA, 1.81.18): the panel holds an ask that names the look it last gave ("wait") until the
+// look or focus setting changes (or 25 s), and every app page is told to ask again at once. One
+// loop per browser; the pages' own checks keep the background awake, and restart the loop.
+let watching = false;
+async function watchLook() {
+  if (watching) return;
+  watching = true;
+  let stamp = null;
+  try {
+    for (;;) {
+      let d = null;
+      try {
+        const r = await fetch(PANEL + "/api/look" + (stamp ? "?wait=" + encodeURIComponent(stamp) : ""), { headers: HEADERS, cache: "no-store" });
+        d = await r.json();
+      } catch (e) { /* the panel restarting */ }
+      if (!d) { await new Promise((ok) => setTimeout(ok, 2000)); continue; }
+      if (typeof d.stamp !== "string") return;          // a panel from before 1.81.19: the checks do
+      if (stamp !== null && d.stamp !== stamp) {
+        const tabs = await chrome.tabs.query({ url: PAGES }).catch(() => []);
+        for (const t of tabs) chrome.tabs.sendMessage(t.id, { q: "look-changed" }).catch(() => {});
+      }
+      stamp = d.stamp;
+    }
+  } finally { watching = false; }
+}
+watchLook();
 
 chrome.webNavigation.onCommitted.addListener((d) => {
   if (d.frameId === 0) toolbarShown.delete(d.tabId);
@@ -107,14 +136,26 @@ chrome.runtime.onInstalled.addListener(async (details) => {
       await chrome.storage.local.remove("switchedAtStart");
     } catch (e) { /* no mark: not switched at a start */ }
   }
+  const reloaded = [];
   for (const { tab, age, look } of await appPages()) {
     if (!update) {
       chrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, files: ["look.js"] }).catch(() => {});
     } else if (switched && age < FRESH_PAGE_MS && look !== RUNNING) {
       chrome.tabs.reload(tab.id).catch(() => {});
+      reloaded.push(host(tab.url));
     }
   }
+  if (switched) note("switched", reloaded);
 });
+
+// A line in Haint Blue's journal (through the panel) when the add-on switches at a start, and
+// which pages it reloads: sites only, never a document's address (QA, 1.81.18: the toolbar that
+// took no clicks once after an update, 1.81.14).
+function host(url) { try { return new URL(url).hostname; } catch (e) { return "?"; } }
+function note(event, pages) {
+  fetch(PANEL + "/api/addon-note", { method: "POST", headers: HEADERS,
+    body: JSON.stringify({ event, version: RUNNING, pages: pages || [] }) }).catch(() => {});
+}
 
 // Whether the browser started under a minute ago. The time is kept in session storage, which
 // the browser clears when it restarts and when the add-on is reloaded or updated: only an
@@ -135,6 +176,7 @@ async function atStart() {
 chrome.runtime.onUpdateAvailable.addListener(async () => {
   if (!(await atStart())) return;
   try { await chrome.storage.local.set({ switchedAtStart: Date.now() }); } catch (e) { /* reloads nothing */ }
+  note("switching");
   chrome.runtime.reload();
 });
 

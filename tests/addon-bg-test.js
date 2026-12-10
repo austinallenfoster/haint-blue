@@ -17,17 +17,26 @@ const check = (ok, what) => { console.log((ok ? "ok    " : "FAIL  ") + what); if
 
 // The panel's answers, and what the add-on asked of it.
 const PANEL = {
-  "/api/look": { look: "paper", focus: true, looks: ["paper", "color"], addon: "9.9", tour: "new", probe: true },
+  "/api/look": { look: "paper", focus: true, looks: ["paper", "color"], addon: "9.9", tour: "new", probe: true, stamp: "paper/on" },
   "/api/apps": { apps: [{ id: "docs" }, { id: "writer", local: true }] },
   "/api/switch": { ok: true },
   "/api/tour": { ok: true },
 };
 const asked = [];
-function fetch(url, opts = {}) {
-  const p = new URL(url).pathname;
-  asked.push([opts.method || "GET", p]);
-  return Promise.resolve({ json: () => Promise.resolve(PANEL[p] || {}) });
+// An ask that names the look the panel last gave (?wait=) is held until the look changes.
+let waiting = [];
+function changeLook(look) {
+  PANEL["/api/look"] = { ...PANEL["/api/look"], look, stamp: look + "/on" };
+  const w = waiting; waiting = []; for (const f of w) f();
 }
+function fetch(url, opts = {}) {
+  const u = new URL(url), p = u.pathname;
+  asked.push([opts.method || "GET", p + u.search]);
+  const answer = () => ({ json: () => Promise.resolve(PANEL[p] || {}) });
+  if (p === "/api/look" && u.searchParams.get("wait") === PANEL[p].stamp) return new Promise((ok) => waiting.push(() => ok(answer())));
+  return Promise.resolve(answer());
+}
+const told = [];
 
 // A stand-in browser API: every event takes listeners; the calls bg.js makes are recorded.
 const listeners = {};
@@ -41,7 +50,8 @@ const chrome = {
     onMessage: event("onMessage"), onInstalled: event("onInstalled"), onStartup: event("onStartup"),
     onUpdateAvailable: event("onUpdateAvailable"),
   },
-  tabs: { query: async () => [], get: async () => null, reload: async () => {}, onRemoved: event("tabs.onRemoved") },
+  tabs: { query: async () => [{ id: 7 }, { id: 8 }], get: async () => null, reload: async () => {}, onRemoved: event("tabs.onRemoved"),
+          sendMessage: async (id, m) => { told.push([id, m && m.q]); } },
   scripting: { executeScript: async () => [] },
   webNavigation: { onCommitted: event("onCommitted"), onErrorOccurred: event("onErrorOccurred") },
   storage: { session: store(), local: store() },
@@ -78,5 +88,13 @@ function ask(msg) {
   check(asked.some(([m, p]) => m === "POST" && p === "/api/tour"), "the tour seen: the panel is told");
   await ask({ q: "layout", snap: { at: 3, covered: false } });
   check(asked.some(([m, p]) => m === "POST" && p === "/api/layout"), "a page's layout snapshot goes to the panel");
+  // A look change reaches the open pages at once, not at their next two-second check (QA, 1.81.18).
+  await new Promise((ok) => setTimeout(ok, 100));
+  check(asked.some(([, p]) => p === "/api/look?wait=paper%2Fon"), "the background waits on the panel for a look change");
+  check(told.length === 0, "and tells the pages nothing while the look stays");
+  changeLook("dark");
+  await new Promise((ok) => setTimeout(ok, 100));
+  check(told.filter(([, q]) => q === "look-changed").map(([id]) => id).join() === "7,8", `a look change: every app page told at once (${JSON.stringify(told)})`);
+  check(asked.some(([, p]) => p === "/api/look?wait=dark%2Fon"), "and it waits again for the next one");
   process.exit(fail);
 })();
