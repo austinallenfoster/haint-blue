@@ -80,8 +80,10 @@ Current facts only; each version's checks are in `docs/history.md`.
    `linkFailure`, checked in the app's self-test; screen `9-out-of-date`) instead of the server's
    raw `no_such_version`; .dmgs built before this show the old vague error (store not launched
    yet, so no buyer has one). Website: no change (`/api/download` signs `latest/`; `/api/image`
-   already answers 404 `no_such_version`). Clearing what's there now: push to `ops/r2-prune`
-   (`.github/workflows/r2-prune.yml`) **only with Austin's yes** (deletions can't be undone).
+   already answers 404 `no_such_version`). Cleared with Austin's yes (R2 prune run 48625864339):
+   81.8 GB, 210 objects → 4.3 GiB, 10 objects (v1.81.24, v1.66, latest/); 50 folders deleted.
+   `ops/r2-prune` reruns it (only with Austin's yes). Mac app run 48625453995 (the message) was
+   queued for a macOS runner at the end of this chat: check it's green.
 1. **Next: Austin on the 11" (1.81.24, green): the slo-mo again (Docs'
    home page → a document, Dark, focus on; and Paper): the margin stays the desk. Hold ⌘⌥E several
    times with the tint on and off (never dead); a look change from the panel moves the background
