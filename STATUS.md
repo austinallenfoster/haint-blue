@@ -15,8 +15,9 @@ move what stops being current there.
 ## Versions
 
 - `main`: **1.66** (official, on R2 `latest/`). Customers update from 1.7.
-- `test/next`: **1.81.24** (add-on 2.20), QA on 1.81.22: **out, still being tested** (CI not yet
-  green). T and U: one owner for html/body's colour on Docs' document pages (look.js's
+- `test/next`: **1.81.24** (add-on 2.20), QA on 1.81.22: **green**: Haint Blue CI 48568417726
+  and Look on the real apps 48568417784, both on 1271fe2. Film: from a document, no white and the
+  margin at the desk (52) in all 420 frames (2.16's control: 52 → 250 → 31 → 36 → 52). T and U: one owner for html/body's colour on Docs' document pages (look.js's
   `paint`; focus mode's style reads `--haint-page`): the minimal editor stays the desk from its
   first frame (2.18: desk → white → desk), the hop back to /edit keeps the look in, and (found in
   the impact check) the ghost's hop from a drawn /edit page no longer takes the filters off Docs
@@ -28,7 +29,8 @@ move what stops being current there.
   margin on film. X: noted in `assets/paper-ext/CLAUDE.md`, no change.
 - 1.81.23 (add-on 2.19): Haint Blue CI green (48561132415, on 893f63c); Look on the real apps
   failed on its film: first a harness crash, then (48565491970, a28f91d) the new T margin check:
-  52 → 36 → 52 (Docs' own grey), fixed in 1.81.24. Same run, V's experiments (Open, 2).
+  52 → 36 → 52 (Docs' own grey), fixed in 1.81.24. Same run, V's experiments (Open, 2). My push
+  of 1.81.24 cancelled a28f91d's Haint Blue CI (a test-only commit; 893f63c's run was green).
 - 1.81.22 (add-on 2.18): 1.81.21 plus QA's Q: 10 s after a browser's start the
   add-on notes in the journal how many app pages are open and which run none of its script
   (`look add-on …: N app pages open 10 s after the browser's start; …`); the update test prints
@@ -71,8 +73,7 @@ Current facts only; each version's checks are in `docs/history.md`.
 
 ## Open, in this order
 
-1. **Next: 1.81.24's CI** (Haint Blue CI and Look on the real apps on its commit; the film's T
-   margin check must pass). Then Austin on the 11" (1.81.24 once green): the slo-mo again (Docs'
+1. **Next: Austin on the 11" (1.81.24, green): the slo-mo again (Docs'
    home page → a document, Dark, focus on; and Paper): the margin stays the desk. Hold ⌘⌥E several
    times with the tint on and off (never dead); a look change from the panel moves the background
    at once; journal: one "The screen around the apps" line per change, and the add-on's "app pages
