@@ -171,6 +171,7 @@ typedef NS_ENUM(NSInteger, Stage) { StageWelcome, StageChecking, StageProblem, S
     [self shot:@"6-preparing"];
     [self done]; [self shot:@"7-done"];
     [self fail:@"Couldn't make room for the installer: macOS couldn't make room on the drive\n\nNothing was erased."]; [self shot:@"8-error"];
+    [self fail:[AppDelegate linkFailure:404 error:@"no_such_version"]]; [self shot:@"9-out-of-date"];
     printf("screenshots written\n");
     [NSApp terminate:nil];
 }
@@ -179,7 +180,16 @@ typedef NS_ENUM(NSInteger, Stage) { StageWelcome, StageChecking, StageProblem, S
     NSDictionary *c = self.check;
     if (self.selftest && !self.shotsDir) {
         printf("selftest: check %s\n", c.description.UTF8String);
-        printf("selftest ok\n");
+        // The download link's failures, as the writer reads them: a pruned (older) version says the
+        // installer is out of date, and the server's error codes never show.
+        NSString *old = [AppDelegate linkFailure:404 error:@"no_such_version"];
+        NSString *down = [AppDelegate linkFailure:502 error:@"storage_unavailable"];
+        printf("selftest: link 404 no_such_version: %s\n", old.UTF8String);
+        printf("selftest: link 502 storage_unavailable: %s\n", down.UTF8String);
+        BOOL linkOK = [old hasPrefix:@"This installer is out of date"]
+            && [down hasPrefix:@"haintblue.app didn't give a download link (error 502)"]
+            && [old rangeOfString:@"_"].location == NSNotFound && [down rangeOfString:@"_"].location == NSNotFound;
+        printf(linkOK ? "selftest ok\n" : "selftest FAIL: the download link's error words\n");
         [NSApp terminate:nil];
         return;
     }
@@ -246,9 +256,7 @@ typedef NS_ENUM(NSInteger, Stage) { StageWelcome, StageChecking, StageProblem, S
             id link = d[@"url"], words = d[@"error"];
             NSURL *url = [link isKindOfClass:[NSString class]] ? [NSURL URLWithString:link] : nil;
             if (code != 200 || ![url.scheme isEqualToString:@"https"]) {
-                NSString *why = [words isKindOfClass:[NSString class]] && [words length] ? words
-                    : [NSString stringWithFormat:@"haintblue.app didn't give a download link (error %ld). Try again in a little while.", (long)code];
-                [self fail:why]; return;
+                [self fail:[AppDelegate linkFailure:code error:words]]; return;
             }
             self.session = [NSURLSession sessionWithConfiguration:[NSURLSessionConfiguration defaultSessionConfiguration]
                                                          delegate:self delegateQueue:[NSOperationQueue mainQueue]];
@@ -299,6 +307,18 @@ typedef NS_ENUM(NSInteger, Stage) { StageWelcome, StageChecking, StageProblem, S
             [self prepare];
         });
     });
+}
+
+// What to tell the writer when haintblue.app/api/image gives no link. Only this version's and the
+// newest final's images are kept (tools/r2-prune.sh), so an older .dmg gets no_such_version:
+// it's out of date, and the newest one is on the buyer's downloads page. The server's error
+// words are codes, never shown as they are.
++ (NSString *)linkFailure:(NSInteger)code error:(id)words {
+    if (code == 404 && [words isKindOfClass:[NSString class]] && [words isEqualToString:@"no_such_version"])
+        return @"This installer is out of date.\n\nDownload the newest one from your Haint Blue downloads page "
+               @"(the page you bookmarked after buying) and open that one instead. Can't find it? "
+               @"Email help@haintblue.app.\n\nNothing was erased.";
+    return [NSString stringWithFormat:@"haintblue.app didn't give a download link (error %ld). Try again in a little while.\n\nNothing was erased.", (long)code];
 }
 
 + (NSString *)sha256:(NSString *)path {
