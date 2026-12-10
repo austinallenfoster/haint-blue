@@ -1,0 +1,42 @@
+14:21:21  Installing (usb), no network
+14:23:30  PASS Install screen up from the installer's first moments
+14:23:30  PASS Haint Blue's install screen came up (the erase question on paper)
+14:25:34  PASS Paper the whole way from the boot menu into the install (no installer screen)
+14:27:35  PASS Installer finished and restarted (no network at all)
+14:27:35  PASS The install screen in every frame of the install (8045 frames in 229.35 s (35.1 a second))
+14:27:35  PASS Nothing drew over the install screen (as it saw it; bterm never ran)
+14:27:35  PASS The install screen stayed up to the end
+carrel: cmdline: BOOT_IMAGE=/install.amd/vmlinuz auto=true priority=critical preseed/file=/cdrom/preseed.cfg carrel/mode=usb fb=false nomodeset locale=en_US.UTF-8 keyboard-configuration/xkb-keymap=us netcfg/enable=false hostname=haintblue domain= quiet loglevel=1 vt.default_red=29,58,47,138,233,90,90,246,201,120,47,138,90,90,90,255 vt.default_grn=28,56,93,133,229,86,86,244,196,60,93,133,86,86,86,255 vt.default_blu=26,51,80,123,220,78,78,239,184,50,80,123,78,78,78,255 ---
+carrel: install screen on (from the start): 1280x800, 32 bits per pixel, scale 1, EFI VGA [1.4s]
+carrel: Erase confirmed
+carrel: mode=usb cdrom=/dev/sdb1 (sdb) hd-media= ()
+carrel: mounts: rootfs /;tmpfs /run;proc /proc;sysfs /sys;devtmpfs /dev;devpts /dev/pts;/dev/sdb1 /cdrom;
+carrel: candidate /dev/sda: 20 GB QEMU HARDDISK
+carrel: installing on /dev/sda (of 1 candidates)
+carrel: installing Haint Blue into the new system
+carrel: Haint Blue installed
+carrel: the firmware's memory: 30 variables
+carrel: carrel-startup-disk: not a Mac: nothing to do
+label: gpt
+label-id: 635E0D0D-F86F-461F-B7A1-3A2D5060AD06
+device: /home/runner/work/haint-blue/haint-blue/iso-work/usb/disk.raw
+unit: sectors
+first-lba: 34
+last-lba: 41943006
+sector-size: 512
+
+/home/runner/work/haint-blue/haint-blue/iso-work/usb/disk.raw1 : start=        2048, size=     1048576, type=C12A7328-F81F-11D2-BA4B-00A0C93EC93B, uuid=BC1E9D00-98E3-4C35-B89C-F7C14C8141D1
+/home/runner/work/haint-blue/haint-blue/iso-work/usb/disk.raw2 : start=     1050624, size=    40890368, type=0FC63DAF-8483-4772-8E79-3D69D8477DE4, uuid=479D1C96-025B-4EA3-828E-1CCAA4731CA0
+14:27:35  PASS macOS partitions gone
+14:27:35  PASS New layout: one EFI partition and Haint Blue's system partition
+14:27:45  PASS Haint Blue 1.81.23 installed
+14:27:45  PASS Haint Blue's sway installed (1.10.1-2+carrel1.81.23)
+14:27:45  PASS Haint Blue's libwlroots-0.18 installed (0.18.2-3+carrel1.81.23)
+14:27:45  PASS No Broadcom driver without a Broadcom Wi-Fi chip
+14:27:46  PASS Kernel updates held
+14:27:46  PASS Debian's online sources set up for later updates
+14:27:46  PASS Package folders cleaned up
+14:27:46  PASS Keyholder account 'keeper' set up
+14:27:46  PASS Open-source notices on the machine
+14:27:46  First start
+14:28:15  PASS Haint Blue's startup screen (paper with the logo) (10 of 60 early looks)

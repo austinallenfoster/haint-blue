@@ -1,53 +1,53 @@
-Dec 10 13:58:04 main-menu[386]: INFO: Menu item 'iso-scan' selected
-Dec 10 13:58:06 iso-scan: devices found: '/dev/sda1 /dev/sda2 /dev/sda3 /dev/sda'
-Dec 10 13:58:06 iso-scan: selected_device(s)='/dev/sda1 /dev/sda2 /dev/sda3 /dev/sda'
-Dec 10 13:58:06 iso-scan: Mounted /dev/sda1 for first pass
-Dec 10 13:58:06 iso-scan: Failed mounting /dev/sda1 (from /dev/sda1) as an ISO image
-Dec 10 13:58:06 iso-scan: Waiting for /dev/sda2 to possibly get ready...
-Dec 10 13:58:09 iso-scan: Mounted /dev/sda3 for first pass
-Dec 10 13:58:09 iso-scan: Found ISO ./carrel-os.iso on /dev/sda3
-Dec 10 13:58:09 iso-scan: Detected ISO with 'stable' (trixie) distribution
-Dec 10 13:58:09 iso-scan: Detected ISO with distribution 'stable' (trixie)
-Dec 10 13:58:09 iso-scan: Debian ISO ./carrel-os.iso usable
-Dec 10 13:58:09 iso-scan: Failed mounting /dev/sda3 (from /dev/sda3) as an ISO image
-Dec 10 13:58:09 iso-scan: Waiting for /dev/sda to possibly get ready...
-Dec 10 13:58:12 iso-scan: ISOS_FOUND='[sda3] /carrel-os.iso (stable - 13.8)'
-Dec 10 13:58:12 iso-scan: Selected ISO: /carrel-os.iso on /dev/sda3
-Dec 10 13:58:12 iso-scan: Mounting /hd-media/carrel-os.iso on /cdrom
-Dec 10 13:58:12 iso-scan: Detected ISO with 'stable' (trixie) distribution
-Dec 10 13:58:12 iso-scan: Detected ISO with distribution 'stable' (trixie)
-Dec 10 13:58:12 main-menu[386]: (process:435): [sda3] carrel-os.iso (stable - 13.8)
-Dec 10 13:58:13 preseed: running preseed command preseed/early_command: sh /cdrom/carrel/confirm.sh
-Dec 10 13:58:13 carrel: cmdline: BOOT_IMAGE=(hd0,gpt3)/install/vmlinuz auto=true priority=critical preseed/file=/cdrom/preseed.cfg carrel/mode=app fb=false iso-scan/filename=/carrel-os.iso locale=en_US.UTF-8 keyboard-configuration/xkb-keymap=us netcfg/enable=false hostname=haintblue domain= quiet loglevel=1 vt.default_red=29,58,47,138,233,90,90,246,201,120,47,138,90,90,90,255 vt.default_grn=28,56,93,133,229,86,86,244,196,60,93,133,86,86,86,255 vt.default_blu=26,51,80,123,220,78,78,239,184,50,80,123,78,78,78,255 ---
-Dec 10 13:58:13 carrel: install screen on (from the start): 1280x800, 32 bits per pixel, scale 1, virtio_gpudrmfb [1.2s]
-Dec 10 13:59:43 carrel: Erase confirmed
-Dec 10 13:59:46 anna[3813]: DEBUG: retrieving partman-auto 177
-Dec 10 13:59:46 anna[3813]: DEBUG: retrieving partman-auto-raid 55
-Dec 10 14:00:04 anna-install: Installing partman-auto-lvm
-Dec 10 14:00:04 anna[9478]: DEBUG: retrieving partman-auto-lvm 103
-Dec 10 14:00:04 anna-install: Installing partman-auto-crypto
-Dec 10 14:00:04 anna[9536]: DEBUG: retrieving partman-auto-crypto 38
-Dec 10 14:00:06 preseed: running preseed command partman/early_command: sh /cdrom/carrel/partition.sh
-Dec 10 14:00:06 carrel: mode=app cdrom=/dev/loop0 (loop0) hd-media=/dev/sda3 (sda)
-Dec 10 14:00:06 carrel: mounts: rootfs /;tmpfs /run;proc /proc;sysfs /sys;devtmpfs /dev;devpts /dev/pts;/dev/sda3 /hd-media;/dev/loop0 /cdrom;
-Dec 10 14:00:06 carrel: before: BYT;;/dev/sda:20480MiB:scsi:512:512:gpt:ATA QEMU HARDDISK:;;1:1.00MiB:201MiB:200MiB:fat32:EFI:boot, esp;;2:201MiB:15561MiB:15360MiB::Macintosh HD:;;3:15561MiB:20479MiB:4918MiB:fat32:CARRELINST:msftdata;;
-Dec 10 14:00:06 carrel: removing /dev/sda1 (partition 1)
-Dec 10 14:00:07 carrel: removing /dev/sda2 (partition 2)
-Dec 10 14:00:07 carrel: after: BYT;;/dev/sda:20480MiB:scsi:512:512:gpt:ATA QEMU HARDDISK:;;3:15561MiB:20479MiB:4918MiB:fat32:CARRELINST:msftdata;;
-Dec 10 14:00:37 base-installer: deb cdrom:[Debian GNU/Linux 13.8.0 _Trixie_ - Official amd64 NETINST with firmware 20261121-09:46]/carrel/repo/ /
-Dec 10 14:00:37 base-installer: deb cdrom:[Debian GNU/Linux 13.8.0 _Trixie_ - Official amd64 NETINST with firmware 20261121-09:46]/carrel/wifi/ /
-Dec 10 14:00:37 base-installer: Ign:2 cdrom://[Debian GNU/Linux 13.8.0 _Trixie_ - Official amd64 NETINST with firmware 20261121-09:46]/carrel/repo  InRelease
-Dec 10 14:00:37 base-installer: Ign:3 cdrom://[Debian GNU/Linux 13.8.0 _Trixie_ - Official amd64 NETINST with firmware 20261121-09:46]/carrel/wifi  InRelease
-Dec 10 14:00:37 base-installer: Err:5 cdrom://[Debian GNU/Linux 13.8.0 _Trixie_ - Official amd64 NETINST with firmware 20261121-09:46]/carrel/repo  Release
-Dec 10 14:00:37 base-installer: Err:6 cdrom://[Debian GNU/Linux 13.8.0 _Trixie_ - Official amd64 NETINST with firmware 20261121-09:46]/carrel/wifi  Release
-Dec 10 14:00:37 base-installer: E: The repository 'cdrom://[Debian GNU/Linux 13.8.0 _Trixie_ - Official amd64 NETINST with firmware 20261121-09:46]/carrel/repo  Release' does not have a Release file.
-Dec 10 14:00:37 base-installer: E: The repository 'cdrom://[Debian GNU/Linux 13.8.0 _Trixie_ - Official amd64 NETINST with firmware 20261121-09:46]/carrel/wifi  Release' does not have a Release file.
-Dec 10 14:01:02 apt-setup: deb cdrom:[Debian GNU/Linux 13.8.0 _Trixie_ - Official amd64 NETINST with firmware 20261121-09:46]/carrel/repo/ /
-Dec 10 14:01:02 apt-setup: deb cdrom:[Debian GNU/Linux 13.8.0 _Trixie_ - Official amd64 NETINST with firmware 20261121-09:46]/carrel/wifi/ /
-Dec 10 14:01:21 preseed: running preseed command preseed/late_command: sh /cdrom/carrel/late.sh
-Dec 10 14:01:23 carrel: installing Haint Blue into the new system
-Dec 10 14:02:49 carrel: Haint Blue installed
-Dec 10 14:02:49 carrel: the firmware's memory: 25 variables
-Dec 10 14:02:49 carrel: carrel-startup-disk: cleared 3 of macOS's firmware entries: Boot0000, Boot0001, Boot0002; startup chime muted
-Dec 10 14:02:49 carrel: carrel-startup-disk: removed start entries for partitions that are gone or going (the installer's): 0080, 0081 (and from BootOrder)
-Dec 10 14:02:49 carrel: carrel-startup-disk: startup disk set to /dev/sda1 (partition 1, 083dadc7-286a-48ad-9e1c-c1e0638a5daa; the full path, from where Linux finds the disk)
+Dec 10 14:22:57 main-menu[384]: INFO: Menu item 'iso-scan' selected
+Dec 10 14:22:59 iso-scan: devices found: '/dev/sda1 /dev/sda2 /dev/sda3 /dev/sda'
+Dec 10 14:22:59 iso-scan: selected_device(s)='/dev/sda1 /dev/sda2 /dev/sda3 /dev/sda'
+Dec 10 14:22:59 iso-scan: Mounted /dev/sda1 for first pass
+Dec 10 14:22:59 iso-scan: Failed mounting /dev/sda1 (from /dev/sda1) as an ISO image
+Dec 10 14:22:59 iso-scan: Waiting for /dev/sda2 to possibly get ready...
+Dec 10 14:23:02 iso-scan: Mounted /dev/sda3 for first pass
+Dec 10 14:23:02 iso-scan: Found ISO ./carrel-os.iso on /dev/sda3
+Dec 10 14:23:02 iso-scan: Detected ISO with 'stable' (trixie) distribution
+Dec 10 14:23:02 iso-scan: Detected ISO with distribution 'stable' (trixie)
+Dec 10 14:23:02 iso-scan: Debian ISO ./carrel-os.iso usable
+Dec 10 14:23:02 iso-scan: Failed mounting /dev/sda3 (from /dev/sda3) as an ISO image
+Dec 10 14:23:02 iso-scan: Waiting for /dev/sda to possibly get ready...
+Dec 10 14:23:05 iso-scan: ISOS_FOUND='[sda3] /carrel-os.iso (stable - 13.8)'
+Dec 10 14:23:05 iso-scan: Selected ISO: /carrel-os.iso on /dev/sda3
+Dec 10 14:23:05 iso-scan: Mounting /hd-media/carrel-os.iso on /cdrom
+Dec 10 14:23:05 iso-scan: Detected ISO with 'stable' (trixie) distribution
+Dec 10 14:23:06 iso-scan: Detected ISO with distribution 'stable' (trixie)
+Dec 10 14:23:06 main-menu[384]: (process:433): [sda3] carrel-os.iso (stable - 13.8)
+Dec 10 14:23:06 preseed: running preseed command preseed/early_command: sh /cdrom/carrel/confirm.sh
+Dec 10 14:23:06 carrel: cmdline: BOOT_IMAGE=(hd0,gpt3)/install/vmlinuz auto=true priority=critical preseed/file=/cdrom/preseed.cfg carrel/mode=app fb=false iso-scan/filename=/carrel-os.iso locale=en_US.UTF-8 keyboard-configuration/xkb-keymap=us netcfg/enable=false hostname=haintblue domain= quiet loglevel=1 vt.default_red=29,58,47,138,233,90,90,246,201,120,47,138,90,90,90,255 vt.default_grn=28,56,93,133,229,86,86,244,196,60,93,133,86,86,86,255 vt.default_blu=26,51,80,123,220,78,78,239,184,50,80,123,78,78,78,255 ---
+Dec 10 14:23:06 carrel: install screen on (from the start): 1280x800, 32 bits per pixel, scale 1, virtio_gpudrmfb [1.2s]
+Dec 10 14:24:37 carrel: Erase confirmed
+Dec 10 14:24:40 anna[3810]: DEBUG: retrieving partman-auto 177
+Dec 10 14:24:40 anna[3810]: DEBUG: retrieving partman-auto-raid 55
+Dec 10 14:24:57 anna-install: Installing partman-auto-lvm
+Dec 10 14:24:57 anna[9461]: DEBUG: retrieving partman-auto-lvm 103
+Dec 10 14:24:57 anna-install: Installing partman-auto-crypto
+Dec 10 14:24:57 anna[9533]: DEBUG: retrieving partman-auto-crypto 38
+Dec 10 14:24:59 preseed: running preseed command partman/early_command: sh /cdrom/carrel/partition.sh
+Dec 10 14:24:59 carrel: mode=app cdrom=/dev/loop0 (loop0) hd-media=/dev/sda3 (sda)
+Dec 10 14:24:59 carrel: mounts: rootfs /;tmpfs /run;proc /proc;sysfs /sys;devtmpfs /dev;devpts /dev/pts;/dev/sda3 /hd-media;/dev/loop0 /cdrom;
+Dec 10 14:24:59 carrel: before: BYT;;/dev/sda:20480MiB:scsi:512:512:gpt:ATA QEMU HARDDISK:;;1:1.00MiB:201MiB:200MiB:fat32:EFI:boot, esp;;2:201MiB:15561MiB:15360MiB::Macintosh HD:;;3:15561MiB:20479MiB:4918MiB:fat32:CARRELINST:msftdata;;
+Dec 10 14:24:59 carrel: removing /dev/sda1 (partition 1)
+Dec 10 14:24:59 carrel: removing /dev/sda2 (partition 2)
+Dec 10 14:24:59 carrel: after: BYT;;/dev/sda:20480MiB:scsi:512:512:gpt:ATA QEMU HARDDISK:;;3:15561MiB:20479MiB:4918MiB:fat32:CARRELINST:msftdata;;
+Dec 10 14:25:32 base-installer: deb cdrom:[Debian GNU/Linux 13.8.0 _Trixie_ - Official amd64 NETINST with firmware 20261121-09:46]/carrel/repo/ /
+Dec 10 14:25:32 base-installer: deb cdrom:[Debian GNU/Linux 13.8.0 _Trixie_ - Official amd64 NETINST with firmware 20261121-09:46]/carrel/wifi/ /
+Dec 10 14:25:32 base-installer: Ign:2 cdrom://[Debian GNU/Linux 13.8.0 _Trixie_ - Official amd64 NETINST with firmware 20261121-09:46]/carrel/repo  InRelease
+Dec 10 14:25:32 base-installer: Ign:3 cdrom://[Debian GNU/Linux 13.8.0 _Trixie_ - Official amd64 NETINST with firmware 20261121-09:46]/carrel/wifi  InRelease
+Dec 10 14:25:32 base-installer: Err:5 cdrom://[Debian GNU/Linux 13.8.0 _Trixie_ - Official amd64 NETINST with firmware 20261121-09:46]/carrel/repo  Release
+Dec 10 14:25:32 base-installer: Err:6 cdrom://[Debian GNU/Linux 13.8.0 _Trixie_ - Official amd64 NETINST with firmware 20261121-09:46]/carrel/wifi  Release
+Dec 10 14:25:32 base-installer: E: The repository 'cdrom://[Debian GNU/Linux 13.8.0 _Trixie_ - Official amd64 NETINST with firmware 20261121-09:46]/carrel/repo  Release' does not have a Release file.
+Dec 10 14:25:32 base-installer: E: The repository 'cdrom://[Debian GNU/Linux 13.8.0 _Trixie_ - Official amd64 NETINST with firmware 20261121-09:46]/carrel/wifi  Release' does not have a Release file.
+Dec 10 14:25:58 apt-setup: deb cdrom:[Debian GNU/Linux 13.8.0 _Trixie_ - Official amd64 NETINST with firmware 20261121-09:46]/carrel/repo/ /
+Dec 10 14:25:58 apt-setup: deb cdrom:[Debian GNU/Linux 13.8.0 _Trixie_ - Official amd64 NETINST with firmware 20261121-09:46]/carrel/wifi/ /
+Dec 10 14:26:18 preseed: running preseed command preseed/late_command: sh /cdrom/carrel/late.sh
+Dec 10 14:26:20 carrel: installing Haint Blue into the new system
+Dec 10 14:27:53 carrel: Haint Blue installed
+Dec 10 14:27:53 carrel: the firmware's memory: 25 variables
+Dec 10 14:27:54 carrel: carrel-startup-disk: cleared 3 of macOS's firmware entries: Boot0000, Boot0001, Boot0002; startup chime muted
+Dec 10 14:27:54 carrel: carrel-startup-disk: removed start entries for partitions that are gone or going (the installer's): 0080, 0081 (and from BootOrder)
+Dec 10 14:27:54 carrel: carrel-startup-disk: startup disk set to /dev/sda1 (partition 1, d180b10b-a56c-41db-bb13-31e8e6d53d12; the full path, from where Linux finds the disk)
