@@ -16,7 +16,9 @@ move what stops being current there.
 
 - `main`: **1.66** (official, on R2 `latest/`). Customers update from 1.7.
 - `test/next`: **1.81.20** (add-on 2.16): QA on 1.81.15–1.81.18 + reports #3–#8 (1.81.19, never
-  published: its runs failed in static before the preview). First run
+  published: its runs failed in static before the preview). **Green**: Haint Blue CI 48458427535
+  (cbdaafb, every job first try); Look on the real apps 48457156860 and Writer lab 48454263999
+  on the same add-on and Writer code (a notes-and-version commit starts neither). First run
   (1f7194a, add-on 2.15): static failed only on the new pixel check (no PIL in the static job:
   now `tests/png-pixel.py`, stdlib); real Docs all green (Dark focus and four fresh opens: page
   dark, `doubled` 0); the add-on update test failed at times (a used profile's start, the page
@@ -48,7 +50,7 @@ Current facts only; each version's checks are in `docs/history.md`.
 
 ## Open, in this order
 
-1. **Next: CI green on 1.81.20, then Austin on the 11".** Ask him (signed in): open a document
+1. **Next: Austin on 1.81.20 on the 11" (green).** Ask him (signed in): open a document
    from Docs' home page in Dark with focus on, several times: never light grey (reports #2, #3,
    #5, #8; close them only once he confirms); hold ⌘⌥E: one flip; ⌘⌥E with Docs, Word and Writer
    each showing: each follows in well under a second. Writer's look and focus switches (panel and
