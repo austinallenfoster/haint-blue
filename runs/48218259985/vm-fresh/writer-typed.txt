@@ -1,5 +1,0 @@
-step: connected
-step: a new document
-step: saved it as a named document
-step: another new document
-typed, unsaved: True True
