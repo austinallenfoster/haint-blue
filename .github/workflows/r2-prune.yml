@@ -1,6 +1,6 @@
 name: R2 prune
-# Runs tools/r2-prune.sh by hand: deletes every test build's releases/v<v>/ folder in R2 but the
-# current VERSION's; finals and latest/ are never touched. CI's release job does the
+# Runs tools/r2-prune.sh by hand: deletes every releases/v<v>/ folder in R2 except the current
+# VERSION's and the newest final release's (latest/ is never touched). CI's release job does the
 # same after each upload; this is for clearing the bucket between builds. Push the commit to
 # ops/r2-prune to run it (only with Austin's go-ahead: deletions in R2 can't be undone).
 on:
