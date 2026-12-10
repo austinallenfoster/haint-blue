@@ -60,7 +60,11 @@ class Panel(http.server.BaseHTTPRequestHandler):
             while stamp() == q["wait"][0] and time.monotonic() < end: time.sleep(0.05)
         body = json.dumps(dict(state, stamp=stamp())).encode()
         self.send_response(200); self.send_header("Content-Type", "application/json")
-        self.send_header("Access-Control-Allow-Origin", "*"); self.end_headers(); self.wfile.write(body)
+        self.send_header("Access-Control-Allow-Origin", "*"); self.end_headers()
+        try:
+            self.wfile.write(body)
+        except (BrokenPipeError, ConnectionResetError):   # (a held ask whose browser closed)
+            pass
     def do_POST(self):
         self.send_response(200); self.end_headers(); self.wfile.write(b"{}")
     def log_message(self, *a): pass
@@ -84,7 +88,13 @@ def addon(src):
 
 
 def minimal(page):
-    return "rm=minimal" in page.url
+    """Whether the page is Docs' minimal editor, by its own address: Playwright's page.url said
+    /edit there (1.81.23's first run: location /view?rm=minimal&tab=t.0, page.url /edit?tab=t.0),
+    which made 1.81.22's run think focus mode hadn't opened it (QA's W)."""
+    try:
+        return "rm=minimal" in page.evaluate("() => location.search")
+    except Exception:
+        return "rm=minimal" in page.url
 
 
 def film(page, name, go):
@@ -201,9 +211,10 @@ def run(label, src, experiments=False, args=()):
         time.sleep(4)
         state["focus"] = True
         time.sleep(12)     # the minimal editor; the add-on's pre-paint files registered for Dark + focus
-        print(f"      {label}: focus on: {page.url}", flush=True)
+        here = page.evaluate("() => location.pathname.replace(/\\/d\\/[^/]+/, '/d/…') + location.search")
+        print(f"      {label}: focus on: {here}", flush=True)
         if not minimal(page):          # (the way from a document starts in the minimal editor)
-            print(f"note  {label}: focus mode didn't open Docs' minimal editor on the page already open: {page.evaluate(WHY)}", flush=True)
+            print(f"note  {label}: the page already open isn't Docs' minimal editor: {page.evaluate(WHY)}", flush=True)
             try:                       # opened again with focus mode on: it hops there as it loads
                 page.goto(opened[0], wait_until="domcontentloaded", timeout=45000)
                 page.wait_for_url("**rm=minimal**", timeout=30000)
@@ -243,6 +254,7 @@ def run(label, src, experiments=False, args=()):
 if CONTROL:
     before = run("before", CONTROL)
     for way, r in before.items():
+        if not isinstance(r, tuple) and r is not None: continue   # (start-minimal: a flag)
         seen = r is not None and r[0] > 0
         print(f"note  control, from the {way}: " + ("no film" if r is None else
               f"{r[0]} frames over {LIMIT:.0%} near white (whitest {r[1]:.0%}; ended in the minimal editor: {r[2]}): "
