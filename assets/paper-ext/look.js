@@ -213,6 +213,11 @@
   // The focus desk (#e3e0da) as each look shows it: html and body take no filter on Docs'
   // document page, so they're given its colour as seen (QA, 1.81.14: Dark's desk was light).
   const LOOK_DESK = { paper: "#e3e3e3", dark: "#343434" };
+  // Docs' writing area as the desk (inside the filtered parts: the look turns DESK into LOOK_DESK).
+  // In the look's style with the desk, not only focus mode's (which waits for #docs-editor and the
+  // next check): Docs drew its own grey there first, the margin went desk → Docs' grey → desk
+  // (1.81.23's film: 49 frames of #242424 in Dark). Same value in both: no order to win.
+  const DOCS_DESK_CSS = `.kix-appview-editor, #docs-editor, #docs-editor-container { background: ${DESK} !important; }`;
   // Docs' document page: html and body's colour, from look.js's mark on, has one owner, this
   // style (bg: the desk when the page is or is going to the minimal editor, else the look's
   // white); focus mode's style takes it from --haint-page. 2.18 set the look's white here and
@@ -225,7 +230,8 @@
       return `${PARTS_SEL} { filter: ${v} !important; }`
         + `\n[data-haint-lift] { position: relative !important; z-index: 1 !important; } [data-haint-lift-z] { z-index: 1 !important; }`
         + `\nhtml, body { background-color: ${bg || LOOK_WHITE[look] || "#ffffff"} !important; }`
-        + `\n:root { --haint-page: ${bg || LOOK_WHITE[look] || "#ffffff"}; }`;
+        + `\n:root { --haint-page: ${bg || LOOK_WHITE[look] || "#ffffff"}; }`
+        + (bg && bg === LOOK_DESK[look] ? "\n" + DOCS_DESK_CSS : "");
     }
     // (A page shorter than the window, a sign-in page say: the window's space below it isn't
     // the page's own and takes no filter, so in Dark it showed white under the page.)
@@ -283,7 +289,7 @@
               lands from that layout. 1.66 added room above the page and set the editor's height:
               clicks then landed a line below the pointer, and scrolling stopped. */
               html:root, :root > body { background: var(--haint-page, ${DESK}) !important; }
-              .kix-appview-editor, #docs-editor, #docs-editor-container { background: ${DESK} !important; }` : ""}
+              ${DOCS_DESK_CSS}` : ""}
     ${WORD_FRAME ? `/* Word places its parts by fixed offsets: close the gaps the bars leave */
               #application, #WACAppBase, #WACContainer { top: 0 !important; bottom: 0 !important; height: auto !important; }
               #WACScroller, #WACContainer, #WACAppBase, #application { background: ${DESK} !important; }` : ""}`;

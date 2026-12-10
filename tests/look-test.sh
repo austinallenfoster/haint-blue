@@ -562,11 +562,15 @@ function editor() { const e = document.createElement("div"); e.id = "docs-editor
   document.getElementById("docs-editor-container").appendChild(e); }
 const at = {}; setTimeout(() => { at.s300 = bg(); }, 300); setTimeout(() => { at.answer = bg(); }, 1050);
 setTimeout(editor, $4); setTimeout(() => { at.editor = bg(); }, $4 + 2500);
+// Docs' writing area just after Docs draws it, before the add-on's next check (1.81.23's film:
+// Docs' own grey there until focus mode's style came in). The desk as styled: #e3e0da before the
+// filter (look in), the look's desk unfiltered (pre-paint file, before the look is in).
+setTimeout(() => { at.kix = getComputedStyle(document.querySelector(".kix-appview-editor")).backgroundColor.replace(/ /g, ""); }, $4 + 100);
 if ($5 > 0 && !minimal) setTimeout(() => { const b = document.querySelector("button.haint-ghost");
   if (b) { b.click(); const f = document.querySelector(".haint-menu [data-item=focus]"); f && f.click(); } }, $5);
 setTimeout(() => { let left = "none"; try { left = sessionStorage.getItem("left") || "none"; } catch (e) {}
   document.getElementById("out").textContent = "DESK " + (minimal ? "M" : "E") + " s300=" + at.s300 + " answer=" + at.answer
-    + " editor=" + at.editor + " steps=" + steps.join(">") + " left=" + left; }, $4 + 2600);
+    + " editor=" + at.editor + " kix=" + at.kix + " steps=" + steps.join(">") + " left=" + left; }, $4 + 2600);
 </script></body></html>
 HTML
 }
@@ -576,18 +580,18 @@ desk_run() {   # name, query, expected
     --virtual-time-budget=12000 --dump-dom "file://$T/$1.html$2" 2>/dev/null | sed 's/&gt;/>/g' | grep -oE 'DESK [^<]*' | head -n 1 || true)
   if [[ $got == "DESK $3" ]]; then echo "ok    $1: $3"; else echo "FAIL  $1: wanted '$3', got '$got'"; fail=1; fi
 }
-D=rgb\(52,52,52\) P=rgb\(227,227,227\)
+D=rgb\(52,52,52\) P=rgb\(227,227,227\) K=rgb\(227,224,218\)
 desk_page desk-dark dark "" 1500 0
-desk_run desk-dark "?rm=minimal" "M s300=$D answer=$D editor=$D steps=$D left=none"
+desk_run desk-dark "?rm=minimal" "M s300=$D answer=$D editor=$D kix=$K steps=$D left=none"
 desk_page desk-paper paper "" 1500 0
-desk_run desk-paper "?rm=minimal" "M s300=$P answer=$P editor=$P steps=$P left=none"
+desk_run desk-paper "?rm=minimal" "M s300=$P answer=$P editor=$P kix=$K steps=$P left=none"
 # U: the minimal editor with the toolbar wanted in this tab goes to /edit with the look in (the
 # desk: the next page's pre-paint file while focus is on), then /edit takes the look's white.
 desk_page desk-hop-out dark 1 0 0
-desk_run desk-hop-out "?rm=minimal" "E s300=$D answer=rgb(31,31,31) editor=rgb(31,31,31) steps=$D>rgb(31,31,31) left=M:$D/dark/look"
+desk_run desk-hop-out "?rm=minimal" "E s300=$D answer=rgb(31,31,31) editor=rgb(31,31,31) kix=$D steps=$D>rgb(31,31,31) left=M:$D/dark/look"
 # The ghost on a drawn /edit page (toolbar shown, Dark): the page left behind keeps its look.
 desk_page desk-hop-in dark 1 0 2000
-desk_run desk-hop-in "" "M s300=$D answer=$D editor=$D steps=$D left=E:$D/dark/look"
+desk_run desk-hop-in "" "M s300=$D answer=$D editor=$D kix=$D steps=$D left=E:$D/dark/look"
 
 # The keyholder's probe (QA, 1.81.14): with the panel's probe on, Alt+click shows what's under
 # the pointer and holds the click back; off, Alt+click is an ordinary click.

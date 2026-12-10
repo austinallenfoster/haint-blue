@@ -80,8 +80,11 @@ update URL (`http://127.0.0.1:8099/paper-update.xml`). `@@PORT@@` in the sources
   slowed 4x (2.16 as the control: 19 white frames from a document into another; 2.17 none). From
   Google's sign-in page (another origin) into a document, 2.17 still showed 19 white frames:
   very likely the browser's own background between two renderers (QA: find where Chromium paints
-  it, in its source, before any browser-level change). Reported there, not failed; the film's V
-  experiments (a real click, the sign-in page coloured first, the browser's dark mode) narrow it.
+  it, in its source, before any browser-level change). Reported there, not failed. The film's V
+  experiments (1.81.23, CI): a real mouse click: no white (cross-origin paint holding needs user
+  activation; the film's script navigation has none); the sign-in page's html/body #1f1f1f first:
+  no white, the run turns #1f1f1f (the old page's background colour is carried over); the
+  browser's dark mode: no white, a lighter grey run instead.
 - Html and body's colour on a Docs document page has one owner at a time (2.19, QA's T and U on
   1.81.22): the pre-paint file until look.js marks html, then look.js's `paint(look, bg)` alone
   (bg from `pageBg`: the desk while focus mode is wanted here, else the look's white); focus mode's
@@ -91,7 +94,11 @@ update URL (`http://127.0.0.1:8099/paper-update.xml`). `@@PORT@@` in the sources
   behind (2.18 swapped it for the colour alone: a drawn /edit page showed Docs unfiltered until the
   next page came; and the hop out had no hold at all), in the colour the next page starts in (the
   desk while focus is on: bg.js picks the pre-paint file by focus alone, so /edit with the toolbar
-  shown starts in the desk and turns white at the mark: accepted, QA). `look-test.sh` `desk-*`.
+  shown starts in the desk and turns white at the mark: accepted, QA). Docs' writing area
+  (`.kix-appview-editor`, `#docs-editor`, its container) takes the desk with it: in the look's style
+  whenever bg is the desk, and in the `-desk` pre-paint files before the mark (2.20; 1.81.23's film:
+  Docs drew its own grey there, 49 frames, until focus mode's style came at the next check).
+  `look-test.sh` `desk-*` (html's colour over time, the writing area's just after Docs draws it).
   If look.js never runs on a page (Q), the pre file stays: Dark's colours behind unfiltered UI
   (QA, X: acceptable; the start-pages journal line shows it).
 - Docs' wrappers: the observer starts again (body plus the wrappers still marked) whenever a

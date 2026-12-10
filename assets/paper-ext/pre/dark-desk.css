@@ -4,3 +4,5 @@
    look.js marks html (data-haint-look) as its own look goes in, and this steps aside.
    Dark's focus desk (#e3e0da under the dark filter). */
 html:not([data-haint-look]), html:not([data-haint-look]) > body { background: #343434 !important; }
+/* Docs' writing area too: Docs draws its own grey there before the look is in. */
+html:not([data-haint-look]) :is(.kix-appview-editor, #docs-editor, #docs-editor-container) { background: #343434 !important; }
