@@ -18,7 +18,9 @@ move what stops being current there.
 - `test/next`: **1.81.22** (add-on 2.18): 1.81.21 plus QA's Q: 10 s after a browser's start the
   add-on notes in the journal how many app pages are open and which run none of its script
   (`look add-on …: N app pages open 10 s after the browser's start; …`); the update test prints
-  these notes when a case fails. **Pushed, CI running** (Open, 1).
+  these notes when a case fails. **Green**, first try: Haint Blue CI 48478091460 and Look on the
+  real apps 48478091390, both on 2c94d70. Film there: 2.16 83 and 24 white frames, 2.18 none from
+  a Docs page into a document, 23 from the sign-in page (Open, 2); the update test passed.
 - 1.81.21 (add-on 2.17), QA on 1.81.20: **green** (Haint Blue CI 48474213357 and Look on the
   real apps 48474213310, both on 423ea1e, first try). R: the look's colour from a page's first
   frame (`pre/<look>.css` registered by bg.js; the /edit page focus mode hops away from takes the
@@ -55,7 +57,7 @@ Current facts only; each version's checks are in `docs/history.md`.
 
 ## Open, in this order
 
-1. **Next: 1.81.22's CI.** Then Austin on the 11" (1.81.22): the slo-mo again (Docs' home page
+1. **Next: Austin on the 11" (1.81.22, green): the slo-mo again (Docs' home page
    → a document, Dark, focus on; and Paper): 2.17 removed the white in CI on this same-origin
    path. Hold ⌘⌥E several times with the tint on and off (never dead); a look change from the
    panel moves the background at once; journal: one "The screen around the apps" line per
@@ -65,7 +67,9 @@ Current facts only; each version's checks are in `docs/history.md`.
 2. **The white from another origin into a document** (CI's film, sign-in page → /edit, 19 frames
    with the pre-paint files): very likely the browser's own background between two renderers.
    QA: find where Chromium paints it (its source) before any browser-level change. Real-life
-   cases: after signing in, links between Word's and Docs' sites. Not Austin's filmed path.
+   cases: after signing in, links between Word's and Docs' sites. Not Austin's filmed path. The
+   film's strips (`look-results`, `look-real/film/*-white-run.png`): sign-in page → pure white,
+   nothing drawn → dark blank → document; 2.16 on QA's path looked the same as Austin's slo-mo.
 3. **Q (the update test):** if it fails again, read the add-on's notes it prints (does the page
    run look.js? does the add-on see it?) before changing more.
 4. **J (QA, its own version after 1.81.22): an app shows its old look for a moment** on switching
