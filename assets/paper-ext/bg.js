@@ -43,7 +43,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     return true;
   }
   if (!(msg && msg.q === "look") && msg !== "paper?") return false;
-  watchLook();
+  setTimeout(watchLook, 1000);
   fetch(PANEL + "/api/look", { headers: HEADERS, cache: "no-store" })
     .then((r) => r.json())
     .then((d) => { freshen(d && d.addon); return d; })
@@ -60,7 +60,9 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
 // The look as soon as it changes (Cmd+Option+E, the panel), not at each page's next two-second
 // check (QA, 1.81.18): the panel holds an ask that names the look it last gave ("wait") until the
 // look or focus setting changes (or 25 s), and every app page is told to ask again at once. One
-// loop per browser; the pages' own checks keep the background awake, and restart the loop.
+// loop per browser, started by a page's ask (not as the background loads: the browser's start
+// stays as it was; 1.81.19's first CI run, a used profile's page at times ran no add-on script),
+// and restarted by them.
 let watching = false;
 async function watchLook() {
   if (watching) return;
@@ -83,7 +85,6 @@ async function watchLook() {
     }
   } finally { watching = false; }
 }
-watchLook();
 
 chrome.webNavigation.onCommitted.addListener((d) => {
   if (d.frameId === 0) toolbarShown.delete(d.tabId);

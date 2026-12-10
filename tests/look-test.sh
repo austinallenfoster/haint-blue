@@ -429,7 +429,8 @@ nested_run() {   # name, expected
     --virtual-time-budget=5000 --dump-dom "file://$T/$1.html" 2>/dev/null | grep -oE 'NESTED [^<]*' | head -n 1 || true)
   "$CHROME" --headless=new --no-sandbox --disable-gpu --allow-file-access-from-files --window-size=800,800 \
     --virtual-time-budget=5000 --screenshot="$T/$1.png" "file://$T/$1.html" >/dev/null 2>&1 || true
-  px=$(python3 -I -c 'import sys; from PIL import Image; print("#%02x%02x%02x" % Image.open(sys.argv[1]).convert("RGB").getpixel((700, 300)))' "$T/$1.png" 2>/dev/null || echo none)
+  px=$(python3 -I tests/png-pixel.py "$T/$1.png" 700 300 2>/dev/null || echo none)
+  [[ -s $T/$1.png ]] || px=no-screenshot
   got="$got page=$px"
   if [[ $got == "NESTED $2" ]]; then echo "ok    $1: $2"; else echo "FAIL  $1: wanted '$2', got '$got'"; fail=1; fi
 }

@@ -89,7 +89,8 @@ function ask(msg) {
   await ask({ q: "layout", snap: { at: 3, covered: false } });
   check(asked.some(([m, p]) => m === "POST" && p === "/api/layout"), "a page's layout snapshot goes to the panel");
   // A look change reaches the open pages at once, not at their next two-second check (QA, 1.81.18).
-  await new Promise((ok) => setTimeout(ok, 100));
+  // (The background starts waiting a second after a page's first ask.)
+  await new Promise((ok) => setTimeout(ok, 1300));
   check(asked.some(([, p]) => p === "/api/look?wait=paper%2Fon"), "the background waits on the panel for a look change");
   check(told.length === 0, "and tells the pages nothing while the look stays");
   changeLook("dark");

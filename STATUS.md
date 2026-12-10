@@ -15,8 +15,13 @@ move what stops being current there.
 ## Versions
 
 - `main`: **1.66** (official, on R2 `latest/`). Customers update from 1.7.
-- `test/next`: **1.81.19** (add-on 2.15): QA on 1.81.15–1.81.18 + reports #3–#8. Pushed; CI result
-  below once it's in. Dark twice fixed (reports #2, #3, #5, #8: nested wrappers' marks cleared,
+- `test/next`: **1.81.19** (add-on 2.16): QA on 1.81.15–1.81.18 + reports #3–#8. First run
+  (1f7194a, add-on 2.15): static failed only on the new pixel check (no PIL in the static job:
+  now `tests/png-pixel.py`, stdlib); real Docs all green (Dark focus and four fresh opens: page
+  dark, `doubled` 0); the add-on update test failed at times (a used profile's start, the page
+  ran no add-on script: 2 of 4 cases, then 1 on a rerun; never before in 10 runs; passes here on
+  Chrome 158, CI has 159). Suspect: bg.js's look watcher starting as the background loaded; it
+  now starts from a page's ask. Unproven: if `update` fails again, look elsewhere. Dark twice fixed (reports #2, #3, #5, #8: nested wrappers' marks cleared,
   the filter anchored to body; `look-test.sh` `nested-dark-*` reproduces #bbbbbb/#3f3f3f without
   the fix); ⌘⌥E/⌘⌥W `--no-repeat` and one toggle at a time; the look followed within ~0.25 s
   (bg.js waits on the panel, Writer and the screen around the apps poll faster); report
