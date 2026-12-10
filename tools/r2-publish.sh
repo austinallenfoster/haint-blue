@@ -7,7 +7,7 @@
 #   releases/v<v>/SHA256SUMS                        all of the above, plus the package and setup script
 #   latest/Install-Haint-Blue.dmg, latest/carrel-os.iso    final releases only, never test builds
 #
-# Then tools/r2-prune.sh deletes every other build's releases/v<v>/ but the newest final's.
+# Then tools/r2-prune.sh deletes older test builds' releases/v<v>/ (finals always stay).
 #
 #   tools/r2-publish.sh <version> <final: 1 or 0> <folder with the files>
 #
@@ -48,6 +48,6 @@ if [[ $FINAL == 1 ]]; then
   put "$DIR/Install-Haint-Blue-$V.dmg" "latest/Install-Haint-Blue.dmg"
   put "$DIR/carrel-os-$V.iso" "latest/carrel-os.iso"
 fi
-# Only this build and the newest final stay (the free tier is 10 GB; each build is ~1.5 GB).
+# Older test builds go; finals stay (the free tier is 10 GB; each build is ~1.5 GB).
 "$(dirname "$0")/r2-prune.sh" "$V" || echo "::warning::R2 prune failed: old builds are still in the bucket (tools/r2-prune.sh)."
 out yes

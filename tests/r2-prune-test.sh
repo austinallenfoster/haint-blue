@@ -18,8 +18,8 @@ EOF
 cat > "$t/bin/gh" <<'EOF'
 #!/bin/bash
 echo "gh $*" >> "$LOG"
-[[ -n ${FINAL_TAG:-} ]] || exit 1
-echo "$FINAL_TAG"
+[[ -n ${FINAL_TAGS:-} ]] || exit 1
+tr ' ' '\n' <<< "$FINAL_TAGS"
 EOF
 chmod +x "$t/bin/"*
 export PATH="$t/bin:$PATH" LOG="$t/log" R2_ENDPOINT=https://fake GITHUB_REPOSITORY=x/y
@@ -28,29 +28,29 @@ ok() { echo "ok: $1"; }
 bad() { echo "FAIL: $1"; fail=1; }
 deleted() { grep -o 's3://haintblue-downloads/[^ ]*' "$LOG" | sed 's#s3://haintblue-downloads/##' | sort | tr '\n' ' '; }
 
-# 1. Old test builds and old finals go; this build and the newest final stay.
+# 1. Old test builds go; this build, every final, and anything else stay.
 : > "$LOG"
 PREFIXES=$'releases/v1.5/\treleases/v1.66/\treleases/v1.81.22/\treleases/v1.81.23/\treleases/v1.81.24/\treleases/notes/' \
-  FINAL_TAG=v1.66 bash tools/r2-prune.sh 1.81.24 > "$t/out"
+  FINAL_TAGS='v1.66 v1.5' bash tools/r2-prune.sh 1.81.24 > "$t/out"
 got=$(deleted)
-want="releases/v1.5/ releases/v1.81.22/ releases/v1.81.23/ "
-[[ $got == "$want" ]] && ok "deletes only old builds" || bad "deleted '$got', want '$want'"
+want="releases/v1.81.22/ releases/v1.81.23/ "
+[[ $got == "$want" ]] && ok "deletes only old test builds (finals 1.5 and 1.66 stay)" || bad "deleted '$got', want '$want'"
 grep -q 'latest/' <(deleted) && bad "touched latest/" || ok "latest/ untouched"
 
 # 2. Dry run deletes nothing.
 : > "$LOG"
-PREFIXES=$'releases/v1.81.22/\treleases/v1.81.24/' FINAL_TAG=v1.66 R2_PRUNE_DRY=1 \
+PREFIXES=$'releases/v1.81.22/\treleases/v1.81.24/' FINAL_TAGS=v1.66 R2_PRUNE_DRY=1 \
   bash tools/r2-prune.sh 1.81.24 > "$t/out"
 [[ -z $(deleted) ]] && grep -q 'would delete releases/v1.81.22/' "$t/out" && ok "dry run" || bad "dry run deleted or didn't list"
 
-# 3. GitHub can't say the newest final: nothing goes.
+# 3. GitHub's list of finals can't be read: nothing goes.
 : > "$LOG"
-PREFIXES=$'releases/v1.81.22/\treleases/v1.81.24/' FINAL_TAG='' bash tools/r2-prune.sh 1.81.24 > "$t/out"
-[[ -z $(deleted) ]] && ! grep -q 'list-objects' "$LOG" && ok "no final known: nothing deleted" || bad "deleted without knowing the newest final"
+PREFIXES=$'releases/v1.81.22/\treleases/v1.81.24/' FINAL_TAGS='' bash tools/r2-prune.sh 1.81.24 > "$t/out"
+[[ -z $(deleted) ]] && ! grep -q 'list-objects' "$LOG" && ok "no finals known: nothing deleted" || bad "deleted without knowing the finals"
 
 # 4. An empty bucket (aws prints None): nothing goes, no error.
 : > "$LOG"
-PREFIXES=None FINAL_TAG=v1.66 bash tools/r2-prune.sh 1.81.24 > "$t/out" && [[ -z $(deleted) ]] \
+PREFIXES=None FINAL_TAGS=v1.66 bash tools/r2-prune.sh 1.81.24 > "$t/out" && [[ -z $(deleted) ]] \
   && ok "empty bucket" || bad "empty bucket"
 
 # 5. The upload runs the prune, with GH_TOKEN in CI's step.

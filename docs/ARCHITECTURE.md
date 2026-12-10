@@ -178,8 +178,9 @@ the add-on). CI runs every test (`.github/workflows/ci.yml`) and publishes: pack
 GitHub releases (pre-releases for `test/next`; `carrel update` downloads from there) and
 installer files to R2 (`tools/r2-publish.sh`), which the website hands out through signed
 links. R2 is Cloudflare's free tier (10 GB) and each build's files are ~1.5 GB, so after each
-upload `tools/r2-prune.sh` deletes every `releases/v<v>/` but this build's and the newest final's
-(GitHub's "latest" release); `latest/` is never touched. Until 1.81.24 every green test build
+upload `tools/r2-prune.sh` deletes older test builds' `releases/v<v>/`. Every final release's
+folder stays: a shipped .dmg asks `haintblue.app/api/image` for its own version's image and
+checks the fingerprint built into it. `latest/` is never touched. Until 1.81.24 every green test build
 stayed (82 GB).
 
 ### 8. Reports ("Report a problem")

@@ -74,8 +74,8 @@ Current facts only; each version's checks are in `docs/history.md`.
 ## Open, in this order
 
 0. **R2 over the free tier (82 GB of 10 GB): every green test build kept its ~1.5 GB of installer
-   files.** Fixed for future builds: `tools/r2-prune.sh` after each upload keeps only this build
-   and the newest final (1.66) plus `latest/` (`tests/r2-prune-test.sh`, run here; CI uses it from
+   files.** Fixed for future builds: `tools/r2-prune.sh` after each upload deletes older test
+   builds; every final stays (a shipped .dmg asks /api/image for its own version), and `latest/` (`tests/r2-prune-test.sh`, run here; CI uses it from
    the next version's release job). Clearing what's there now: push to `ops/r2-prune`
    (`.github/workflows/r2-prune.yml`) **only with Austin's yes** (deletions can't be undone).
 1. **Next: Austin on the 11" (1.81.24, green): the slo-mo again (Docs'

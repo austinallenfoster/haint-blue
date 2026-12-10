@@ -4,9 +4,12 @@
 # releases/v<v>/ folder (82 GB by 1.81.24). After each upload, CI's release job runs this to
 # delete every releases/v<v>/ folder except:
 #   - <keep>: the build just uploaded (macapp.yml rebuilds its app; sources.yml reads its image),
-#   - the newest final release (GitHub's "latest" release), so its own folder stays whole.
-# latest/ (what the website hands out) and anything not named releases/v<v>/ are never touched.
-# If GitHub can't say which release is the newest final, nothing is deleted.
+#   - every final release (each non-pre-release on GitHub): a shipped .dmg asks haintblue.app/api/image
+#     for its own version's image and checks it against the fingerprint built into it, so a
+#     final's image must stay as long as its .dmg could be on someone's Mac.
+# So only older test builds go (a test .dmg older than the newest test build can't install).
+# latest/ and anything not named releases/v<v>/ are never touched. If GitHub's list of releases
+# can't be read, nothing is deleted.
 #
 #   tools/r2-prune.sh <keep version>        R2_PRUNE_DRY=1 to only list what would go
 #
@@ -21,13 +24,13 @@ if [[ -z ${R2_ENDPOINT:-} ]]; then
 fi
 EP=(--endpoint-url "$R2_ENDPOINT")
 
-final=$(gh api "repos/$REPO/releases/latest" --jq .tag_name 2>/dev/null) || final=
-final=${final#v}
-if [[ ! $final =~ ^[0-9]+(\.[0-9]+)+$ ]]; then
-  echo "::warning::R2 prune: GitHub didn't say which release is the newest final ('$final'), so nothing was deleted."
+finals=$(gh api --paginate "repos/$REPO/releases?per_page=100" --jq '.[] | select(.prerelease == false and .draft == false) | .tag_name' 2>/dev/null) || finals=
+finals=$(printf '%s\n' "$finals" | sed -n 's/^v\([0-9][0-9.]*\)$/\1/p')
+if [[ -z $finals ]]; then
+  echo "::warning::R2 prune: GitHub's list of final releases couldn't be read, so nothing was deleted."
   exit 0
 fi
-echo "R2 prune: keeping releases/v$KEEP/ (this build) and releases/v$final/ (newest final), and latest/"
+echo "R2 prune: keeping releases/v$KEEP/ (this build), every final ($(echo $finals)), and latest/"
 
 prefixes=$(aws s3api list-objects-v2 --bucket "$BUCKET" --prefix releases/ --delimiter / \
   --query 'CommonPrefixes[].Prefix' --output text "${EP[@]}")
@@ -35,7 +38,8 @@ gone=0
 for p in $prefixes; do
   [[ $p =~ ^releases/v([0-9]+(\.[0-9]+)+)/$ ]] || continue
   v=${BASH_REMATCH[1]}
-  [[ $v == "$KEEP" || $v == "$final" ]] && continue
+  [[ $v == "$KEEP" ]] && continue
+  grep -qxF "$v" <<< "$finals" && continue
   if [[ ${R2_PRUNE_DRY:-0} == 1 ]]; then
     echo "R2 prune (dry run): would delete $p"
   else
