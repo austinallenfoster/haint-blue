@@ -230,14 +230,21 @@ def keep_layout(body):
 
 def addon_note(body):
     """The look add-on switching to a new version at a browser's start, and which pages it
-    reloaded (sites only), as a line in the journal for reports (QA, 1.81.18)."""
+    reloaded (sites only), as a line in the journal for reports (QA, 1.81.18); and whether the
+    app's pages run its script soon after a start (QA, 1.81.20)."""
     event = body.get("event")
     version = str(body.get("version", ""))
     pages = body.get("pages") if isinstance(body.get("pages"), list) else []
     sites = [p for p in pages if isinstance(p, str) and re.fullmatch(r"[a-z0-9.-]{1,80}|\?", p)][:10]
-    if event not in ("switching", "switched") or not re.fullmatch(r"[0-9.]{1,12}", version):
+    if event not in ("switching", "switched", "start-pages") or not re.fullmatch(r"[0-9.]{1,12}", version):
         return {"ok": False}
-    if event == "switching":
+    if event == "start-pages":
+        # Whether the app's pages run the add-on's script 10 s after the browser's start (QA,
+        # 1.81.20: CI twice found a page opened at the start running none).
+        count = body.get("count") if isinstance(body.get("count"), int) else 0
+        line = f"look add-on {version}: {count} app page{'s' if count != 1 else ''} open 10 s after the browser's start; " + (
+            f"{len(sites)} without the add-on's script ({', '.join(sites)})" if sites else "all run its script")
+    elif event == "switching":
         line = f"look add-on {version}: a newer one is in, switching to it at the browser's start"
     else:
         line = f"look add-on {version}: switched in at the browser's start; reloaded " + (

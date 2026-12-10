@@ -133,6 +133,7 @@ def main():
     shipped = {"v": "90.1"}
     page = {"reports": [], "loads": 0, "go": False}
     asked = []                                   # what the browser asked the panel, and when
+    notes = []                                   # the add-on's journal notes (whether pages run its script)
 
     class Panel(BaseHTTPRequestHandler):
         def log_message(self, *a):
@@ -158,7 +159,11 @@ def main():
             self.end_headers()
             self.wfile.write(body)
 
-        do_POST = do_GET
+        def do_POST(self):
+            if self.path.startswith("/api/addon-note"):
+                n = int(self.headers.get("Content-Length") or 0)
+                notes.append((time.time(), self.rfile.read(n).decode(errors="replace")))
+            self.do_GET()
 
     class Page(BaseHTTPRequestHandler):
         def log_message(self, *a):
@@ -230,6 +235,7 @@ def main():
         it loaded. With `then`, keeps the browser open for it afterwards."""
         page["reports"], page["loads"] = [], 0
         asked.clear()
+        notes.clear()
         p = subprocess.Popen([chrome, "--headless=new", "--no-sandbox", f"--user-data-dir={work / prof}",
                               "--no-first-run", PAGE + "/doc"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         t0, got = time.time(), None
@@ -247,7 +253,8 @@ def main():
         if got is None:
             ext = work / prof / "Default/Extensions" / eid
             print(f"      (installed: {sorted(os.listdir(ext)) if ext.is_dir() else 'none'}; the browser asked the "
-                  f"panel: {[(round(t - t0, 1), what) for t, what in asked]})", flush=True)
+                  f"panel: {[(round(t - t0, 1), what) for t, what in asked]}; the add-on noted: "
+                  f"{[(round(t - t0, 1), what) for t, what in notes]})", flush=True)
         seen = list(dict.fromkeys(r for r in page["reports"] if r))
         return got, seen, page["loads"]
 

@@ -266,7 +266,22 @@ function freshenAtLaunch(tries) {
 chrome.runtime.onStartup.addListener(() => {
   chrome.storage.session.set({ browserStart: Date.now() }).catch(() => {});
   freshenAtLaunch(8);
+  setTimeout(startPages, START_CHECK_MS);
 });
+
+// Whether the app's pages run this add-on's script, 10 s after the browser starts: a journal
+// line through the panel (QA, 1.81.20: CI's add-on update test has twice found the page a
+// browser opened at its start running no add-on script; on a Mac that would be Docs without its
+// look or focus mode until a reload). Sites only.
+const START_CHECK_MS = 10000;
+async function startPages() {
+  try {
+    const pages = await appPages();
+    const without = pages.filter((p) => !p.look).map((p) => host(p.tab.url));
+    fetch(PANEL + "/api/addon-note", { method: "POST", headers: HEADERS,
+      body: JSON.stringify({ event: "start-pages", version: RUNNING, count: pages.length, pages: without }) }).catch(() => {});
+  } catch (e) { /* no note */ }
+}
 
 // Blocked-sites log: tell the panel about every page or frame the Haint Blue lock refused,
 // so a test session shows exactly which addresses an app still needs.

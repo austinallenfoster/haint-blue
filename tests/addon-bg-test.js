@@ -9,7 +9,8 @@ const path = require("path");
 const vm = require("vm");
 
 const ROOT = path.resolve(__dirname, "..");
-const src = fs.readFileSync(path.join(ROOT, "assets/paper-ext/bg.js"), "utf8").replace(/@@PORT@@/g, "8099");
+const src = fs.readFileSync(path.join(ROOT, "assets/paper-ext/bg.js"), "utf8").replace(/@@PORT@@/g, "8099")
+  .replace("const START_CHECK_MS = 10000;", "const START_CHECK_MS = 50;");
 const look = fs.readFileSync(path.join(ROOT, "assets/paper-ext/look.js"), "utf8");
 
 let fail = 0;
@@ -29,9 +30,11 @@ function changeLook(look) {
   PANEL["/api/look"] = { ...PANEL["/api/look"], look, stamp: look + "/on" };
   const w = waiting; waiting = []; for (const f of w) f();
 }
+const bodies = [];                      // what the add-on posted, read
 function fetch(url, opts = {}) {
   const u = new URL(url), p = u.pathname;
   asked.push([opts.method || "GET", p + u.search]);
+  if (opts.body) try { bodies.push(JSON.parse(opts.body)); } catch (e) { /* */ }
   const answer = () => ({ json: () => Promise.resolve(PANEL[p] || {}) });
   if (p === "/api/look" && u.searchParams.get("wait") === PANEL[p].stamp) return new Promise((ok) => waiting.push(() => ok(answer())));
   return Promise.resolve(answer());
@@ -138,6 +141,17 @@ function ask(msg) {
   await ask({ q: "look" });
   await new Promise((ok) => setTimeout(ok, 100));
   check(Object.keys(registered()).sort().join() === "pre-frame,pre-top", "an answer without a look changes nothing");
+
+  // Soon after the browser starts: which app pages run no add-on script, to the journal (QA, 1.81.20).
+  bodies.length = 0;
+  chrome.tabs.query = async () => [{ id: 7, url: "https://docs.google.com/document/d/x/edit" }, { id: 8, url: "https://word.cloud.microsoft/" }];
+  chrome.tabs.get = async (id) => ({ id, status: "complete" });
+  chrome.scripting.executeScript = async ({ target }) => [{ result: [1000, target.tabId === 7 ? "2.18" : undefined] }];
+  for (const f of listeners.onStartup || []) f();
+  await new Promise((ok) => setTimeout(ok, 300));
+  const note = bodies.find((b) => b.event === "start-pages");
+  check(note && note.count === 2 && JSON.stringify(note.pages) === '["word.cloud.microsoft"]',
+        `soon after a start: the pages without the add-on's script are noted, sites only (${JSON.stringify(note)})`);
 
   // An add-on update clears what it registered (Chrome): the new one registers the last look
   // again as it starts, before any panel answer.

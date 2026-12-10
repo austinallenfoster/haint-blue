@@ -94,5 +94,13 @@ with contextlib.redirect_stderr(err):
 check(ok == {"ok": True} and "switched in at the browser's start; reloaded 1 page (docs.google.com)" in err.getvalue()
       and "/document/" not in err.getvalue(), f"the add-on's switch is logged, sites only ({err.getvalue().strip()})")
 check(p.addon_note({"event": "anything", "version": "2.15"}) == {"ok": False}, "an unknown event is refused")
+# Whether the app's pages run the add-on's script 10 s after a start (QA, 1.81.20).
+err = io.StringIO()
+with contextlib.redirect_stderr(err):
+    a = p.addon_note({"event": "start-pages", "version": "2.18", "count": 2, "pages": ["docs.google.com"]})
+    b = p.addon_note({"event": "start-pages", "version": "2.18", "count": 1, "pages": []})
+check(a == b == {"ok": True} and "2 app pages open 10 s after the browser's start; 1 without the add-on's script (docs.google.com)"
+      in err.getvalue() and "1 app page open 10 s after the browser's start; all run its script" in err.getvalue(),
+      f"the app's pages after a start are logged ({err.getvalue().strip()})")
 
 raise SystemExit(fail)

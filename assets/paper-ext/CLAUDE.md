@@ -76,8 +76,11 @@ update URL (`http://127.0.0.1:8099/paper-update.xml`). `@@PORT@@` in the sources
   restarts but not an add-on update or reload: the last look is kept in `storage.local`
   (`preLook`) and registered again as the add-on starts. A new pre-paint file goes in
   `static.sh`'s signed-add-on check by itself (`pre/*.css`). Match patterns match the query too
-  (`GURL::PathForRequest`). `tests/look-film.py` films it on real Docs in CI at 60 fps (2.16 as
-  the control).
+  (`GURL::PathForRequest`). `tests/look-film.py` films it on real Docs in CI at 60 fps, CPU
+  slowed 4x (2.16 as the control: 19 white frames from a document into another; 2.17 none). From
+  Google's sign-in page (another origin) into a document, 2.17 still showed 19 white frames:
+  very likely the browser's own background between two renderers (QA: find where Chromium paints
+  it, in its source, before any browser-level change). Reported there, not failed.
 - Docs' wrappers: the observer starts again (body plus the wrappers still marked) whenever a
   pass unmarks one: an observer can't let go of one element, and 2.16 ran a pass, with a forced
   layout, on every change inside Docs' filled writing area (`look-test.sh` `busy-writing`). The
@@ -89,6 +92,11 @@ update URL (`http://127.0.0.1:8099/paper-update.xml`). `@@PORT@@` in the sources
   10 s after it starts; the panel keeps the last six in memory and a report carries them. For
   signed-in faults CI can't see. A synthetic `resize` doesn't re-lay Docs out (Closure's
   ViewportSizeMonitor drops same-size events: QA): fix layout with CSS, not by poking Docs.
+- 10 s after a browser's start, `bg.js` notes through the panel (`/api/addon-note`,
+  `start-pages`) how many app pages are open and which run none of its script: CI's update test
+  twice found the page a browser opened at its start with no add-on script (1.81.19's first run,
+  Chrome 159; 1.81.21's second; never locally on 158). QA (Q): find out from these lines before
+  changing more. The update test prints the notes when a case fails.
 - Updates and an open tab: the downloaded add-on waits for the next start; if it does switch in
   (within a minute of a start), `bg.js` reloads pages still on the old script, so a page never
   runs half one and half the other (`tests/addon-update-e2e.py`). The panel's update says
