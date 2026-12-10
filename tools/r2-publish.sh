@@ -7,11 +7,13 @@
 #   releases/v<v>/SHA256SUMS                        all of the above, plus the package and setup script
 #   latest/Install-Haint-Blue.dmg, latest/carrel-os.iso    final releases only, never test builds
 #
+# Then tools/r2-prune.sh deletes every other build's releases/v<v>/ but the newest final's.
+#
 #   tools/r2-publish.sh <version> <final: 1 or 0> <folder with the files>
 #
 # Needs R2_ACCOUNT_ID, AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY (an R2 token with Object Read
 # & Write; GitHub secrets R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY), and the AWS
-# command line tool. Without them it warns and uploads nothing. Says uploaded=yes|no in
+# command line tool; GH_TOKEN for the prune. Without them it warns and uploads nothing. Says uploaded=yes|no in
 # $GITHUB_OUTPUT.
 set -euo pipefail
 V=${1:?version}; FINAL=${2:?final}; DIR=${3:?folder}
@@ -46,4 +48,6 @@ if [[ $FINAL == 1 ]]; then
   put "$DIR/Install-Haint-Blue-$V.dmg" "latest/Install-Haint-Blue.dmg"
   put "$DIR/carrel-os-$V.iso" "latest/carrel-os.iso"
 fi
+# Only this build and the newest final stay (the free tier is 10 GB; each build is ~1.5 GB).
+"$(dirname "$0")/r2-prune.sh" "$V" || echo "::warning::R2 prune failed: old builds are still in the bucket (tools/r2-prune.sh)."
 out yes

@@ -37,6 +37,7 @@ check python3 -I tests/sound-test.py         # the volume keys, the bar's speake
 check python3 -I tests/report-test.py        # Report a problem: kept on the Mac, sent when online, oldest first
 check python3 -I tests/panel-look-test.py    # the look: a missing file is Paper, the add-on waits on a change
 check bash tests/paper-lock-test.sh         # ⌘⌥E never left dead by the tint; the screen set once at a time
+check bash tests/r2-prune-test.sh          # R2 keeps only this build and the newest final (free tier: 10 GB)
 check node tools/report-worker/test.mjs      # the report service: an issue per report, limits, no mentions
 # Broadcom's Wi-Fi driver only for a Broadcom Wi-Fi chip (not Broadcom's Ethernet or card reader).
 wifi_case() {   # expected, then vendor:class pairs of a pretend machine

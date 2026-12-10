@@ -1,0 +1,35 @@
+name: R2 prune
+# Runs tools/r2-prune.sh by hand: deletes every releases/v<v>/ folder in R2 except the current
+# VERSION's and the newest final release's (latest/ is never touched). CI's release job does the
+# same after each upload; this is for clearing the bucket between builds. Push the commit to
+# ops/r2-prune to run it (only with Austin's go-ahead: deletions in R2 can't be undone).
+on:
+  push:
+    branches: ['ops/r2-prune']
+permissions:
+  contents: read
+concurrency:
+  group: r2-prune
+  cancel-in-progress: false
+
+jobs:
+  prune:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Size before
+        run: |
+          . tools/r2-env.sh
+          aws s3 ls s3://haintblue-downloads/ --recursive --summarize --endpoint-url "$R2_ENDPOINT" | tail -2
+      - name: Prune
+        run: tools/r2-prune.sh "$(cat VERSION)"
+      - name: Size after, and what's left
+        run: |
+          . tools/r2-env.sh
+          aws s3 ls s3://haintblue-downloads/ --recursive --summarize --human-readable --endpoint-url "$R2_ENDPOINT"

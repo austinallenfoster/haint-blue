@@ -375,6 +375,7 @@ jobs:
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          GH_TOKEN: ${{ github.token }}   # the prune asks which release is the newest final
         run: tools/r2-publish.sh "$(cat VERSION)" "$final" dist
       - name: Delete this run's installer artifacts (R2 has them now)
         if: steps.r2.outputs.uploaded == 'yes'
