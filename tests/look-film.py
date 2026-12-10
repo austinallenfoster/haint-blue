@@ -3,7 +3,8 @@
 opening a document from Docs' home page in Dark, Austin's 11" showed one frame of pure white,
 filmed in slow motion). In Dark with focus mode on, two ways into a document's /edit page, as a
 click on a link: from another document (in Docs' minimal editor), and from Google's sign-in
-page (what Docs' home page is, signed out). The screen itself is filmed (ffmpeg from the X
+page (what Docs' home page is, signed out). Focus mode takes /edit on to Docs' minimal editor,
+and each way must end there. The CPU is slowed 4x while filming (the 11" is far slower). The screen itself is filmed (ffmpeg from the X
 display), so a frame the browser shows between pages counts too, not only the page's own.
   Fails: a frame of the page with more than 20% of it near white, after the click.
   The control (an older add-on, given as a folder) is filmed the same way first and only
@@ -27,8 +28,9 @@ DOCS = [   # public documents (as in look-real.py); two that open are used
     "https://docs.google.com/document/d/16YimkR6cN_tbN8iLC7P6AZiRipdjpseotKZK-pbUDZ0/edit",
 ]
 HOME = "https://docs.google.com/document/u/0/"     # signed out: Google's sign-in page
-state = {"look": "dark", "focus": True, "tour": "seen"}
+state = {"look": "dark", "focus": False, "tour": "seen"}
 WHITE, LIMIT, SECONDS, SCALE = 235, 0.20, 7, 4
+SLOW = 4   # the CPU slowed this much while filming: the 11" (a 2015 Air) is far slower than CI
 
 
 class Panel(http.server.BaseHTTPRequestHandler):
@@ -58,12 +60,18 @@ def addon(src):
     return ext
 
 
+def minimal(page):
+    return "rm=minimal" in page.url
+
+
 def film(page, name, go):
     """Films the page's part of the screen while `go` clicks through; the share of each frame
     that's near white, a picture of the whitest frame, and the frames over the limit."""
     x, y, w, h = page.evaluate("() => [screenX, screenY + outerHeight - innerHeight, innerWidth, innerHeight]")
     w, h = w - w % (2 * SCALE), h - h % (2 * SCALE)
     raw = OUT / f"{name}.gray"
+    cdp = page.context.new_cdp_session(page)
+    cdp.send("Emulation.setCPUThrottlingRate", {"rate": SLOW})
     rec = subprocess.Popen(["ffmpeg", "-loglevel", "error", "-y", "-f", "x11grab", "-framerate", "60",
                             "-video_size", f"{w}x{h}", "-i", f"{os.environ['DISPLAY']}+{x},{y}", "-t", str(SECONDS),
                             "-vf", f"scale={w // SCALE}:{h // SCALE},format=gray", "-f", "rawvideo", str(raw)])
@@ -73,6 +81,10 @@ def film(page, name, go):
     except Exception as e:   # (the page going away under the call)
         print(f"      ({name}: {str(e).splitlines()[0]})")
     rec.wait(timeout=SECONDS + 30)
+    try:
+        cdp.send("Emulation.setCPUThrottlingRate", {"rate": 1}); cdp.detach()
+    except Exception:
+        pass
     fw, fh = w // SCALE, h // SCALE
     data = raw.read_bytes() if raw.exists() else b""
     table = bytes(1 if v > WHITE else 0 for v in range(256))
@@ -95,11 +107,12 @@ def film(page, name, go):
     (OUT / f"{name}.txt").write_text("\n".join(f"{i / 60:.3f} {s:.4f}" for i, s in enumerate(shares)) + "\n")
     print(f"      {name}: {len(shares)} frames ({w}x{h} at {x},{y}); whitest frame {worst} at {shares[worst]:.0%};"
           f" over {LIMIT:.0%}: {len(over)}; frames with any near white: {line or 'none'}", flush=True)
-    return len(over), shares[worst]
+    return len(over), shares[worst], minimal(page)
 
 
 def run(label, src):
-    """Both ways into a document, with this add-on: (frames over the limit, whitest) for each."""
+    """Both ways into a document, with this add-on: (frames over the limit, whitest, whether the
+    page ended in Docs' minimal editor, as focus mode does) for each."""
     results = {}
     with sync_playwright() as p:
         prof = tempfile.mkdtemp()
@@ -119,7 +132,14 @@ def run(label, src):
             if len(opened) == 2: break
         if len(opened) < 2:
             check(f"{label}: two public Google Docs opened", False); ctx.close(); return results
-        time.sleep(10)     # the look in, the minimal editor (focus mode), the add-on's pre-paint file registered
+        # Focus mode on once the document is in (as look-real.py does): a hop someone asked for,
+        # so focus mode's loop guard (three hops nobody asked for in 30 s) starts over.
+        time.sleep(4)
+        state["focus"] = True
+        time.sleep(12)     # the minimal editor; the add-on's pre-paint files registered for Dark + focus
+        print(f"      {label}: focus on: {page.url}", flush=True)
+        if not minimal(page):
+            check(f"{label}: focus mode opened Docs' minimal editor", False, page.url)
         click = "(u) => setTimeout(() => { location.href = u; }, 0)"
         # From one document to another (Docs' minimal editor -> the other's /edit -> its minimal editor).
         results["document"] = film(page, f"{label}-from-document", lambda: page.evaluate(click, opened[1]))
@@ -134,6 +154,7 @@ def run(label, src):
         time.sleep(1)
         page.screenshot(path=str(OUT / f"{label}-after.png"))
         ctx.close()
+    state["focus"] = False
     return results
 
 
@@ -142,12 +163,13 @@ if CONTROL:
     for way, r in before.items():
         seen = r is not None and r[0] > 0
         print(f"note  control, from the {way}: " + ("no film" if r is None else
-              f"{r[0]} frames over {LIMIT:.0%} near white (whitest {r[1]:.0%}): "
+              f"{r[0]} frames over {LIMIT:.0%} near white (whitest {r[1]:.0%}; ended in the minimal editor: {r[2]}): "
               + ("CI's browser shows the flash without the fix" if seen else "CI's browser doesn't show it: the 11\" is the check")), flush=True)
 now = run("now", ROOT / "assets/paper-ext")
 for way in ("document", "sign-in"):
     r = now.get(way)
-    check(f"Dark, focus on, into a document from the {way}: no frame of the page near white",
-          r is not None and r[0] == 0, "no film" if r is None else f"{r[0]} frames over {LIMIT:.0%} (whitest {r[1]:.0%})")
+    check(f"Dark, focus on, into a document's /edit from the {way}: it ends in the minimal editor, no frame of the page near white",
+          r is not None and r[2] and r[0] == 0,
+          "no film" if r is None else f"{r[0]} frames over {LIMIT:.0%} (whitest {r[1]:.0%}); minimal editor: {r[2]}")
 print("ALL FILM CHECKS PASSED" if not fails else f"{len(fails)} FAILED: {', '.join(fails)}")
 sys.exit(1 if fails else 0)
