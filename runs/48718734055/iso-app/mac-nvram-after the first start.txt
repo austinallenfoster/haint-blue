@@ -1,0 +1,3 @@
+start entries: 0000 UiApp; 0001 UEFI QEMU HARDDISK QM00013 ; 0002 EFI Internal Shell
+BootOrder: 0000,0001,0002
+OK: no start entries for erased partitions; the startup disk is Haint Blue's EFI partition (2512b366-b070-4e8a-843a-7495840f987c); chime muted

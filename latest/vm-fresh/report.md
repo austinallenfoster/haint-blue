@@ -1,16 +1,16 @@
-## VM test: fresh (2026-12-10 14:33Z, package carrel_1.81.24_all.deb)
+## VM test: fresh (2026-12-11 05:14Z, package carrel_1.81.25_all.deb)
 
 - ✅ Debian 13 machine up
-- ✅ Haint Blue 1.81.24 package installed
+- ✅ Haint Blue 1.81.25 package installed
 - ✅ Broadcom Wi-Fi driver installed (kept) and built, on a Mac with a Broadcom chip
 - ✅ Without a Broadcom chip, no Broadcom driver (this test machine)
 - ✅ Startup stays on paper after the boot screen (no dark moment caught)
 - ✅ First start asks which app to open (panel showing)
 - ✅ Chose Docs for power-on
 - ✅ Paper look on the sign-in page (0 red pixels)
-- ✅ carrel-splash.service puts the startup picture up in a real start (the driver's card after 0 ms, its screen after 0 ms)
-- ✅ Haint Blue's sway installed, and apt keeps it (1.10.1-2+carrel1.81.24)
-- ✅ Haint Blue's wlroots installed, and apt keeps it (0.18.2-3+carrel1.81.24)
+- ✅ carrel-splash.service puts the startup picture up in a real start (the driver's card after 0 ms, its screen after 1 ms)
+- ✅ Haint Blue's sway installed, and apt keeps it (1.10.1-2+carrel1.81.25)
+- ✅ Haint Blue's wlroots installed, and apt keeps it (0.18.2-3+carrel1.81.25)
 - ✅ Sway starts with the boot screen's picture
 - ✅ Sway's startup cover is there to lift
 - ✅ carrel boot-report shows the startup's steps
@@ -55,7 +55,7 @@
 - ✅ Dark text console (light on the panel's grey)
 - ✅ Kernel updates held
 - ✅ writer has no admin rights
-- ✅ carrel version reports 1.81.24
+- ✅ carrel version reports 1.81.25
 - ✅ Shutting down: the logo page back over the screen, untinted
 - ✅ Shutting down: the warm tint stays off
 - ✅ Startup progress on the logo: the bar, the ghost and the step's line
@@ -63,10 +63,10 @@
 - ✅ Dark: the startup progress in its dark colors
 - ✅ A sound card and its volume ({"card": "Intel", "level": 7, "muted": false, "changed": 0})
 - ✅ Volume up key: two steps (6 to 8 of 16)
-- ✅ The top bar shows the volume for a moment (291 then 174 bright pixels)
+- ✅ The top bar shows the volume for a moment (286 then 169 bright pixels)
 - ✅ Mute key: sound off, and the speaker with a slash stays in the bar
 - ✅ The start sound plays
-- ✅ The sounds reach the speakers (573440 to 1605632 bytes recorded)
+- ✅ The sounds reach the speakers (573440 to 1609728 bytes recorded)
 - ✅ Sounds off in the panel: none play
 - ✅ The backlight curtain is in the startup image (its script and its program)
 - ✅ The curtain left QEMU's screen alone (not Intel graphics: nothing to do)
@@ -78,7 +78,7 @@
 - ✅ Word's screen is showing
 - ✅ Docs still open behind it
 - ✅ Word runs in its own browser profile
-- ✅ Look add-on 2.20 installed for Word
+- ✅ Look add-on 2.21 installed for Word
 - ✅ Blocked-sites log records refused pages
 - ✅ Cmd+Tab bound to the app switcher
 - ✅ Bing image search blocked
@@ -125,5 +125,10 @@
 - ✅ carrel-splash runs from the installed system (its service on, its picture on the disk, nothing in the startup image)
 - ✅ carrel-splash draws the startup picture on the screen (paper #F6F4EF, the logo in the middle)
 - ✅ carrel-splash leaves nothing running (the picture stays on the screen)
+- ✅ The add-on's start note in the journal
+- ✅ The add-on saw the browser's start (onStartup)
+- ✅ Pre-paint files registered (pre-top, pre-frame, pre-doc)
+- ❌ No navigation into the document under pre-doc (addon-worker.log)
+- ✅ No document id in the add-on's lines
 
-**RESULT: PASSED**
+**RESULT: FAILED**
