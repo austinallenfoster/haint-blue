@@ -6,6 +6,9 @@
   `bash tests/ui-watch.sh` (occasionally fails on timing; rerun it).
 - `vm-test.sh fresh|migrate`: a full Haint Blue in QEMU (KVM, CI only); shots and logs go to
   the `ci-results` branch (`runs/<run id>/vm-<scenario>/`).
+- `vm-test.sh`'s `check_addon_worker` (both scenarios, last): the look add-on's worker in Haint
+  Blue's own browser and panel: a new session, a public document opened as from Docs, then the
+  journal's worker lines (start note, pre-paint ids, the document under pre-doc); `addon-worker.log`.
 - `iso-test.sh app|usb`: the installer, start to finish (KVM, CI only). `app` is a pretend
   Mac: Apple SMBIOS, no disk boot index (OVMF deletes start entries it can't match to
   QEMU's boot order), and firmware entries seeded with `virt-fw-vars` (`mac-nvram.py`).

@@ -953,6 +953,38 @@ check_migration() {
   if vm "sudo test -f /etc/NetworkManager/system-connections/carrel-test-wifi.nmconnection"; then pass "Saved Wi-Fi networks kept"; else flunk "Saved Wi-Fi network lost"; fi
 }
 
+# The look add-on's worker in Haint Blue's own browser (Debian's Chromium, the add-on from the
+# policy, the real panel): QA, AD on 1.81.24 (the 11" showed no start note and a white flash, and
+# no test ran the worker there). A new session, a public document opened in Docs' profile as from
+# Docs (a new app window in the running browser); then the journal must show the start note, the
+# pre-paint files registered (pre-top, pre-frame, pre-doc with focus mode on), and the document's
+# navigation committing under pre-doc. Real Docs, signed out (the VMs reach Google).
+ADDON_DOC=https://docs.google.com/document/d/1DoJiBjxGtsBeeVYHzMWyUZ0xJZFJ497uSK1H-xyS1tY/edit
+check_addon_worker() {
+  log "The look add-on's worker at a session's start"
+  local since j
+  since=$(vm "date '+%Y-%m-%d %H:%M:%S'")
+  vm "sudo systemctl restart greetd" || true
+  sleep 45                              # the session, Docs, and the note 10 s after the browser's start
+  writer_sway "exec 'chromium --ozone-platform=wayland --password-store=basic --app=$ADDON_DOC'" >/dev/null 2>&1 || true
+  sleep 40
+  shot "addon-worker-doc"
+  j=$(vm "sudo journalctl --since '$since' --no-pager -o cat -u carrel-panel" 2>/dev/null | grep 'look add-on')
+  printf '%s\n' "$j" > "$OUT/addon-worker.log"
+  sed 's/^/    /' "$OUT/addon-worker.log" | head -n 40
+  if grep -q "look add-on $ADDON_VER: [0-9]* app pages\? open 10 s after the browser's start" <<<"$j"; then
+    pass "The add-on's start note in the journal"; else flunk "No start note from the add-on (addon-worker.log)"; fi
+  if grep -q "worker: browser start: onStartup fired" <<<"$j"; then pass "The add-on saw the browser's start (onStartup)"
+  else report "- ⚠️ No onStartup from the add-on at this start (addon-worker.log)"; log "WARN no onStartup line"; fi
+  if grep -qE "worker: pre-paint (paper|dark)/on: (already )?registered: pre-doc, pre-frame, pre-top$" <<<"$j"; then
+    pass "Pre-paint files registered (pre-top, pre-frame, pre-doc)"
+  else flunk "Pre-paint files not registered (addon-worker.log)"; fi
+  if grep -E "worker: nav tab [0-9]+: .*docs\.google\.com/document/d/\*/[a-z]+[^ ]* \([^)]*\) pre: pre-doc;" <<<"$j" | grep -qv 'not registered'; then
+    pass "The document's page commits under the desk's pre-paint file"
+  else flunk "No navigation into the document under pre-doc (addon-worker.log)"; fi
+  if grep -qE "nav tab .*[0-9a-zA-Z_-]{30}" <<<"$j"; then flunk "A document id in the journal (addon-worker.log)"; else pass "No document id in the add-on's lines"; fi
+}
+
 # --- run -------------------------------------------------------------------------------
 report "## VM test: $SCENARIO ($(date -u +%F\ %H:%MZ), package $(basename "$DEB"))"
 report ""
@@ -1050,6 +1082,8 @@ if [[ $SCENARIO == fresh ]]; then
   fi
   check_splash
 fi
+
+check_addon_worker
 
 vm "sudo journalctl -b --no-pager -p warning" > "$OUT/journal-warnings.txt" 2>&1 || true
 vm "sudo journalctl -b --no-pager -u greetd -u carrel-panel" > "$OUT/journal-carrel.txt" 2>&1 || true
