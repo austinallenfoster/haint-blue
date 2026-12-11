@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-11 (1.81.26). Short and current: what's released, verified, open, waiting. A new
+Updated 2026-12-11 (1.81.27). Short and current: what's released, verified, open, waiting. A new
 session starts here (with `CLAUDE.md`, and `docs/ARCHITECTURE.md` for structural work). Older
 version notes, past checks and research: `docs/history.md`. Keep this file about 100 lines:
 move what stops being current there.
@@ -15,7 +15,17 @@ move what stops being current there.
 ## Versions
 
 - `main`: **1.66** (official, on R2 `latest/`). Customers update from 1.7.
-- `test/next`: **1.81.26** (add-on 2.22): **green**: Haint Blue CI 48722081953 and Look on the
+- `test/next`: **1.81.27** (add-on 2.23), QA on 1.81.26 (AD's leads 1-3 ruled out on the 11":
+  pre-doc on both pages of the open, white still; it's the document page's own first paint).
+  Diagnostics only: look.js's start-of-page probe on Docs' document pages (`probe tab N: edit|minimal:
+  …` worker lines, inside the 3-min window): pre-paint file in at document_start (`--haint-pre`),
+  html's colour, ms to first frame / mark / filter on body's parts / Docs' content, and the first
+  frame where one of 5 points would show light in Dark, naming the element (marked? filtered?).
+  Samples until Docs' content + 1.5 s (5 s cap), and on pagehide (the /edit page). AE: nav lines
+  name other hosts as `host/...` (path detail only on docs/accounts/www.google.com). Tests:
+  `look-test.sh` start-white/start-clean, `addon-bg-test.js` (each fails on 2.22, run here).
+  CI: see "Next".
+- 1.81.26 (add-on 2.22): **green**: Haint Blue CI 48722081953 and Look on the
   real apps 48722081864, both on 29e408c. Both VMs' `addon-worker.log`: onStartup fired; pre-paint
   registered pre-doc, pre-frame, pre-top; the start note; the document opened as from Docs commits
   /edit under pre-doc (start_page), then focus mode's hop 62–87 ms later to the minimal editor
@@ -95,24 +105,20 @@ Current facts only; each version's checks are in `docs/history.md`.
 
 ## Open, in this order
 
-0. **R2 over the free tier (82 GB of 10 GB): every green test build kept its ~1.5 GB of installer
-   files.** Austin: no paid storage. `tools/r2-prune.sh` after each upload keeps only this build,
-   the newest final (1.66) and `latest/` (`tests/r2-prune-test.sh`, run here; CI uses it from the
-   next version's release job). An older .dmg then says "This installer is out of date" (main.m
-   `linkFailure`, checked in the app's self-test; screen `9-out-of-date`) instead of the server's
-   raw `no_such_version`; .dmgs built before this show the old vague error (store not launched
-   yet, so no buyer has one). Website: no change (`/api/download` signs `latest/`; `/api/image`
-   already answers 404 `no_such_version`). Cleared with Austin's yes (R2 prune run 48625864339):
-   81.8 GB, 210 objects → 4.3 GiB, 10 objects (v1.81.24, v1.66, latest/); 50 folders deleted.
-   `ops/r2-prune` reruns it (only with Austin's yes). Mac app run 48625453995 (the message) was
-   queued for a macOS runner at the end of this chat: check it's green.
-1. **Next: Austin on the 11" (1.81.26, green):** update, restart, open a document
-   from Docs' home page within 3 minutes (Dark, focus on; film it), then send
-   `sudo journalctl -b -u carrel-panel -o cat | grep 'look add-on'`. Read: onStartup fired? pre-paint
-   registered with which ids (or the error)? the document's chain: does it pass a page whose `pre:`
-   is `none` or `not registered`, or a redirect (QA's leads 1–3)? Fix from that (QA's 4).
-   The Mac app run 48625453995 (the out-of-date message) never got a macOS runner (cancelled after
-   15 min queued, no steps); 1.81.25's CI ran the macapp job on the same code: green.
+0. **R2 (free tier, 10 GB; no paid storage):** `tools/r2-prune.sh` after each upload keeps only this
+   build, the newest final (1.66) and `latest/`. First real prune (1.81.26's release job): kept
+   releases/v1.81.26/ and releases/v1.66/ (and latest/), deleted releases/v1.81.24/ (1.81.25 never
+   released). An older .dmg says "This installer is out of date" (since the second 1.81.24 .dmg,
+   8fd32d84: its own Mac app run 48625453995 never got a runner, but 1.81.26's CI macapp job ran
+   that code green, screen `9-out-of-date`). `ops/r2-prune` reruns it (only with Austin's yes).
+   Next time a shipped file changes, raise the version.
+1. **Next: CI on 1.81.27, then Austin on the 11":** update, restart, within 3 minutes open a document
+   from Docs' home page (Dark, focus on, signed in; film it), then send
+   `sudo journalctl -b -u carrel-panel -o cat | grep 'look add-on'`. Read the `probe` lines (two per
+   open: edit, then minimal): QA's verdict (a) the white comes after `mark` and before `parts`, the
+   first light frame `marked` (fix: keep pre-doc until the look is painted), or (b) a named Docs
+   element is light first, `unmarked` (fix: add it to the -desk/dark pre files). `pre none` on a
+   document page would reopen lead 1. The sampling forces style each frame: timings may shift a little.
    **Before that, from 1.81.24: Austin on the 11": the slo-mo again (Docs'
    home page → a document, Dark, focus on; and Paper): the margin stays the desk. Hold ⌘⌥E several
    times with the tint on and off (never dead); a look change from the panel moves the background
@@ -146,7 +152,10 @@ Current facts only; each version's checks are in `docs/history.md`.
    (grayscale, contrast, invert, hue-rotate) don't. Paper/Dark on the home page alone could use
    them, losing Haint Blue links there. Control-click as right-click (report #6; a two-finger
    tap already works).
-6. **Then QA on 1.81.24**, then Austin's okay to merge 2.0 to `main` (full CI green on that
+6. **Cleanup version before 2.0 (QA's 5, not now):** take out the keyholder's probe; decide whether
+   the worker's nav lines and look.js's start-of-page probe stay (inside the 3-min window only) or go;
+   trim notes; no renames; keep the why-comments.
+   **Then QA**, then Austin's okay to merge 2.0 to `main` (full CI green on that
    commit first). Before 2.0: take the probe out once the toolbar is confirmed.
 7. **The Writer pipe stall: fixed in 1.81.17** (pipe calls on LibreOffice's main thread,
    `on_main`; migrate VM green since; `carrel-writer-close` stays on the pipe thread on purpose).
