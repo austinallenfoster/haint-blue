@@ -228,6 +228,9 @@ def keep_layout(body):
     return {"ok": True}
 
 
+WORKER_LINES = 0
+
+
 def addon_note(body):
     """The look add-on switching to a new version at a browser's start, and which pages it
     reloaded (sites only), as a line in the journal for reports (QA, 1.81.18); and whether the
@@ -236,8 +239,20 @@ def addon_note(body):
     version = str(body.get("version", ""))
     pages = body.get("pages") if isinstance(body.get("pages"), list) else []
     sites = [p for p in pages if isinstance(p, str) and re.fullmatch(r"[a-z0-9.-]{1,80}|\?", p)][:10]
-    if event not in ("switching", "switched", "start-pages") or not re.fullmatch(r"[0-9.]{1,12}", version):
+    if event not in ("switching", "switched", "start-pages", "worker") or not re.fullmatch(r"[0-9.]{1,12}", version):
         return {"ok": False}
+    if event == "worker":
+        # The add-on's worker reporting its own state (QA, AD on 1.81.24): its start, onStartup,
+        # each pre-paint registration's result, and for a few minutes after a start each page's
+        # navigation chain (sites and path shapes only: bg.js leaves out ids, titles and query
+        # values). Printable ASCII, one line, and a cap per panel run so it can't flood the journal.
+        global WORKER_LINES
+        if WORKER_LINES >= 400 or not isinstance(body.get("line"), str):
+            return {"ok": False}
+        WORKER_LINES += 1
+        text = re.sub(r"[^\x20-\x7e]", "?", body["line"])[:300]
+        print(f"carrel-panel: look add-on {version} worker: {text}", file=sys.stderr, flush=True)
+        return {"ok": True}
     if event == "start-pages":
         # Whether the app's pages run the add-on's script 10 s after the browser's start (QA,
         # 1.81.20: CI twice found a page opened at the start running none).

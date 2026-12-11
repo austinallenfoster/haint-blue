@@ -103,4 +103,19 @@ check(a == b == {"ok": True} and "2 app pages open 10 s after the browser's star
       in err.getvalue() and "1 app page open 10 s after the browser's start; all run its script" in err.getvalue(),
       f"the app's pages after a start are logged ({err.getvalue().strip()})")
 
+# The add-on's worker reporting its state (QA, AD on 1.81.24): one printable line each, capped.
+err = io.StringIO()
+with contextlib.redirect_stderr(err):
+    a = p.addon_note({"event": "worker", "version": "2.21", "line": "pre-paint dark/on: registered: pre-doc, pre-frame, pre-top"})
+    b = p.addon_note({"event": "worker", "version": "2.21", "line": "two\nlines \u2192 and more"})
+    c = p.addon_note({"event": "worker", "version": "2.21"})
+check(a == b == {"ok": True} and c == {"ok": False}
+      and "look add-on 2.21 worker: pre-paint dark/on: registered: pre-doc, pre-frame, pre-top" in err.getvalue()
+      and "worker: two?lines ? and more" in err.getvalue(), f"the worker's lines are logged, one printable line each ({err.getvalue().strip()})")
+p.WORKER_LINES = 399
+with contextlib.redirect_stderr(io.StringIO()):
+    a = p.addon_note({"event": "worker", "version": "2.21", "line": "x"})
+    b = p.addon_note({"event": "worker", "version": "2.21", "line": "y"})
+check(a == {"ok": True} and b == {"ok": False}, "at most 400 worker lines per panel run")
+
 raise SystemExit(fail)

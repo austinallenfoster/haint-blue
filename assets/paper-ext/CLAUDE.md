@@ -117,6 +117,18 @@ update URL (`http://127.0.0.1:8099/paper-update.xml`). `@@PORT@@` in the sources
   twice found the page a browser opened at its start with no add-on script (1.81.19's first run,
   Chrome 159; 1.81.21's second; never locally on 158). QA (Q): find out from these lines before
   changing more. The update test prints the notes when a case fails.
+- The worker reports its own state through the panel (`/api/addon-note`, event `worker`; QA, AD
+  on 1.81.24): `carrel-panel: look add-on <v> worker: …` lines. Its first start in a browser
+  session, onStartup firing (or not within 10 s), each pre-paint registration's result with the
+  ids `getRegisteredContentScripts` then gives or Chrome's error (once per worker; a success that
+  changes nothing only in a session's first minutes), and for 3 minutes after the session's first
+  start every main-frame navigation: host and path shape (segments with digits or longer than 24
+  characters become `*`; query keys only, `rm=` kept), transition and qualifiers, which pre-paint
+  file the page it commits to gets, ms start→commit→complete. Never ids, titles or query values
+  (`addon-bg-test.js` checks). Notes queue and retry ~30 s (the panel can be late at power-on);
+  the start note runs from onStartup or, if that never comes, from the session's first start. The
+  panel takes 400 worker lines a run. `vm-test.sh`'s `check_addon_worker` reads them on the real
+  image.
 - Updates and an open tab: the downloaded add-on waits for the next start; if it does switch in
   (within a minute of a start), `bg.js` reloads pages still on the old script, so a page never
   runs half one and half the other (`tests/addon-update-e2e.py`). The panel's update says

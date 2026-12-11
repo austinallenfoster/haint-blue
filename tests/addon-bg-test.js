@@ -30,11 +30,11 @@ function changeLook(look) {
   PANEL["/api/look"] = { ...PANEL["/api/look"], look, stamp: look + "/on" };
   const w = waiting; waiting = []; for (const f of w) f();
 }
-const bodies = [];                      // what the add-on posted, read
+const bodies = [], allBodies = [];      // what the add-on posted, read
 function fetch(url, opts = {}) {
   const u = new URL(url), p = u.pathname;
   asked.push([opts.method || "GET", p + u.search]);
-  if (opts.body) try { bodies.push(JSON.parse(opts.body)); } catch (e) { /* */ }
+  if (opts.body) try { bodies.push(JSON.parse(opts.body)); allBodies.push(JSON.parse(opts.body)); } catch (e) { /* */ }
   const answer = () => ({ json: () => Promise.resolve(PANEL[p] || {}) });
   if (p === "/api/look" && u.searchParams.get("wait") === PANEL[p].stamp) return new Promise((ok) => waiting.push(() => ok(answer())));
   return Promise.resolve(answer());
@@ -56,7 +56,8 @@ const chrome = {
   tabs: { query: async () => [{ id: 7 }, { id: 8 }], get: async () => null, reload: async () => {}, onRemoved: event("tabs.onRemoved"),
           sendMessage: async (id, m) => { told.push([id, m && m.q]); } },
   scripting: { executeScript: async () => [], ...registry() },
-  webNavigation: { onCommitted: event("onCommitted"), onErrorOccurred: event("onErrorOccurred") },
+  webNavigation: Object.fromEntries(["onBeforeNavigate", "onCommitted", "onCompleted", "onErrorOccurred", "onHistoryStateUpdated",
+                                     "onCreatedNavigationTarget"].map((n) => [n, event(n)])),
   storage: { session: store(), local: store() },
 };
 // Registered content scripts as Chrome keeps them: ids must be new to register and known to
@@ -77,7 +78,10 @@ function registry() {
     },
   };
 }
+// (This worker starts after its session's first start: the start note comes from onStartup below.)
+chrome.storage.session.set({ sessionT0: Date.now() });
 vm.runInNewContext(src, { chrome, fetch, console, setTimeout, clearTimeout, URL, Date, JSON, Promise });
+const lines = () => allBodies.filter((b) => b.event === "worker").map((b) => b.line);
 const registered = () => Object.fromEntries([...chrome.scripting.reg.values()].map((s) => [s.id, s]));
 
 function ask(msg) {
@@ -152,6 +156,79 @@ function ask(msg) {
   const note = bodies.find((b) => b.event === "start-pages");
   check(note && note.count === 2 && JSON.stringify(note.pages) === '["word.cloud.microsoft"]',
         `soon after a start: the pages without the add-on's script are noted, sites only (${JSON.stringify(note)})`);
+
+  check(lines().includes("browser start: onStartup fired"), "onStartup firing is reported (QA, AD)");
+
+  // The worker's state as journal lines (QA, AD on 1.81.24). Each pre-paint registration's result,
+  // with the ids Chrome then has.
+  check(lines().includes("pre-paint dark/on: registered: pre-doc, pre-frame, pre-top")
+        && lines().includes("pre-paint paper/off: registered: pre-frame, pre-top"),
+        `each pre-paint result reported with Chrome's ids (${JSON.stringify(lines().filter((l) => l.startsWith("pre-paint")))})`);
+  // A failing registration: its error text, once, though it's tried again at every answer.
+  const realRegister = chrome.scripting.registerContentScripts;
+  chrome.scripting.registerContentScripts = async () => { throw new Error("Invalid value for 'content_scripts[0].matches[0]'"); };
+  for (let i = 0; i < 3; i++) {
+    PANEL["/api/look"] = { ...PANEL["/api/look"], look: "dark", focus: true, stamp: "dark/on" };
+    await ask({ q: "look" });
+    await new Promise((ok) => setTimeout(ok, 50));
+  }
+  const failed = lines().filter((l) => l.startsWith("pre-paint dark/on: failed"));
+  check(failed.length === 1 && failed[0].includes("Invalid value for 'content_scripts[0].matches[0]'"),
+        `a failing registration is reported once, with Chrome's error (${JSON.stringify(failed)})`);
+  chrome.scripting.registerContentScripts = realRegister;
+  await ask({ q: "look" });
+  await new Promise((ok) => setTimeout(ok, 50));
+
+  // Each main-frame navigation's chain soon after a start: sites and path shapes (no ids, no
+  // query values), the transition, the pre-paint file the page commits to, the times.
+  const nav = (name, d) => { for (const f of listeners[name] || []) f({ frameId: 0, tabId: 7, ...d }); };
+  const t = Date.now();
+  nav("onBeforeNavigate", { url: "https://docs.google.com/document/d/1AbCdEfGhIjK_secret-id9/edit?usp=sharing&tab=t.0", timeStamp: t });
+  nav("onCommitted", { url: "https://docs.google.com/document/d/1AbCdEfGhIjK_secret-id9/edit?usp=sharing&tab=t.0", timeStamp: t + 120,
+                       transitionType: "link", transitionQualifiers: [] });
+  nav("onCompleted", { timeStamp: t + 900 });
+  nav("onBeforeNavigate", { url: "https://docs.google.com/document/d/1AbCdEfGhIjK_secret-id9/view?rm=minimal", timeStamp: t + 1000 });
+  nav("onCommitted", { url: "https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fdocs.google.com%2Fsecret", timeStamp: t + 1300,
+                       transitionType: "link", transitionQualifiers: ["client_redirect", "server_redirect"] });
+  nav("onCompleted", { timeStamp: t + 1500 });
+  nav("onHistoryStateUpdated", { url: "https://docs.google.com/document/u/0/?tgif=d", timeStamp: t + 1600 });
+  await new Promise((ok) => setTimeout(ok, 50));
+  const navLines = lines().filter((l) => l.startsWith("nav "));
+  check(navLines[0] === "nav tab 7: docs.google.com/document/d/*/edit?usp&tab (link) pre: pre-doc; start->commit 120 ms, commit->complete 780 ms",
+        `a document's navigation: shape, transition, its pre-paint file, times (${navLines[0]})`);
+  check(navLines[1] === "nav tab 7: docs.google.com/document/d/*/view?rm=minimal -> accounts.google.com/ServiceLogin?continue (link; client_redirect,server_redirect) pre: pre-top; start->commit 300 ms, commit->complete 200 ms",
+        `a redirect to another page: both ends and the qualifiers (${navLines[1]})`);
+  check(navLines[2] === "nav tab 7: same page, history -> docs.google.com/document/u/*/?tgif", `a same-page change (${navLines[2]})`);
+  check(!navLines.join(" ").match(/secret|1AbC|sharing|t\.0/), "no document id or query value in any line");
+  // Later in the session: nothing.
+  nav("onBeforeNavigate", { url: "https://docs.google.com/", timeStamp: t + 200000 });
+  nav("onCommitted", { url: "https://docs.google.com/", timeStamp: t + 200100, transitionType: "link", transitionQualifiers: [] });
+  nav("onCompleted", { timeStamp: t + 200200 });
+  await new Promise((ok) => setTimeout(ok, 50));
+  check(lines().filter((l) => l.startsWith("nav ")).length === 3, "navigations after the first minutes aren't logged");
+
+  // A browser session where onStartup never comes (QA, AD: no start-pages line on the 11"): the
+  // worker's first start in the session still notes the pages, says so, and a panel not up yet
+  // gets the notes once it answers.
+  {
+    const sent = [];
+    let down = 2;
+    const fetch3 = (url, opts = {}) => {
+      if (opts.method === "POST" && down-- > 0) return Promise.reject(new Error("refused"));
+      if (opts.method !== "POST") return new Promise(() => {});          // (the look: no answer here)
+      sent.push(JSON.parse(opts.body));
+      return Promise.resolve({ ok: true, json: () => Promise.resolve({ ok: true }) });
+    };
+    const chrome3 = { ...chrome, storage: { session: store(), local: store() }, scripting: { ...chrome.scripting, ...registry() } };
+    vm.runInNewContext(src.replace("const START_CHECK_MS = 50;", "const START_CHECK_MS = 30;").replaceAll("setTimeout(ok, 2000)", "setTimeout(ok, 20)"),
+      { chrome: chrome3, fetch: fetch3, console, setTimeout, clearTimeout, URL, Date, JSON, Promise });
+    await new Promise((ok) => setTimeout(ok, 400));
+    const n3 = sent.find((b) => b.event === "start-pages"), l3 = sent.filter((b) => b.event === "worker").map((b) => b.line);
+    check(n3 && n3.count === 2, `no onStartup: the start note comes anyway, after the panel came up (${JSON.stringify(n3)})`);
+    check(l3.some((l) => l.startsWith("worker: first start in this browser session")) && l3.some((l) => l.startsWith("browser start: no onStartup")),
+          `and says onStartup didn't come (${JSON.stringify(l3)})`);
+    check(sent.filter((b) => b.event === "start-pages").length === 1, "one start note a session");
+  }
 
   // An add-on update clears what it registered (Chrome): the new one registers the last look
   // again as it starts, before any panel answer.

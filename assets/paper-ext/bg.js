@@ -121,20 +121,30 @@ function prepaint(d) {
   const key = d.look + "/" + (d.focus ? "on" : "off");
   if (key === preDone) return;
   preDone = key;
-  preChain = preChain.then(() => preRegister(key)).catch(() => { preDone = null; });
+  preChain = preChain.then(() => preRegister(key))
+    // (Nothing new to say later in a session, as the worker comes and goes.)
+    .then((r) => { if (!r.startsWith("already") || sessionT0 === null || Date.now() - sessionT0 < NAV_MS) diag("pre-paint " + key + ": " + r, true); })
+    .catch((e) => { preDone = null; diag("pre-paint " + key + ": failed: " + errText(e), true); });
 }
+// Returns what happened, for the journal (QA, AD on 1.81.24: no way to tell from the Mac whether
+// registering ever worked; this chain used to swallow its errors and retry silently).
 async function preRegister(key) {
-  try { await chrome.storage.local.set({ preLook: key }); } catch (e) { /* registered all the same */ }
+  let stored = "";
+  try { await chrome.storage.local.set({ preLook: key }); } catch (e) { stored = " (not stored: " + errText(e) + ")"; }
   const want = preWanted(key);
   const have = await chrome.scripting.getRegisteredContentScripts({ ids: PRE_IDS });
   const ok = have.length === want.length && want.every((w) => {
     const h = have.find((x) => x.id === w.id);
     return h && same(h.css, w.css) && same(h.matches, w.matches) && same(h.excludeMatches, w.excludeMatches) && !!h.allFrames === w.allFrames;
   });
-  if (ok) return;                                                    // (already so: after a restart)
+  if (ok) { preHave = have.map((h) => h.id); return "already registered: " + idList(preHave) + stored; }   // (after a restart)
   if (have.length) await chrome.scripting.unregisterContentScripts({ ids: have.map((h) => h.id) });
   if (want.length) await chrome.scripting.registerContentScripts(want);
+  preHave = (await chrome.scripting.getRegisteredContentScripts({ ids: PRE_IDS })).map((h) => h.id);
+  return "registered: " + idList(preHave) + stored;
 }
+const idList = (ids) => (ids.length ? ids.slice().sort().join(", ") : "none");
+let preHave = null;                                                  // ids Chrome last said it has
 async function prepaintFromStore() {
   try {
     const { preLook } = await chrome.storage.local.get("preLook");
@@ -149,7 +159,97 @@ prepaintFromStore();
 chrome.webNavigation.onCommitted.addListener((d) => {
   if (d.frameId === 0) toolbarShown.delete(d.tabId);
 });
-chrome.tabs.onRemoved.addListener((tab) => toolbarShown.delete(tab));
+chrome.tabs.onRemoved.addListener((tab) => { toolbarShown.delete(tab); navs.delete(tab); });
+
+// This add-on's first start in a browser session (session storage is new at a browser's start,
+// and after an add-on update or reload). Not onStartup's word alone: QA, AD.
+let sessionT0 = null;
+const sessionReady = (async () => {
+  try {
+    const { sessionT0: t } = await chrome.storage.session.get("sessionT0");
+    if (typeof t === "number") { sessionT0 = t; return; }
+    sessionT0 = Date.now();
+    await chrome.storage.session.set({ sessionT0 });
+    diag("worker: first start in this browser session (a browser start, or the add-on updated)");
+    setTimeout(startPages, START_CHECK_MS);
+  } catch (e) { sessionT0 = Date.now(); }
+})();
+
+// For a few minutes after that: each main-frame navigation's chain as a journal line (QA, AD:
+// does Docs' home page -> a document pass through a page the pre-paint files don't cover?). Sites
+// and path shapes only (ids, titles and query values left out), the transition, which pre-paint
+// file matches the page it commits to, and the time between the browser's steps.
+const NAV_MS = 180000;
+const navs = new Map();                                              // tab -> the navigation under way
+function shape(url) {
+  try {
+    const u = new URL(url);
+    const path = u.pathname.split("/").map((p) => (!p || (/^[A-Za-z][A-Za-z_.-]{0,23}$/.test(p)) ? p : "*")).join("/");
+    const keys = [...new Set(u.searchParams.keys())].filter((k) => /^[A-Za-z_]{1,20}$/.test(k)).slice(0, 6)
+      .map((k) => (k === "rm" && /^[a-z]{1,12}$/.test(u.searchParams.get(k)) ? "rm=" + u.searchParams.get(k) : k));
+    return (u.protocol === "https:" ? "" : u.protocol) + u.hostname + path + (keys.length ? "?" + keys.join("&") : "");
+  } catch (e) { return "?"; }
+}
+// Chrome's match patterns (scheme://host/path; the path matches path and query together).
+function patternMatches(pattern, url) {
+  const m = /^(\*|https?):\/\/([^/]+)(\/.*)$/.exec(pattern);
+  let u;
+  try { u = new URL(url); } catch (e) { return false; }
+  if (!m || (m[1] === "*" ? !/^https?:$/.test(u.protocol) : u.protocol !== m[1] + ":")) return false;
+  const h = m[2];
+  if (h.startsWith("*.") ? !(u.hostname === h.slice(2) || u.hostname.endsWith(h.slice(1))) : (h !== "*" && u.hostname !== h)) return false;
+  const re = new RegExp("^" + m[3].split("*").map((x) => x.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join(".*") + "$");
+  return re.test(u.pathname + u.search);
+}
+// The pre-paint files a top page at this address gets (registered ones only, as Chrome last said).
+function preFor(url) {
+  if (!preDone) return "no look yet";
+  const ids = preWanted(preDone).filter((s) => s.matches.some((p) => patternMatches(p, url))
+    && !(s.excludeMatches || []).some((p) => patternMatches(p, url))).map((s) => s.id);
+  if (!ids.length) return "none";
+  const missing = preHave ? ids.filter((id) => !preHave.includes(id)) : [];
+  return ids.join(",") + (missing.length ? " (not registered: " + missing.join(",") + ")" : "");
+}
+async function navOn(d) {
+  if (d.frameId !== 0) return false;
+  await sessionReady;
+  return sessionT0 !== null && d.timeStamp - sessionT0 < NAV_MS;
+}
+const ms = (a, b) => (typeof a === "number" && typeof b === "number" ? Math.round(b - a) + " ms" : "?");
+function navLine(tab, n, end) {
+  const from = n.from && n.from !== n.to ? n.from + " -> " : "";
+  return "nav tab " + tab + ": " + from + (n.to || "?") + " (" + (n.type || "?") + (n.quals && n.quals.length ? "; " + n.quals.join(",") : "")
+    + ") pre: " + (n.pre || "?") + "; start->commit " + ms(n.t0, n.commit) + ", commit->" + end;
+}
+chrome.webNavigation.onBeforeNavigate.addListener(async (d) => {
+  if (!(await navOn(d))) return;
+  navs.set(d.tabId, { from: shape(d.url), t0: d.timeStamp });
+});
+chrome.webNavigation.onCommitted.addListener(async (d) => {
+  if (!(await navOn(d))) return;
+  const n = navs.get(d.tabId) || {};
+  Object.assign(n, { to: shape(d.url), commit: d.timeStamp, type: d.transitionType, quals: d.transitionQualifiers, pre: preFor(d.url) });
+  navs.set(d.tabId, n);
+});
+chrome.webNavigation.onCompleted.addListener(async (d) => {
+  if (!(await navOn(d))) return;
+  const n = navs.get(d.tabId);
+  if (!n) return;
+  navs.delete(d.tabId);
+  diag(navLine(d.tabId, n, "complete " + ms(n.commit, d.timeStamp)));
+});
+chrome.webNavigation.onErrorOccurred.addListener(async (d) => {
+  if (!(await navOn(d))) return;
+  const n = navs.get(d.tabId) || {};
+  navs.delete(d.tabId);
+  diag(navLine(d.tabId, n, "error " + String(d.error).slice(0, 60)));
+});
+chrome.webNavigation.onHistoryStateUpdated.addListener(async (d) => {
+  if (await navOn(d)) diag("nav tab " + d.tabId + ": same page, history -> " + shape(d.url));
+});
+chrome.webNavigation.onCreatedNavigationTarget.addListener(async (d) => {
+  if (await navOn({ frameId: 0, timeStamp: d.timeStamp })) diag("nav tab " + d.sourceTabId + ": opens tab " + d.tabId + " at " + shape(d.url));
+});
 
 // How long after the browser starts a new add-on may still switch in and reload the app's
 // pages that run the old one: before the writer has settled in. Later (even for a document
@@ -164,8 +264,10 @@ async function pageState(tab) {
   for (let i = 0; i < 20; i++) {
     let age, look;
     try {
-      const [r] = await chrome.scripting.executeScript({
-        target: { tabId: tab.id }, injectImmediately: true, func: () => [performance.now(), window.__haintLook] });
+      // Bounded: a page that never answers (QA, AD) mustn't hold the start note forever.
+      const [r] = await Promise.race([chrome.scripting.executeScript({
+        target: { tabId: tab.id }, injectImmediately: true, func: () => [performance.now(), window.__haintLook] }),
+        new Promise((no, nay) => setTimeout(() => nay(new Error("no answer")), 1500))]);
       [age, look] = (r && r.result) || [];
     } catch (e) { /* not ready yet, or not a page we can reach */ }
     const now = await chrome.tabs.get(tab.id).catch(() => null);
@@ -213,10 +315,38 @@ chrome.runtime.onInstalled.addListener(async (details) => {
 // which pages it reloads: sites only, never a document's address (QA, 1.81.18: the toolbar that
 // took no clicks once after an update, 1.81.14).
 function host(url) { try { return new URL(url).hostname; } catch (e) { return "?"; } }
-function note(event, pages) {
-  fetch(PANEL + "/api/addon-note", { method: "POST", headers: HEADERS,
-    body: JSON.stringify({ event, version: RUNNING, pages: pages || [] }) }).catch(() => {});
+function note(event, pages) { send({ event, version: RUNNING, pages: pages || [] }); }
+
+// Notes to the panel, in order, each tried for about 30 s: at a power-on the browser can be up
+// before the panel answers, and a note sent once into nothing was lost (QA, AD).
+const outbox = [];
+let sending = false;
+function send(body) { if (outbox.length < 200) outbox.push(body); flush(); }
+async function flush() {
+  if (sending) return;
+  sending = true;
+  try {
+    while (outbox.length) {
+      for (let i = 0; i < 15; i++) {
+        try {
+          const r = await fetch(PANEL + "/api/addon-note", { method: "POST", headers: HEADERS, body: JSON.stringify(outbox[0]) });
+          if (!r || r.ok !== false) break;
+        } catch (e) { /* the panel not up yet */ }
+        await new Promise((ok) => setTimeout(ok, 2000));
+      }
+      outbox.shift();
+    }
+  } finally { sending = false; }
 }
+
+// The worker's own state as journal lines (QA, AD on 1.81.24). `once`: a line said once per
+// worker (a failing registration retries at every look answer).
+const said = new Set();
+function diag(line, once) {
+  if (once) { if (said.has(line)) return; said.add(line); }
+  send({ event: "worker", version: RUNNING, line: String(line).slice(0, 280) });
+}
+function errText(e) { return String((e && e.message) || e || "?").replace(/\s+/g, " ").slice(0, 160); }
 
 // Whether the browser started under a minute ago. The time is kept in session storage, which
 // the browser clears when it restarts and when the add-on is reloaded or updated: only an
@@ -264,7 +394,9 @@ function freshenAtLaunch(tries) {
     .catch(() => { if (tries > 0) setTimeout(() => freshenAtLaunch(tries - 1), 3000); });
 }
 chrome.runtime.onStartup.addListener(() => {
+  startupFired = true;
   chrome.storage.session.set({ browserStart: Date.now() }).catch(() => {});
+  diag("browser start: onStartup fired");
   freshenAtLaunch(8);
   setTimeout(startPages, START_CHECK_MS);
 });
@@ -273,14 +405,24 @@ chrome.runtime.onStartup.addListener(() => {
 // line through the panel (QA, 1.81.20: CI's add-on update test has twice found the page a
 // browser opened at its start running no add-on script; on a Mac that would be Docs without its
 // look or focus mode until a reload). Sites only.
+// Run from onStartup, and from this add-on's first start in a browser session in case
+// onStartup never comes (QA, AD: on the 11" no start-pages line in any boot): once a session.
 const START_CHECK_MS = 10000;
+let startupFired = false, startNoted = false;
 async function startPages() {
+  if (startNoted) return;
+  startNoted = true;
+  try {
+    const { startNoted: done } = await chrome.storage.session.get("startNoted");
+    if (done) return;
+    await chrome.storage.session.set({ startNoted: Date.now() });
+  } catch (e) { /* noted all the same */ }
   try {
     const pages = await appPages();
     const without = pages.filter((p) => !p.look).map((p) => host(p.tab.url));
-    fetch(PANEL + "/api/addon-note", { method: "POST", headers: HEADERS,
-      body: JSON.stringify({ event: "start-pages", version: RUNNING, count: pages.length, pages: without }) }).catch(() => {});
-  } catch (e) { /* no note */ }
+    send({ event: "start-pages", version: RUNNING, count: pages.length, pages: without });
+    if (!startupFired) diag("browser start: no onStartup within " + START_CHECK_MS / 1000 + " s of this session's first start");
+  } catch (e) { diag("start-pages: failed: " + errText(e)); }
 }
 
 // Blocked-sites log: tell the panel about every page or frame the Haint Blue lock refused,
