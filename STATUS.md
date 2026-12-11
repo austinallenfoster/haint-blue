@@ -15,7 +15,11 @@ move what stops being current there.
 ## Versions
 
 - `main`: **1.66** (official, on R2 `latest/`). Customers update from 1.7.
-- `test/next`: **1.81.26** (add-on 2.22): **out, still being tested** at the end of this chat.
+- `test/next`: **1.81.26** (add-on 2.22): **green**: Haint Blue CI 48722081953 and Look on the
+  real apps 48722081864, both on 29e408c. Both VMs' `addon-worker.log`: onStartup fired; pre-paint
+  registered pre-doc, pre-frame, pre-top; the start note; the document opened as from Docs commits
+  /edit under pre-doc (start_page), then focus mode's hop 62–87 ms later to the minimal editor
+  (link; client_redirect), also under pre-doc. No uncovered page on that path in CI.
   1.81.25 plus: the worker's navigation lines keep a navigation that a new one starts before it
   completed (focus mode's hop as /edit loads: 1.81.25's migrate VM lost the /edit line), and an
   error ends only its own navigation's line; `vm-test.sh`'s `writer_sway` uses the running sway's
@@ -102,8 +106,7 @@ Current facts only; each version's checks are in `docs/history.md`.
    81.8 GB, 210 objects → 4.3 GiB, 10 objects (v1.81.24, v1.66, latest/); 50 folders deleted.
    `ops/r2-prune` reruns it (only with Austin's yes). Mac app run 48625453995 (the message) was
    queued for a macOS runner at the end of this chat: check it's green.
-1. **Next: CI on 1.81.26** (watch `check_addon_worker` in both VMs: `ci-results`
-   `runs/<id>/vm-*/addon-worker.log`). Then Austin on the 11": update, restart, open a document
+1. **Next: Austin on the 11" (1.81.26, green):** update, restart, open a document
    from Docs' home page within 3 minutes (Dark, focus on; film it), then send
    `sudo journalctl -b -u carrel-panel -o cat | grep 'look add-on'`. Read: onStartup fired? pre-paint
    registered with which ids (or the error)? the document's chain: does it pass a page whose `pre:`
