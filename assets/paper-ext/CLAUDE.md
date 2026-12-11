@@ -135,6 +135,28 @@ update URL (`http://127.0.0.1:8099/paper-update.xml`). `@@PORT@@` in the sources
   first frame, the mark, the filter on body's parts and Docs' content, and the first frame where
   one of 5 points would show light in Dark (element shapes, marked or not, filtered or not). `vm-test.sh`'s `check_addon_worker` reads them on the real
   image.
+- Opening a document with focus mode on is one navigation (2.25, QA's AD on 1.81.28: ~380 ms of
+  featureless white on the 11", Docs' home page → a document, Dark). Verified in Chromium 156's source:
+  RenderDocument is on for every frame, so each committed page gets a new view, which shows the page
+  before it until its own first frame (`RenderFrameHostManager::CommitPending` →
+  `TakeFallbackContentFrom`, same-origin paint holding, 4 s cap). A page replaced before its first
+  frame hands on only its own empty frame sink (`DelegatedFrameHost::TakeFallbackContentFrom` takes the
+  old view's primary when its fallback is another frame sink's), so the next view shows nothing but
+  the background colour copied down the chain (`CopyBackgroundColorIfPresentFrom`): the first page's
+  root background as Blink reports it (`LocalFrameView::DocumentBackgroundColor`, before any CSS
+  filter). On Docs' home page and Google's sign-in page that's white, which Dark's one filter on html
+  shows dark: the white, and V's carried-over colour. `bg.js` (`docRules`) redirects /edit with a
+  session rule (an internal 307 at onBeforeRequest, `WebRequestProxyingURLLoaderFactory`; /edit never
+  commits) to the address `docsGo` hops to; the redirect drops the #fragment unless the rule carries
+  it (`copy_fragment=false`), so it does. `tests/docs-open-test.py` films it on a stand-in Docs (2.24:
+  ~830 ms of white; 2.25: none). A dark default for app windows exists only as the browser's colour
+  mode (`ContentsWebView` → `kColorWebContentsBackground`), and a page's own colour wins over it
+  (`GetBackgroundColor`): it can't cover this; only a page with no colour yet (a new window's first
+  page) would show it.
+- look.js's start-of-page probe sends two lines per page (times, then light), each under 250
+  characters (bg.js keeps 280 with "probe tab N: "; element names 32 at most); a canvas, picture,
+  frame or video on top is named ("opaque"), never read; filters that aren't the look's count as
+  unfiltered; the probe's setup can't stop the look (try/catch). `look-test.sh` `start-*`.
 - Updates and an open tab: the downloaded add-on waits for the next start; if it does switch in
   (within a minute of a start), `bg.js` reloads pages still on the old script, so a page never
   runs half one and half the other (`tests/addon-update-e2e.py`). The panel's update says

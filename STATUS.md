@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-11 (1.81.28). Short and current: what's released, verified, open, waiting. A new
+Updated 2026-12-11 (1.81.29). Short and current: what's released, verified, open, waiting. A new
 session starts here (with `CLAUDE.md`, and `docs/ARCHITECTURE.md` for structural work). Older
 version notes, past checks and research: `docs/history.md`. Keep this file about 100 lines:
 move what stops being current there.
@@ -15,89 +15,29 @@ move what stops being current there.
 ## Versions
 
 - `main`: **1.66** (official, on R2 `latest/`). Customers update from 1.7.
-- `test/next`: **1.81.28** (add-on 2.24): 1.81.27 plus the probe's pre reading fixed. 1.81.27's VMs
-  logged `pre none, html none` on pages the nav lines put under pre-doc: look.js (a manifest script)
-  runs before Chrome adds the registered pre-paint CSS. Now it reads again as the parser builds the
-  page (`; at <ms>: pre <file>, html <colour>`), until a pre file shows, the mark or a frame
-  (`look-test.sh` start-late, fails on 2.23). Haint Blue CI 48838083267 (0e002a1): every job green
-  but macapp: no macOS runner in 15 min (cancelled, no steps), as on 1.81.27, and again on the rerun;
-  release skipped. The rerun's `results` job failed only on `git commit` with nothing new (the step
-  isn't rerun-safe: make it `git diff --cached --quiet || commit`, with the next code change). Look on the real apps 48838083244 green. Out as a test release.
-  **On the real image (both VMs, Paper, focus on): pre none at look.js's start, then pre paper-desk,
-  html #e3e3e3 1-8 ms later, before the mark**: pre-doc is in on both pages. /edit left with no frame.
-- 1.81.27 (add-on 2.23): Haint Blue CI 48833187520 green but macapp (cancelled: no macOS runner in
-  15 min, no steps; release skipped); Look on the real apps 48833187341 green. Its preview went out.
-  Both VMs (Paper, focus on, signed out): /edit left 150-170 ms in with no frame (`raf -`, paint
-  holding), the minimal page marked before its first frame, Docs' content ~330-530 ms after that.
-  QA on 1.81.26 (AD's leads 1-3 ruled out on the 11":
-  pre-doc on both pages of the open, white still; it's the document page's own first paint).
-  Diagnostics only: look.js's start-of-page probe on Docs' document pages (`probe tab N: edit|minimal:
-  …` worker lines, inside the 3-min window): pre-paint file in at document_start (`--haint-pre`),
-  html's colour, ms to first frame / mark / filter on body's parts / Docs' content, and the first
-  frame where one of 5 points would show light in Dark, naming the element (marked? filtered?).
-  Samples until Docs' content + 1.5 s (5 s cap), and on pagehide (the /edit page). AE: nav lines
-  name other hosts as `host/...` (path detail only on docs/accounts/www.google.com). Tests:
-  `look-test.sh` start-white/start-clean/start-late, `addon-bg-test.js` (each fails on 2.22, run here).
-  CI: see "Next".
-- 1.81.26 (add-on 2.22): **green**: Haint Blue CI 48722081953 and Look on the
-  real apps 48722081864, both on 29e408c. Both VMs' `addon-worker.log`: onStartup fired; pre-paint
-  registered pre-doc, pre-frame, pre-top; the start note; the document opened as from Docs commits
-  /edit under pre-doc (start_page), then focus mode's hop 62–87 ms later to the minimal editor
-  (link; client_redirect), also under pre-doc. No uncovered page on that path in CI.
-  1.81.25 plus: the worker's navigation lines keep a navigation that a new one starts before it
-  completed (focus mode's hop as /edit loads: 1.81.25's migrate VM lost the /edit line), and an
-  error ends only its own navigation's line; `vm-test.sh`'s `writer_sway` uses the running sway's
-  socket (1.81.25's fresh VM: the document window never opened, likely a dead sway's socket first in
-  the list after its extra session restarts) and `check_addon_worker` fails if the window doesn't open.
-- 1.81.25 (add-on 2.21), QA's AD on 1.81.24 (the 11": still the white flash Docs' home page →
-  document, Dark, focus on; no start-pages line in any boot). Diagnostics, no flash fix yet: the
-  worker reports its state as journal lines (`look add-on <v> worker: …`; `assets/paper-ext/CLAUDE.md`).
-  Also: notes to the panel retry ~30 s, the start note runs even if onStartup never comes, a page
-  that never answers no longer holds it. Tests: `addon-bg-test.js` (each new check fails on 2.20),
-  `panel-look-test.py`, `vm-test.sh` `check_addon_worker` (QA's 3). Look on the real apps green
-  (48718734032); Haint Blue CI (48718734055) all green but vm (fresh): its document window never
-  opened (fixed in the test, 1.81.26). **On the real image (both VMs): onStartup fires; pre-paint
-  registers pre-doc, pre-frame, pre-top; the start note comes; migrate: the document commits under
-  pre-doc** (QA's lead 1 doesn't hold in CI's image, .79). Signed out, Docs' start page is a server
-  redirect to Google's sign-in (pre-top). Before this, CI's VMs on 1.81.24 already logged the start
-  note at every start: its absence is the 11"'s own.
-- 1.81.24 (add-on 2.20), QA on 1.81.22: **green**: Haint Blue CI 48568417726
-  and Look on the real apps 48568417784, both on 1271fe2. Film: from a document, no white and the
-  margin at the desk (52) in all 420 frames (2.16's control: 52 → 250 → 31 → 36 → 52). T and U: one owner for html/body's colour on Docs' document pages (look.js's
-  `paint`; focus mode's style reads `--haint-page`): the minimal editor stays the desk from its
-  first frame (2.18: desk → white → desk), the hop back to /edit keeps the look in, and (found in
-  the impact check) the ghost's hop from a drawn /edit page no longer takes the filters off Docs
-  as it goes. 2.20 adds Docs' writing area in the desk with the look's style and the `-desk`
-  pre-paint files (1.81.23's film: Docs' own grey, 49 frames, until focus mode's style came at the
-  next check). `look-test.sh` `desk-*` (4 cases; each part fails without its fix, run here). W:
-  `look-film.py`'s "from a document" now starts in the minimal editor (Playwright's `page.url`
-  said /edit while the page was at /view?rm=minimal; now read from the page) and checks T's
-  margin on film. X: noted in `assets/paper-ext/CLAUDE.md`, no change.
-- 1.81.23 (add-on 2.19): Haint Blue CI green (48561132415, on 893f63c); Look on the real apps
-  failed on its film: first a harness crash, then (48565491970, a28f91d) the new T margin check:
-  52 → 36 → 52 (Docs' own grey), fixed in 1.81.24. Same run, V's experiments (Open, 2). My push
-  of 1.81.24 cancelled a28f91d's Haint Blue CI (a test-only commit; 893f63c's run was green).
-- 1.81.22 (add-on 2.18): 1.81.21 plus QA's Q: 10 s after a browser's start the
-  add-on notes in the journal how many app pages are open and which run none of its script
-  (`look add-on …: N app pages open 10 s after the browser's start; …`); the update test prints
-  these notes when a case fails. **Green**, first try: Haint Blue CI 48478091460 and Look on the
-  real apps 48478091390, both on 2c94d70. Film there: 2.16 83 and 24 white frames, 2.18 none from
-  a Docs page into a document, 23 from the sign-in page (Open, 2); the update test passed.
-- 1.81.21 (add-on 2.17), QA on 1.81.20: **green** (Haint Blue CI 48474213357 and Look on the
-  real apps 48474213310, both on 423ea1e, first try). R: the look's colour from a page's first
-  frame (`pre/<look>.css` registered by bg.js; the /edit page focus mode hops away from takes the
-  desk's colour). N: ⌘⌥E no longer dies once its apply starts the tint. S: one screen change at
-  a time. M: Docs' writing area no longer re-runs the wrapper pass on each change. O: an
-  unreadable look file logged once. P: the panel has sway run `carrel-paper apply` as it saves a
-  look; carrel-watch every 2 s. Each has a test that fails on 1.81.20 (run here): `look-test.sh`
-  busy-writing (51 layouts → ≤ 5), pre-home (#bbbbbb → #1f1f1f), pre-hop (/edit white → desk);
-  `addon-bg-test.js`; `paper-lock-test.sh` (dead key 5.0 s → 0.4 s; two background sets → one);
-  `panel-look-test.py`. The film (`tests/look-film.py`, real Docs, 60 fps, CPU slowed 4x; run
-  48475813183 on 537b20a): 2.16 showed 19 and 14 fully white frames (≈0.3 s, slowed), so CI
-  sees the flash; 2.17 shows none from a Docs page into a document (QA's path), but still 19
-  from Google's sign-in page (another origin) into a document. Same run: the update test failed
-  once (the page a browser opened at its start ran no add-on script: QA's Q; passed on the push
-  run, and here on Chrome 158: all 8 cases, 12 of 12 repeated starts; CI has 159).
+- `test/next`: **1.81.29** (add-on 2.25), QA on 1.81.27/28 and the 11" probe (Dec 11). **AD's cause:**
+  /edit committed and never drew, focus mode's hop replaced it, and Chromium 156 (RenderDocument for
+  every frame) gave the minimal editor's new view nothing of the page before to show, only the
+  background colour carried down from Docs' home page: its root background before Dark's filter,
+  white (source details: `assets/paper-ext/CLAUDE.md`). Fix: while focus mode is on, a session
+  rule (bg.js) redirects a document's /edit request to the minimal editor before anything commits,
+  so paint holding keeps the home page up until the document draws; tabs with the toolbar shown
+  are left out, and look.js waits for that before going to /edit; `docsGo` stays as the fallback.
+  Probe: two lines per page under 250 characters (AJ), its setup in try/catch (AK), canvas/img/
+  iframe/video on top named "opaque" (AI), other filters unfiltered (AL); one probe page per open
+  now (minimal), no edit line. ci.yml's results step is rerun-safe. Tests (each fails on 2.24, run
+  here): `addon-bg-test.js` (the rules, the address = docsGo's, query and #heading kept, rm= links
+  and other pages left alone, the toolbar's tab left out before the page's answer, focus off out
+  before pages are told, failure takes it out, restored at a restart); `look-test.sh` `start-long`,
+  `start-throw`, `start-canvas`, `start-other`; **`docs-open-test.py`: the 11"'s white reproduced
+  on a stand-in Docs (Chrome for Testing 158, Xvfb, 60 fps): 2.24 home -> ~830 ms featureless white
+  -> document; 2.25 home held until the document, no /edit request, landing address with #heading,
+  the ghost and focus off reach /edit and stay** (CI: `look-real.yml`). `vm-test.sh` now checks the
+  real image (Debian Chromium, policy add-on) for "docs redirect: on" and /edit never committing.
+  Word's first-show white is J's (no change). CI: see "Next".
+- 1.81.28 (add-on 2.24): the probe's pre reading fixed. Haint Blue CI 48838083267 (0e002a1): green
+  but macapp (no macOS runner in 3 runs since Dec 10; release skipped); Look on the real apps
+  48838083244 green. Out as a test release; the 11" probe (QA's Dec 11 review) ran on it.
 - Versions stay 1.81.x until 2.0. Austin wants everything released together as 2.0 after
   his Mac checks and QA; he decides when `main` gets it.
 
@@ -126,15 +66,16 @@ Current facts only; each version's checks are in `docs/history.md`.
    8fd32d84: its own Mac app run 48625453995 never got a runner, but 1.81.26's CI macapp job ran
    that code green, screen `9-out-of-date`). `ops/r2-prune` reruns it (only with Austin's yes).
    Next time a shipped file changes, raise the version.
-1. **Next: the macapp job (3 runs without a macOS runner since Dec 10): rerun 48838083267's
-   macapp when GitHub's macOS queue moves; green = 1.81.28 ready (the code it builds is 1.81.26's,
-   green then). Austin can test the probe now: on the 11":** update, restart, within 3 minutes open a document
-   from Docs' home page (Dark, focus on, signed in; film it), then send
-   `sudo journalctl -b -u carrel-panel -o cat | grep 'look add-on'`. Read the `probe` lines (two per
-   open: edit, then minimal): QA's verdict (a) the white comes after `mark` and before `parts`, the
-   first light frame `marked` (fix: keep pre-doc until the look is painted), or (b) a named Docs
-   element is light first, `unmarked` (fix: add it to the -desk/dark pre files). `pre none` on a
-   document page would reopen lead 1. The sampling forces style each frame: timings may shift a little.
+1. **Next: 1.81.29's CI (Haint Blue CI, and Look on the real apps with `docs-open-test.py`; the VMs'
+   new redirect checks run on the real image). macapp has had no macOS runner since Dec 10: rerun its
+   job when GitHub's queue moves (the code it builds is 1.81.26's, green then); a version is ready
+   only with macapp green on its exact commit. Then Austin on the 11" (QA's acceptance test):**
+   update, restart, Dark + focus on, slo-mo 3 opens from Docs' home page (expect the home page, then
+   the desk/document, no white), and within 3 minutes of the restart send
+   `sudo journalctl -b -u carrel-panel -o cat | grep 'look add-on'` plus the journal photo. Expect
+   `docs redirect: on`, nav lines `…/edit?… -> …/view?…rm=minimal` (no /edit commit), and two probe
+   lines per open (`minimal: … times`, `minimal: light: …`). Also: the ghost's Focus mode off in a
+   document reaches /edit and stays; on again goes back.
    **Before that, from 1.81.24: Austin on the 11": the slo-mo again (Docs'
    home page → a document, Dark, focus on; and Paper): the margin stays the desk. Hold ⌘⌥E several
    times with the tint on and off (never dead); a look change from the panel moves the background
@@ -142,6 +83,9 @@ Current facts only; each version's checks are in `docs/history.md`.
    open 10 s after the browser's start" line after each restart (Q). Reports #2, #3, #5, #8 closed
    (confirmed on 1.81.20); #7 open (J); #9-#11 are Austin's passes on 1.81.20 (open: his call).
 2. **The white from another origin into a document (V): answered by 1.81.23's film, for QA.**
+   (Dec 11: the colour is the old page's root background as Blink reports it, before the look's
+   filter, copied view to view: `assets/paper-ext/CLAUDE.md`. A page-level fix for whole-filter pages
+   would make that colour dark; still QA's call.)
    A real mouse click on a link in the sign-in page: no white (paint holding works with user
    activation; the film's script navigation has none, so its 20 white frames are the film's, not a
    writer's click). The sign-in page's html/body set to #1f1f1f first: no white, the run turns
