@@ -134,8 +134,14 @@ post-sign-in page to Docs; `noai-rules.json` blocks Docs' Gemini requests.
   on Docs' document pages with focus on) until look.js marks html as its own look goes in. From
   the mark, look.js's look style is the only owner of that colour (`paint`; focus mode's style
   reads it from `--haint-page`), and a page left by a focus hop keeps its whole look (`hold`).
-- **Focus mode**: Docs opens its own minimal editor (`/view?rm=minimal`) via `docsGo`, with a
-  loop guard; the ghost's "Focus mode" toggles it per tab (`sessionStorage haintToolbar`).
+- **Focus mode**: Docs opens its own minimal editor (`/view?rm=minimal`). While focus mode is on,
+  `bg.js`'s session rule (declarativeNetRequest) redirects a document's /edit request there before
+  anything commits (one navigation: Chromium's paint holding keeps the page before on screen until
+  the minimal editor draws; a page replaced before its first frame left only its background colour,
+  the 11"'s white, QA's AD); `docsGo` hops after commit for anything the rule misses, with a loop
+  guard. The ghost's "Focus mode" toggles it per tab (`sessionStorage haintToolbar`); tabs with the
+  toolbar shown are left out of the rule (`excludedTabIds`), and look.js waits for that before
+  going to /edit.
   Docs' focus mode is colours only: changing Docs' layout broke clicks and scrolling (1.66).
   Word: its bars hidden.
 - **No AI**: `NO_AI` hides Gemini's and Copilot's places (Stevo's AI Blocklist, plus a button

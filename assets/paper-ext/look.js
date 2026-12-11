@@ -370,9 +370,12 @@
     toolbarShown = !toolbarShown;              // at once; the background part remembers it
     asked();
     hopWhy = "the ghost";
-    if (DOCS || DOCS_HOME) { try { sessionStorage.setItem("haintToolbar", toolbarShown ? "1" : ""); } catch (err) { /* */ } }
-    apply(Object.assign({}, last, { toolbar: toolbarShown }));
-    send({ q: "toolbar", show: toolbarShown });
+    const go = () => apply(Object.assign({}, last, { toolbar: toolbarShown }));
+    if (!(DOCS || DOCS_HOME)) { go(); send({ q: "toolbar", show: toolbarShown }); return; }
+    try { sessionStorage.setItem("haintToolbar", toolbarShown ? "1" : ""); } catch (err) { /* */ }
+    // Docs: the background part first, so its redirect lets this tab's /edit through (bg.js, AD).
+    const shown = toolbarShown;
+    send({ q: "toolbar", show: shown }, () => { if (shown) toolbarOk = true; go(); }, go);
   }
 
   // The menu: a small ink card above the ghost.
@@ -688,6 +691,8 @@
   }
 
   let toolbarShown = false, focusOn = false, broken = false, last = {};
+  // bg.js has this tab out of its Docs redirect (toolbar shown); a hop to /edit waiting on that.
+  let toolbarOk = false, hopAsked = false;
   // For the keyholder's testing only (QA, 1.81.14: a toolbar that took no clicks on a Mac, where
   // CI can't sign in): with /var/lib/carrel/look-probe present (the panel says probe), Alt+click
   // shows, by the pointer, what the page has there, the click itself held back: the element and
@@ -771,7 +776,21 @@
       // white, the flash between Docs' home page and a document (QA, 1.81.20). (bg.js's
       // pre-paint file usually has it so from the first frame; this, when it hasn't.)
       if (minimal && onEdit) { hold(s.look, LOOK_DESK[s.look]); docsGo(true); if (!broken) return; }
-      if (!minimal && docsMinimal()) { hold(s.look, s.focus ? LOOK_DESK[s.look] : LOOK_WHITE[s.look]); docsGo(false); if (!broken) return; }
+      if (!minimal && docsMinimal()) {
+        hold(s.look, s.focus ? LOOK_DESK[s.look] : LOOK_WHITE[s.look]);
+        // With focus on, the toolbar shown here: bg.js lets this tab's /edit through first (its
+        // redirect would send it back), then the hop. (A tab whose sessionStorage outlived bg.js's
+        // note of it: a browser restart.) Focus off: bg.js took the redirect out before answering.
+        if (s.focus && toolbarShown && !toolbarOk) {
+          if (!hopAsked) {
+            hopAsked = true;
+            const go = () => { toolbarOk = true; docsGo(false); if (broken) apply(last); };
+            send({ q: "toolbar", show: true }, go, go);
+          }
+          return;
+        }
+        docsGo(false); if (!broken) return;
+      }
     }
     const look = s.look;
     // A snapshot a second after each look change on a Docs document page (QA, 1.81.18).

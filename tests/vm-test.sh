@@ -990,6 +990,14 @@ check_addon_worker() {
   if grep -E "worker: nav tab [0-9]+: .*docs\.google\.com/document/d/\*/[a-z]+[^ ]* \([^)]*\) pre: pre-doc;" <<<"$j" | grep -qv 'not registered'; then
     pass "The document's page commits under the desk's pre-paint file"
   else flunk "No navigation into the document under pre-doc (addon-worker.log)"; fi
+  # QA, AD on 1.81.28: with focus mode on, /edit is redirected before it commits (one navigation
+  # into the minimal editor; the 11"'s white came from the /edit page between the two).
+  if grep -q "worker: docs redirect: on" <<<"$j"; then pass "The add-on's Docs redirect is in (focus mode on)"
+  else flunk "No 'docs redirect: on' line (addon-worker.log)"; fi
+  if grep -qE "nav tab [0-9]+: docs\.google\.com/document/d/\*/edit[^ ]* -> docs\.google\.com/document/d/\*/view\?[^ ]*rm=minimal \(" <<<"$j" \
+     && ! grep -qE "nav tab [0-9]+: (.* -> )?docs\.google\.com/document/d/\*/edit[^ ]* \(" <<<"$j"; then
+    pass "The document opened straight in the minimal editor: /edit never committed"
+  else flunk "The document's /edit committed, or no /edit -> minimal line (addon-worker.log)"; fi
   if grep -qE "nav tab .*[0-9a-zA-Z_-]{30}" <<<"$j"; then flunk "A document id in the journal (addon-worker.log)"; else pass "No document id in the add-on's lines"; fi
 }
 

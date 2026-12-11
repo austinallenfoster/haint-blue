@@ -13,8 +13,15 @@ const toolbarShown = new Set();
 // The look and focus mode, from the Haint Blue panel service; and the ghost button's choice.
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   const tab = sender.tab ? sender.tab.id : -1;
+  // The ghost's choice. On Docs the page waits for this answer before it goes to /edit, so the
+  // redirect below has let this tab out first (else it would send /edit back to focus mode).
   if (msg && msg.q === "toolbar") {
     if (msg.show) toolbarShown.add(tab); else toolbarShown.delete(tab);
+    if (tab >= 0) {
+      if (msg.show) docOut.add(tab); else docOut.delete(tab);
+      docRule().then(() => reply({ ok: true }));
+      return true;
+    }
     reply({ ok: true });
     return false;
   }
@@ -57,7 +64,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   setTimeout(watchLook, 1000);
   fetch(PANEL + "/api/look", { headers: HEADERS, cache: "no-store" })
     .then((r) => r.json())
-    .then((d) => { freshen(d && d.addon); prepaint(d); return d; })
+    .then((d) => { freshen(d && d.addon); prepaint(d); return docFocus(d).then(() => d); })
     .then((d) => {
       if (msg === "paper?") return reply(d.look === "paper");   // a page still running 1.2's script
       reply({ look: d.look, focus: !!d.focus, toolbar: toolbarShown.has(tab), tour: d.tour, probe: !!d.probe });
@@ -88,6 +95,7 @@ async function watchLook() {
       } catch (e) { /* the panel restarting */ }
       if (!d) { await new Promise((ok) => setTimeout(ok, 2000)); continue; }
       prepaint(d);
+      await docFocus(d);                                // (in before the pages are told: docRule)
       if (typeof d.stamp !== "string") return;          // a panel from before 1.81.19: the checks do
       if (stamp !== null && d.stamp !== stamp) {
         const tabs = await chrome.tabs.query({ url: PAGES }).catch(() => []);
@@ -162,15 +170,85 @@ async function prepaintFromStore() {
     if (typeof preLook === "string" && preDone === null) {
       const [look, focus] = preLook.split("/");
       prepaint({ look, focus: focus === "on" });
+      if (docWant === null) docFocus({ focus: focus === "on" });
     }
   } catch (e) { /* the panel's first answer registers it */ }
+}
+
+// Docs documents open straight in Docs' minimal editor while focus mode is on (QA, AD on 1.81.28).
+// The 11"'s white, opening a document from Docs' home page in Dark: /edit committed, never drew a
+// frame, and focus mode's hop replaced it. Chromium (156, RenderDocument for every frame) gives each
+// committed page a new view that shows the page before it until its own first frame (paint holding:
+// RenderFrameHostManager::CommitPending -> TakeFallbackContentFrom). A page replaced before its first
+// frame hands on only its own empty frame sink, so the minimal editor's view showed nothing but the
+// background colour carried over from Docs' home page: its root background as Blink reports it,
+// before any CSS filter (white, which Dark's one filter on html shows dark). One navigation keeps the
+// home page on screen until the minimal editor draws. A session rule redirects the /edit request
+// itself (an internal 307 at onBeforeRequest: /edit never commits) to the same /view?…&rm=minimal
+// address docsGo hops to; docsGo stays for anything the rule misses (the rule not in yet).
+// One owner for which address a document opens at: this rule before commit, docsGo after, both by
+// focus && !toolbar(tab). Focus: the rule changes before bg.js answers a look ask or tells pages the
+// look changed (docFocus), so no page hops on a focus state the rule hasn't caught up with. The
+// toolbar (look.js's sessionStorage, per tab): tabs with it shown are left out (excludedTabIds, session
+// rules only), and look.js waits for this before any hop to /edit with the toolbar shown. Session
+// rules: Chrome clears them at a browser restart and an add-on update; this worker adds them again
+// from preLook as it starts. Any failure takes the rule out (docsGo alone, as before).
+const DOC_RULES = [1001, 1002, 1003];
+const DOC_RE = "^https://docs\\.google\\.com/document/((?:u/[0-9]+/)?d/[^/?#]+)/edit";
+function docRules(out) {
+  const cond = (re, x) => Object.assign({ regexFilter: re, isUrlFilterCaseSensitive: true, resourceTypes: ["main_frame"] },
+    x && out.length ? { excludedTabIds: out } : {});
+  return [
+    // A link that already names a mode (rm=) is left as it is.
+    { id: 1001, priority: 2, action: { type: "allow" }, condition: cond(DOC_RE + "\\?(?:[^#]*&)?rm=", false) },
+    { id: 1002, priority: 1, action: { type: "redirect", redirect: { regexSubstitution: "https://docs.google.com/document/\\1/view?rm=minimal\\2" } },
+      condition: cond(DOC_RE + "(#.*)?$", true) },
+    { id: 1003, priority: 1, action: { type: "redirect", redirect: { regexSubstitution: "https://docs.google.com/document/\\1/view?\\2&rm=minimal\\3" } },
+      condition: cond(DOC_RE + "\\?([^#]*)(#.*)?$", true) },
+  ];
+}
+let docWant = null, docDone = null;                // focus as last known; the rules last put in
+const docOut = new Set();                          // tabs with the toolbar shown (look.js says)
+let docChain = (async () => {                      // the tabs left out, as this session's rule has them
+  try {
+    const r = (await chrome.declarativeNetRequest.getSessionRules()).find((x) => x.id === 1002);
+    for (const t of (r && r.condition.excludedTabIds) || []) docOut.add(t);
+  } catch (e) { /* none yet */ }
+})();
+function docFocus(d) {
+  if (!d || typeof d !== "object" || !("focus" in d)) return docChain;
+  docWant = !!d.focus;
+  return docRule();
+}
+// Puts the rules in line with focus and the tabs left out; resolves once Chrome has them.
+function docRule() {
+  docChain = docChain.then(async () => {
+    if (docWant === null) return;
+    const add = docWant ? docRules([...docOut].sort((a, b) => a - b)) : [];
+    const key = JSON.stringify(add);
+    if (key === docDone) return;
+    try {
+      await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: DOC_RULES, addRules: add });
+      const first = docDone === null;
+      docDone = key;
+      if (first || !add.length || !docOut.size) diag("docs redirect: " + (add.length ? "on" + (docOut.size ? ", " + docOut.size + " tab(s) with the toolbar left out" : "") : "off"));
+    } catch (e) {
+      docDone = null;
+      try { await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: DOC_RULES }); } catch (e2) { /* */ }
+      diag("docs redirect: failed, left out: " + errText(e), true);
+    }
+  });
+  return docChain;
 }
 prepaintFromStore();
 
 chrome.webNavigation.onCommitted.addListener((d) => {
   if (d.frameId === 0) toolbarShown.delete(d.tabId);
 });
-chrome.tabs.onRemoved.addListener((tab) => { toolbarShown.delete(tab); navs.delete(tab); });
+chrome.tabs.onRemoved.addListener((tab) => {
+  toolbarShown.delete(tab); navs.delete(tab);
+  if (docOut.delete(tab)) docRule();
+});
 
 // This add-on's first start in a browser session (session storage is new at a browser's start,
 // and after an add-on update or reload). Not onStartup's word alone: QA, AD.

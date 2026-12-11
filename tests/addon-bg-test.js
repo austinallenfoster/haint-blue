@@ -59,7 +59,42 @@ const chrome = {
   webNavigation: Object.fromEntries(["onBeforeNavigate", "onCommitted", "onCompleted", "onErrorOccurred", "onHistoryStateUpdated",
                                      "onCreatedNavigationTarget"].map((n) => [n, event(n)])),
   storage: { session: store(), local: store() },
+  declarativeNetRequest: dnr(),
 };
+// Session rules as Chrome keeps them (ids unique; tabIds/excludedTabIds are session-only, which
+// these are), and which one a main-frame request in a tab meets: the highest priority, allow before
+// redirect at equal priority; regexSubstitution's \1-\9 (RE2 here is plain enough for JS's RegExp).
+function dnr() {
+  const rules = new Map();
+  const api = {
+    rules, fail: null,
+    getSessionRules: async () => [...rules.values()].map((r) => JSON.parse(JSON.stringify(r))),
+    updateSessionRules: async ({ removeRuleIds = [], addRules = [] }) => {
+      if (api.fail && addRules.length) throw new Error(api.fail);
+      const next = new Map(rules);
+      for (const id of removeRuleIds) next.delete(id);
+      for (const r of addRules) {
+        if (next.has(r.id)) throw new Error("Rule with id " + r.id + " already exists");
+        if (r.condition.excludedTabIds && !r.condition.excludedTabIds.length) throw new Error("empty excludedTabIds");
+        new RegExp(r.condition.regexFilter);
+        next.set(r.id, JSON.parse(JSON.stringify(r)));
+      }
+      rules.clear(); for (const [k, v] of next) rules.set(k, v);
+    },
+    // Where a top-level request for `url` in `tab` goes (null: untouched).
+    route(url, tab) {
+      const hits = [...rules.values()].filter((r) => r.condition.resourceTypes.includes("main_frame")
+        && !(r.condition.excludedTabIds || []).includes(tab)
+        && new RegExp(r.condition.regexFilter, r.condition.isUrlFilterCaseSensitive ? "" : "i").test(url));
+      hits.sort((a, b) => (b.priority - a.priority) || ((a.action.type === "allow" ? 0 : 1) - (b.action.type === "allow" ? 0 : 1)));
+      const r = hits[0];
+      if (!r || r.action.type !== "redirect") return null;
+      const m = new RegExp(r.condition.regexFilter).exec(url);
+      return url.slice(0, m.index) + r.action.redirect.regexSubstitution.replace(/\\(\d)/g, (_, i) => m[+i] || "") + url.slice(m.index + m[0].length);
+    },
+  };
+  return api;
+}
 // Registered content scripts as Chrome keeps them: ids must be new to register and known to
 // unregister, and every file must exist in the add-on (Chrome refuses the call otherwise).
 function registry() {
@@ -274,6 +309,95 @@ function ask(msg) {
     await new Promise((ok) => setTimeout(ok, 50));
     check(w4 && w4.on === false && !sent.some((b) => b.event === "worker" && /^probe/.test(b.line)),
           `later in a session: the probe window is shut and its lines dropped (${JSON.stringify(w4)})`);
+  }
+
+  // Docs documents straight into the minimal editor while focus mode is on (QA, AD on 1.81.28): a
+  // session rule redirects /edit before it commits, to the address docsGo hops to; tabs with the
+  // toolbar shown are left out; the rule is in before a look answer or a look-changed note goes out.
+  {
+    const d5 = dnr(), sent5 = [], told5 = [], mine = [], local5 = store();
+    let panel = { look: "dark", focus: true, stamp: "dark/on" }, wait5 = [];
+    const fetch5 = (url, opts = {}) => {
+      const u = new URL(url);
+      if (opts.body) sent5.push(JSON.parse(opts.body));
+      if (u.pathname !== "/api/look") return Promise.resolve({ ok: true, json: () => Promise.resolve({ ok: true }) });
+      const answer = () => ({ json: () => Promise.resolve({ ...panel }) });
+      if (u.searchParams.get("wait") === panel.stamp) return new Promise((ok) => wait5.push(() => ok(answer())));
+      return Promise.resolve(answer());
+    };
+    const on5 = {};
+    const chrome5 = { ...chrome, declarativeNetRequest: d5, storage: { session: store(), local: local5 },
+      scripting: { executeScript: async () => [], ...registry() },
+      runtime: { ...chrome.runtime, onMessage: { addListener: (f) => mine.push(f) } },
+      tabs: { ...chrome.tabs, query: async () => [{ id: 7 }], onRemoved: { addListener: (f) => { on5.removed = f; } },
+              sendMessage: async (id, m) => { told5.push([id, m && m.q, d5.rules.size]); } } };
+    vm.runInNewContext(src, { chrome: chrome5, fetch: fetch5, console, setTimeout, clearTimeout, URL, Date, JSON, Promise });
+    const ask5 = (m, tab) => new Promise((ok) => { for (const f of mine) f(m, { tab: { id: tab } }, (v) => ok([v, d5.rules.size, [...d5.rules.values()]])); setTimeout(() => ok([undefined]), 500); });
+    const [r5, size5] = await ask5({ q: "look" }, 7);
+    check(r5 && r5.focus === true && size5 === 3, `focus on: the redirect is in before the look answer goes to the page (${size5} rules)`);
+    // Where documents go: the same address as look.js's docsGo, from every way into /edit.
+    const docsGo = (href) => { const u = new URL(href); u.pathname = u.pathname.replace(/\/edit$/, "/view"); u.searchParams.set("rm", "minimal"); return u.href; };
+    const D = "https://docs.google.com/document/";
+    for (const url of [D + "d/1AbC-x_9/edit", D + "d/1AbC-x_9/edit?usp=drive_web", D + "u/1/d/1AbC-x_9/edit?tab=t.0",
+                       D + "d/1AbC-x_9/edit?usp=drive_web&ouid=123&tab=t.0", D + "d/1AbC-x_9/edit?form=1"]) {
+      const got = d5.route(url, 8);
+      check(got === docsGo(url), `${url.slice(34)} -> ${got && got.slice(34)} (docsGo: ${docsGo(url).slice(34)})`);
+    }
+    check(d5.route(D + "u/1/d/1AbC-x_9/edit?tab=t.0#heading=h.abc", 8) === D + "u/1/d/1AbC-x_9/view?tab=t.0&rm=minimal#heading=h.abc",
+          "a heading link keeps its place (a redirect drops the fragment unless the rule carries it: copy_fragment=false)");
+    for (const url of [D + "u/0/", D + "d/1AbC-x_9/edit?rm=demo", D + "d/1AbC-x_9/edit?usp=x&rm=embedded", D + "d/1AbC-x_9/editor",
+                       D + "d/1AbC-x_9/view?rm=minimal", D + "d/1AbC-x_9/view", "https://docs.google.com/spreadsheets/d/1AbC/edit", D + "d/1AbC-x_9/EDIT",
+                       "https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fdocs.google.com%2Fdocument%2Fd%2Fx%2Fedit"])
+      check(d5.route(url, 8) === null, `left alone: ${url.replace("https://", "")}`);
+    // The ghost: the toolbar back in tab 7. The page hears back only once tab 7 is out of the rule.
+    const [t5, , rulesAt] = await ask5({ q: "toolbar", show: true }, 7);
+    check(t5 && t5.ok && rulesAt.filter((r) => r.action.type === "redirect").every((r) => r.condition.excludedTabIds.join() === "7"),
+          `toolbar shown in tab 7: the page's answer comes after the rule leaves tab 7 out (${JSON.stringify(rulesAt.map((r) => r.condition.excludedTabIds))})`);
+    check(d5.route(D + "d/1AbC-x_9/edit", 7) === null && d5.route(D + "d/1AbC-x_9/edit", 8) !== null, "tab 7's /edit goes through; other tabs' still redirected");
+    await ask5({ q: "toolbar", show: true }, 8);
+    on5.removed(8);
+    await new Promise((ok) => setTimeout(ok, 50));
+    check([...d5.rules.values()].filter((r) => r.action.type === "redirect").every((r) => r.condition.excludedTabIds.join() === "7"), "a closed tab is let go");
+    await ask5({ q: "toolbar", show: false }, 7);
+    check([...d5.rules.values()].every((r) => !r.condition.excludedTabIds) && d5.route(D + "d/1AbC-x_9/edit", 7) !== null, "focus mode back in tab 7: redirected again");
+    // Focus off from the panel: the rule leaves before any page is told the look changed.
+    await new Promise((ok) => setTimeout(ok, 1200));                    // (the watch starts after a second)
+    panel = { look: "dark", focus: false, stamp: "dark/off" };
+    const w = wait5; wait5 = []; for (const f of w) f();
+    await new Promise((ok) => setTimeout(ok, 100));
+    check(told5.length > 0 && told5.every(([, q, n]) => q === "look-changed" && n === 0), `focus off: the redirect is out before pages are told (${JSON.stringify(told5)})`);
+    const [r6, size6] = await ask5({ q: "look" }, 7);
+    check(r6 && r6.focus === false && size6 === 0, "and a look answer with focus off finds no redirect");
+    // A failure takes the rule out (docsGo alone, as before) and says so.
+    d5.fail = "Rule with id 1002 specifies an incorrect value for the \"regexFilter\" key.";
+    panel = { look: "dark", focus: true, stamp: "dark/on2" };
+    const [, size7] = await ask5({ q: "look" }, 7);
+    check(size7 === 0 && sent5.some((b) => b.event === "worker" && /^docs redirect: failed, left out: Rule with id 1002/.test(b.line)),
+          `a rule Chrome refuses: none in, and the journal says why (${JSON.stringify(sent5.filter((b) => b.event === "worker" && /^docs/.test(b.line)).map((b) => b.line))})`);
+    d5.fail = null;
+    const [, size8] = await ask5({ q: "look" }, 7);
+    check(size8 === 3, "and in again at the next answer once Chrome takes it");
+    // A new worker (the old one stopped; session rules last): the tabs left out are kept.
+    await ask5({ q: "toolbar", show: true }, 4);
+    const mine2 = [];
+    vm.runInNewContext(src, { chrome: { ...chrome5, runtime: { ...chrome.runtime, onMessage: { addListener: (f) => mine2.push(f) } } },
+      fetch: fetch5, console, setTimeout, clearTimeout, URL, Date, JSON, Promise });
+    await new Promise((ok) => { for (const f of mine2) f({ q: "toolbar", show: true }, { tab: { id: 6 } }, ok); });
+    check([...d5.rules.values()].filter((r) => r.action.type === "redirect").every((r) => r.condition.excludedTabIds.join() === "4,6"),
+          `a new worker keeps the tabs the rule left out (${JSON.stringify([...d5.rules.values()].map((r) => r.condition.excludedTabIds))})`);
+    // A browser restart or an add-on update (session rules gone): in from the last look at the start.
+    const d6 = dnr(), local6 = store();
+    await local6.set({ preLook: "dark/on" });
+    vm.runInNewContext(src, { chrome: { ...chrome, declarativeNetRequest: d6, storage: { session: store(), local: local6 }, scripting: { executeScript: async () => [], ...registry() } },
+      fetch: () => new Promise(() => {}), console, setTimeout, clearTimeout, URL, Date, JSON, Promise });
+    await new Promise((ok) => setTimeout(ok, 100));
+    check(d6.rules.size === 3, "after a restart or an update: the redirect in at the add-on's start, before any panel answer");
+    const d7 = dnr(), local7 = store();
+    await local7.set({ preLook: "dark/off" });
+    vm.runInNewContext(src, { chrome: { ...chrome, declarativeNetRequest: d7, storage: { session: store(), local: local7 }, scripting: { executeScript: async () => [], ...registry() } },
+      fetch: () => new Promise(() => {}), console, setTimeout, clearTimeout, URL, Date, JSON, Promise });
+    await new Promise((ok) => setTimeout(ok, 100));
+    check(d7.rules.size === 0, "and none when focus mode was off");
   }
 
   // An add-on update clears what it registered (Chrome): the new one registers the last look

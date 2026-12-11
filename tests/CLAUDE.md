@@ -15,6 +15,12 @@
 - `addon-update-e2e.py [browser]`: the look add-on across an update, in a real browser
   under a real force-install policy (needs sudo for the policy folder; ~5 min). CI runs it
   in `look-real.yml`.
+- `docs-open-test.py` (CI: `look-real.yml`; Xvfb, Playwright, ffmpeg): Docs' home page -> a
+  document, Dark, focus on, on a stand-in Docs over local HTTPS (`--host-resolver-rules`; no Google),
+  filmed: no /edit request, no white frame, the ghost and focus off reach /edit and stay. Its
+  document pages hold their body back (no body, nothing contentful: Blink holds the first frame, as
+  on the 11"); with a body at once the ghost draws and the white never shows. 2.24 is the control.
+  Locally the browser needs `--no-proxy-server` (in the test) to reach the stand-in.
 - `addon-bg-test.js` (node): the add-on's real `bg.js` with a stand-in browser API: what it
   hands the page. `look-test.sh` fakes those replies, so a field `bg.js` drops passes it.
 - `writer-lab.sh` (CI, Debian 13 container, sway headless): crashes Writer with another

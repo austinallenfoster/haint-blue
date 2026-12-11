@@ -2,7 +2,7 @@ name: Look on the real apps
 on:
   push:
     branches: ["test/**"]
-    paths: ["assets/paper-ext/**", "tests/look-real.py", "tests/look-tabs.py", "tests/look-film.py", "tests/addon-update-e2e.py",
+    paths: ["assets/paper-ext/**", "tests/look-real.py", "tests/look-tabs.py", "tests/look-film.py", "tests/addon-update-e2e.py", "tests/docs-open-test.py",
             "package/usr/lib/carrel/bin/carrel-addon-ready", ".github/workflows/look-real.yml"]
   workflow_dispatch:
 permissions:
@@ -31,10 +31,21 @@ jobs:
           xvfb-run -a -s "-screen 0 1600x1100x24" python3 tests/look-film.py look-real/film /tmp/control/assets/paper-ext 2>&1 | tee look-film.log
           exit ${PIPESTATUS[0]}
         shell: bash
+      # Docs' home page -> a document, Dark, focus on, on a stand-in Docs (QA, AD on 1.81.28: the 11"'s
+      # white). Add-on 2.24 (1.81.28) is filmed first as the control.
+      - if: always()
+        name: A document from Docs' home page, filmed
+        run: |
+          command -v ffmpeg >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q ffmpeg; }
+          git fetch -q --depth=1 origin 9034a363585fcc83362fab53ad95315ff71b16ab
+          mkdir -p /tmp/control224 && git archive FETCH_HEAD assets/paper-ext | tar -x -C /tmp/control224
+          xvfb-run -a -s "-screen 0 1280x900x24" python3 tests/docs-open-test.py look-real/docs-open /tmp/control224/assets/paper-ext 2>&1 | tee docs-open.log
+          exit ${PIPESTATUS[0]}
+        shell: bash
       - if: always()
         name: Keep the pictures (branch look-results)
         run: |
-          mkdir -p /tmp/res && cp -r look-real look-real.log look-tabs.log look-film.log /tmp/res/ 2>/dev/null || true
+          mkdir -p /tmp/res && cp -r look-real look-real.log look-tabs.log look-film.log docs-open.log /tmp/res/ 2>/dev/null || true
           cd /tmp/res && git init -q && git checkout -q -b look-results
           git -c user.name=ci -c user.email=ci@localhost add -A
           git -c user.name=ci -c user.email=ci@localhost commit -q -m "look-real ${GITHUB_SHA::7}"
