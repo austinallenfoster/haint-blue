@@ -19,7 +19,11 @@ move what stops being current there.
   logged `pre none, html none` on pages the nav lines put under pre-doc: look.js (a manifest script)
   runs before Chrome adds the registered pre-paint CSS. Now it reads again as the parser builds the
   page (`; at <ms>: pre <file>, html <colour>`), until a pre file shows, the mark or a frame
-  (`look-test.sh` start-late, fails on 2.23). CI: see "Next".
+  (`look-test.sh` start-late, fails on 2.23). Haint Blue CI 48838083267 (0e002a1): every job green
+  but macapp: no macOS runner in 15 min (cancelled, no steps), as on 1.81.27; rerun queued at the end
+  of this chat, release waits on it. Look on the real apps 48838083244 green. Out as a test release.
+  **On the real image (both VMs, Paper, focus on): pre none at look.js's start, then pre paper-desk,
+  html #e3e3e3 1-8 ms later, before the mark**: pre-doc is in on both pages. /edit left with no frame.
 - 1.81.27 (add-on 2.23): Haint Blue CI 48833187520 green but macapp (cancelled: no macOS runner in
   15 min, no steps; release skipped); Look on the real apps 48833187341 green. Its preview went out.
   Both VMs (Paper, focus on, signed out): /edit left 150-170 ms in with no frame (`raf -`, paint
@@ -121,7 +125,8 @@ Current facts only; each version's checks are in `docs/history.md`.
    8fd32d84: its own Mac app run 48625453995 never got a runner, but 1.81.26's CI macapp job ran
    that code green, screen `9-out-of-date`). `ops/r2-prune` reruns it (only with Austin's yes).
    Next time a shipped file changes, raise the version.
-1. **Next: CI on 1.81.28 (the macapp job may need a rerun if no macOS runner comes), then Austin on the 11":** update, restart, within 3 minutes open a document
+1. **Next: check 48838083267's macapp rerun (green = 1.81.28 ready; if macOS runners stay
+   unavailable, tell Austin: it's GitHub's queue, not the code). Austin can test the probe now: on the 11":** update, restart, within 3 minutes open a document
    from Docs' home page (Dark, focus on, signed in; film it), then send
    `sudo journalctl -b -u carrel-panel -o cat | grep 'look add-on'`. Read the `probe` lines (two per
    open: edit, then minimal): QA's verdict (a) the white comes after `mark` and before `parts`, the
