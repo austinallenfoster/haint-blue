@@ -6,7 +6,7 @@
 #   - <keep>: the build just uploaded (macapp.yml rebuilds its app; sources.yml reads its image),
 #   - the newest final release (GitHub's "latest" release), so its own folder stays whole.
 # An older final's .dmg asks haintblue.app/api/image for its own version, gets no_such_version
-# (404), and the app says it's out of date and to download the newest one (since 1.81.25's app).
+# (404), and the app says it's out of date and to download the newest one (since the second 1.81.24 .dmg, Mac app run 48625453995's commit 8fd32d84).
 # latest/ (what the website hands out) and anything not named releases/v<v>/ are never touched.
 # If GitHub can't say which release is the newest final, nothing is deleted.
 #
