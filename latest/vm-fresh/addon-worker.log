@@ -1,12 +1,12 @@
-carrel-panel: look add-on 2.23 worker: browser start: onStartup fired
-carrel-panel: look add-on 2.23 worker: worker: first start in this browser session (a browser start, or the add-on updated)
-carrel-panel: look add-on 2.23 worker: pre-paint paper/on: registered: pre-doc, pre-frame, pre-top
-carrel-panel: look add-on 2.23 worker: nav tab 1078931176: same page, history -> accounts.google.com/*/signin/identifier?continue&followup&ltmpl&osid&passive&service
-carrel-panel: look add-on 2.23 worker: nav tab 1078931176: docs.google.com/document/u/*/ -> accounts.google.com/*/signin/identifier?continue&followup&ltmpl&osid&passive&service (start_page; server_redirect) pre: pre-top; start->commit 349 ms, commit->complete 534 ms
-carrel-panel: look add-on 2.23: 1 app page open 10 s after the browser's start; all run its script
-carrel-panel: look add-on 2.23 worker: nav tab 1078931178: docs.google.com/document/d/*/edit (start_page) pre: pre-doc; start->commit 402 ms, commit->next navigation 50 ms
-carrel-panel: look add-on 2.23 worker: nav tab 1078931178: docs.google.com/document/d/*/edit error net::ERR_ABORTED
-carrel-panel: look add-on 2.23 worker: probe tab 1078931178: edit: pre none, html none; start 424, raf -, mark 452, parts -, docs -, left at 607; light: not checked (paper)
-carrel-panel: look add-on 2.23 worker: nav tab 1078931178: same page, history -> docs.google.com/document/d/*/view?rm=minimal&tab
-carrel-panel: look add-on 2.23 worker: probe tab 1078931178: minimal: pre none, html none; start 213, raf 411, mark 251, parts 411, docs 942; light: not checked (paper)
-carrel-panel: look add-on 2.23 worker: nav tab 1078931178: docs.google.com/document/d/*/view?rm=minimal (link; client_redirect) pre: pre-doc; start->commit 188 ms, commit->complete 2768 ms
+carrel-panel: look add-on 2.24 worker: browser start: onStartup fired
+carrel-panel: look add-on 2.24 worker: worker: first start in this browser session (a browser start, or the add-on updated)
+carrel-panel: look add-on 2.24 worker: pre-paint paper/on: registered: pre-doc, pre-frame, pre-top
+carrel-panel: look add-on 2.24 worker: nav tab 1126278093: same page, history -> accounts.google.com/*/signin/identifier?continue&followup&ltmpl&osid&passive&service
+carrel-panel: look add-on 2.24 worker: nav tab 1126278093: docs.google.com/document/u/*/ -> accounts.google.com/*/signin/identifier?continue&followup&ltmpl&osid&passive&service (start_page; server_redirect) pre: pre-top; start->commit 399 ms, commit->complete 876 ms
+carrel-panel: look add-on 2.24: 1 app page open 10 s after the browser's start; all run its script
+carrel-panel: look add-on 2.24 worker: nav tab 1126278095: docs.google.com/document/d/*/edit (start_page) pre: pre-doc; start->commit 328 ms, commit->next navigation 44 ms
+carrel-panel: look add-on 2.24 worker: nav tab 1126278095: docs.google.com/document/d/*/edit error net::ERR_ABORTED
+carrel-panel: look add-on 2.24 worker: probe tab 1126278095: edit: pre none, html none; at 350: pre paper-desk, html #e3e3e3; start 349, raf -, mark 367, parts -, docs -, left at 461; light: not checked (paper)
+carrel-panel: look add-on 2.24 worker: nav tab 1126278095: same page, history -> docs.google.com/document/d/*/view?rm=minimal&tab
+carrel-panel: look add-on 2.24 worker: probe tab 1126278095: minimal: pre none, html none; at 119: pre paper-desk, html #e3e3e3; start 119, raf 315, mark 137, parts 315, docs 810; light: not checked (paper)
+carrel-panel: look add-on 2.24 worker: nav tab 1126278095: docs.google.com/document/d/*/view?rm=minimal (link; client_redirect) pre: pre-doc; start->commit 116 ms, commit->complete 2696 ms
