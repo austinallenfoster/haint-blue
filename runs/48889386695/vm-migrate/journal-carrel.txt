@@ -1,0 +1,28 @@
+Dec 11 22:49:42 carrel-test systemd[1]: Started carrel-panel.service - Haint Blue panel (Wi-Fi, Bluetooth, paper mode, shut down) on 127.0.0.1:8099.
+Dec 11 22:49:43 carrel-test systemd[1]: Starting greetd.service - Greeter daemon...
+Dec 11 22:49:43 carrel-test systemd[1]: Started greetd.service - Greeter daemon.
+Dec 11 22:49:43 carrel-test greetd[841]: pam_unix(greetd:session): session opened for user writer(uid=1001) by writer(uid=0)
+Dec 11 22:49:45 carrel-test python3[734]: carrel-panel: look add-on 2.25 worker: browser start: onStartup fired
+Dec 11 22:49:45 carrel-test python3[734]: carrel-panel: look add-on 2.25 worker: worker: first start in this browser session (a browser start, or the add-on updated)
+Dec 11 22:49:45 carrel-test python3[734]: carrel-panel: look add-on 2.25 worker: docs redirect: on
+Dec 11 22:49:45 carrel-test python3[734]: carrel-panel: look add-on 2.25 worker: pre-paint paper/on: registered: pre-doc, pre-frame, pre-top
+Dec 11 22:49:46 carrel-test python3[734]: carrel-panel: look add-on 2.25 worker: nav tab 41937651: same page, history -> accounts.google.com/*/signin/identifier?continue&followup&ltmpl&osid&passive&service
+Dec 11 22:49:46 carrel-test python3[734]: carrel-panel: look add-on 2.25 worker: nav tab 41937651: docs.google.com/document/u/*/ -> accounts.google.com/*/signin/identifier?continue&followup&ltmpl&osid&passive&service (start_page; server_redirect) pre: pre-top; start->commit 414 ms, commit->complete 811 ms
+Dec 11 22:49:55 carrel-test python3[734]: carrel-panel: look add-on 2.25: 1 app page open 10 s after the browser's start; all run its script
+Dec 11 22:50:26 carrel-test systemd[1]: Stopping greetd.service - Greeter daemon...
+Dec 11 22:50:26 carrel-test systemd[1]: greetd.service: Deactivated successfully.
+Dec 11 22:50:26 carrel-test systemd[1]: Stopped greetd.service - Greeter daemon.
+Dec 11 22:50:26 carrel-test systemd[1]: Starting greetd.service - Greeter daemon...
+Dec 11 22:50:26 carrel-test systemd[1]: Started greetd.service - Greeter daemon.
+Dec 11 22:50:26 carrel-test greetd[2275]: pam_unix(greetd-greeter:session): session opened for user writer(uid=1001) by writer(uid=0)
+Dec 11 22:50:27 carrel-test python3[734]: carrel-panel: look add-on 2.25 worker: browser start: onStartup fired
+Dec 11 22:50:27 carrel-test python3[734]: carrel-panel: look add-on 2.25 worker: docs redirect: on
+Dec 11 22:50:27 carrel-test python3[734]: carrel-panel: look add-on 2.25 worker: worker: first start in this browser session (a browser start, or the add-on updated)
+Dec 11 22:50:27 carrel-test python3[734]: carrel-panel: look add-on 2.25 worker: pre-paint paper/on: registered: pre-doc, pre-frame, pre-top
+Dec 11 22:50:28 carrel-test python3[734]: carrel-panel: look add-on 2.25 worker: nav tab 41937703: same page, history -> accounts.google.com/*/signin/identifier?continue&followup&ltmpl&osid&passive&service
+Dec 11 22:50:28 carrel-test python3[734]: carrel-panel: look add-on 2.25 worker: nav tab 41937703: docs.google.com/document/u/*/ -> accounts.google.com/*/signin/identifier?continue&followup&ltmpl&osid&passive&service (start_page; server_redirect) pre: pre-top; start->commit 363 ms, commit->complete 464 ms
+Dec 11 22:50:37 carrel-test python3[734]: carrel-panel: look add-on 2.25: 1 app page open 10 s after the browser's start; all run its script
+Dec 11 22:51:13 carrel-test python3[734]: carrel-panel: look add-on 2.25 worker: nav tab 41937705: same page, history -> docs.google.com/document/d/*/view?rm=minimal&tab
+Dec 11 22:51:15 carrel-test python3[734]: carrel-panel: look add-on 2.25 worker: probe tab 41937705: minimal: pre none, html none; at 363: pre paper-desk, html #e3e3e3; start 361, raf 551, mark 421, parts 551, docs 1135
+Dec 11 22:51:15 carrel-test python3[734]: carrel-panel: look add-on 2.25 worker: probe tab 41937705: minimal: light: not checked (paper)
+Dec 11 22:51:15 carrel-test python3[734]: carrel-panel: look add-on 2.25 worker: nav tab 41937705: docs.google.com/document/d/*/edit -> docs.google.com/document/d/*/view?rm=minimal (start_page; server_redirect) pre: pre-doc; start->commit 332 ms, commit->complete 2780 ms

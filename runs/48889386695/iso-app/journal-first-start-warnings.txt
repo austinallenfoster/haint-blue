@@ -1,0 +1,16 @@
+Dec 11 22:41:26 haintblue kernel: Speculative Return Stack Overflow: IBPB-extending microcode not applied!
+Dec 11 22:41:26 haintblue kernel: Speculative Return Stack Overflow: WARNING: See https://kernel.org/doc/html/latest/admin-guide/hw-vuln/srso.html for mitigation options.
+Dec 11 22:41:26 haintblue kernel: amd_pstate: the _CPC object is not present in SBIOS or ACPI disabled
+Dec 11 22:41:26 haintblue kernel: ata1.00: Model 'QEMU HARDDISK', rev '2.5+', applying quirks: bridgeok
+Dec 11 22:41:26 haintblue kernel: ata1.00: LPM support broken, forcing max_power
+Dec 11 22:41:26 haintblue kernel: ata1.00: LPM support broken, forcing max_power
+Dec 11 22:41:37 haintblue kernel: kauditd_printk_skb: 96 callbacks suppressed
+Dec 11 22:41:37 haintblue systemd[1]: mbpfan.service: Failed with result 'exit-code'.
+Dec 11 22:41:38 haintblue systemd[1]: mbpfan.service: Failed with result 'exit-code'.
+Dec 11 22:41:39 haintblue kernel: device-mapper: core: CONFIG_IMA_DISABLE_HTABLE is disabled. Duplicate IMA measurements will not be recorded in the IMA log.
+Dec 11 22:41:39 haintblue systemd[1]: mbpfan.service: Failed with result 'exit-code'.
+Dec 11 22:41:40 haintblue systemd[1]: mbpfan.service: Failed with result 'exit-code'.
+Dec 11 22:41:42 haintblue systemd[1]: mbpfan.service: Failed with result 'exit-code'.
+Dec 11 22:41:43 haintblue systemd[1]: mbpfan.service: Start request repeated too quickly.
+Dec 11 22:41:43 haintblue systemd[1]: mbpfan.service: Failed with result 'exit-code'.
+Dec 11 22:41:43 haintblue systemd[1]: Failed to start mbpfan.service - A fan manager daemon for MacBook Pro.
