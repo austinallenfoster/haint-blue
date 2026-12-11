@@ -929,6 +929,21 @@
     };
     const hexText = (v) => (v ? "#" + v.map((x) => Math.round(x).toString(16).padStart(2, "0")).join("") : "none");
     probeT.html = hexText(hex(hcs.backgroundColor));
+    // The registered pre-paint CSS goes in after this manifest script (1.81.27's VMs: "pre none,
+    // html none" on pages the nav lines put under pre-doc), still before the page is parsed: read
+    // again as the parser builds the page, until a pre file shows, html is marked or a frame comes.
+    let again = "", mo = null;
+    if (probeT.pre === "none") {
+      mo = new MutationObserver(() => {
+        const at = Math.round(performance.now());
+        if (document.documentElement.hasAttribute("data-haint-look")) { again = "; at " + at + ": marked"; mo.disconnect(); return; }
+        const c = getComputedStyle(document.documentElement), pre = c.getPropertyValue("--haint-pre").trim() || "none";
+        again = "; at " + at + ": pre " + pre + ", html " + hexText(hex(c.backgroundColor));
+        if (pre !== "none") mo.disconnect();
+      });
+      mo.observe(document, { childList: true, subtree: true });
+    }
+    probeT.again = () => again;
     // The look's filters as numbers (the feColorMatrix steps above, on sRGB 0..1; opaque colours).
     const mat = (m, v) => [0, 1, 2, 3].map((r) => m[r * 5] * v[0] + m[r * 5 + 1] * v[1] + m[r * 5 + 2] * v[2] + m[r * 5 + 4]);
     const clamp = (x) => Math.min(1, Math.max(0, x));
@@ -964,7 +979,7 @@
       if (!on || sent) return;
       const now = Math.round(performance.now());
       frames++;
-      if (probeT.raf === undefined) probeT.raf = now;
+      if (probeT.raf === undefined) { probeT.raf = now; if (mo) mo.disconnect(); }
       if (contentAt === null) {
         const d = document.querySelector("#docs-editor, .kix-appview-editor");
         const r = d && d.getBoundingClientRect();
@@ -1006,7 +1021,7 @@
         for (const [p, n, c, f] of first.hits) { const k = n + " " + c + " " + f; by.set(k, (by.get(k) || []).concat(p)); }
         light += ", first at " + first.t + " (" + (first.marked ? "marked" : "unmarked") + "): " + [...by].slice(0, 3).map(([k, ps]) => ps.join(",") + " " + k).join("; ") + (by.size > 3 ? "; +" + (by.size - 3) : "");
       }
-      send({ q: "probe", line: (docsMinimal() ? "minimal" : "edit") + ": pre " + probeT.pre + ", html " + probeT.html + "; start " + probeT.start
+      send({ q: "probe", line: (docsMinimal() ? "minimal" : "edit") + ": pre " + probeT.pre + ", html " + probeT.html + probeT.again() + "; start " + probeT.start
         + ", raf " + t("raf") + ", mark " + t("mark") + ", parts " + t("parts") + ", docs " + t("docs") + why + "; " + light });
     }
     // The /edit page focus mode leaves within ~100 ms: say what it saw as it goes.

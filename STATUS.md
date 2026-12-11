@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-11 (1.81.27). Short and current: what's released, verified, open, waiting. A new
+Updated 2026-12-11 (1.81.28). Short and current: what's released, verified, open, waiting. A new
 session starts here (with `CLAUDE.md`, and `docs/ARCHITECTURE.md` for structural work). Older
 version notes, past checks and research: `docs/history.md`. Keep this file about 100 lines:
 move what stops being current there.
@@ -15,7 +15,16 @@ move what stops being current there.
 ## Versions
 
 - `main`: **1.66** (official, on R2 `latest/`). Customers update from 1.7.
-- `test/next`: **1.81.27** (add-on 2.23), QA on 1.81.26 (AD's leads 1-3 ruled out on the 11":
+- `test/next`: **1.81.28** (add-on 2.24): 1.81.27 plus the probe's pre reading fixed. 1.81.27's VMs
+  logged `pre none, html none` on pages the nav lines put under pre-doc: look.js (a manifest script)
+  runs before Chrome adds the registered pre-paint CSS. Now it reads again as the parser builds the
+  page (`; at <ms>: pre <file>, html <colour>`), until a pre file shows, the mark or a frame
+  (`look-test.sh` start-late, fails on 2.23). CI: see "Next".
+- 1.81.27 (add-on 2.23): Haint Blue CI 48833187520 green but macapp (cancelled: no macOS runner in
+  15 min, no steps; release skipped); Look on the real apps 48833187341 green. Its preview went out.
+  Both VMs (Paper, focus on, signed out): /edit left 150-170 ms in with no frame (`raf -`, paint
+  holding), the minimal page marked before its first frame, Docs' content ~330-530 ms after that.
+  QA on 1.81.26 (AD's leads 1-3 ruled out on the 11":
   pre-doc on both pages of the open, white still; it's the document page's own first paint).
   Diagnostics only: look.js's start-of-page probe on Docs' document pages (`probe tab N: edit|minimal:
   …` worker lines, inside the 3-min window): pre-paint file in at document_start (`--haint-pre`),
@@ -23,7 +32,7 @@ move what stops being current there.
   frame where one of 5 points would show light in Dark, naming the element (marked? filtered?).
   Samples until Docs' content + 1.5 s (5 s cap), and on pagehide (the /edit page). AE: nav lines
   name other hosts as `host/...` (path detail only on docs/accounts/www.google.com). Tests:
-  `look-test.sh` start-white/start-clean, `addon-bg-test.js` (each fails on 2.22, run here).
+  `look-test.sh` start-white/start-clean/start-late, `addon-bg-test.js` (each fails on 2.22, run here).
   CI: see "Next".
 - 1.81.26 (add-on 2.22): **green**: Haint Blue CI 48722081953 and Look on the
   real apps 48722081864, both on 29e408c. Both VMs' `addon-worker.log`: onStartup fired; pre-paint
@@ -112,7 +121,7 @@ Current facts only; each version's checks are in `docs/history.md`.
    8fd32d84: its own Mac app run 48625453995 never got a runner, but 1.81.26's CI macapp job ran
    that code green, screen `9-out-of-date`). `ops/r2-prune` reruns it (only with Austin's yes).
    Next time a shipped file changes, raise the version.
-1. **Next: CI on 1.81.27, then Austin on the 11":** update, restart, within 3 minutes open a document
+1. **Next: CI on 1.81.28 (the macapp job may need a rerun if no macOS runner comes), then Austin on the 11":** update, restart, within 3 minutes open a document
    from Docs' home page (Dark, focus on, signed in; film it), then send
    `sudo journalctl -b -u carrel-panel -o cat | grep 'look add-on'`. Read the `probe` lines (two per
    open: edit, then minimal): QA's verdict (a) the white comes after `mark` and before `parts`, the

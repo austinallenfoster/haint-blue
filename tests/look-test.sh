@@ -599,11 +599,15 @@ desk_run desk-hop-in "" "M s300=$D answer=$D editor=$D kix=$D steps=$D left=E:$D
 # where a sampled point would show light, naming the element there. Here a white part painted before
 # look.js marks html (the look's answer held back 1 s): the probe names it, unmarked and unfiltered;
 # then it's filtered dark. Control: the same page with no white part shows no light.
-start_page() {   # name, white part (1 or "")
+# start-late: the pre-paint CSS goes in after look.js (as Chrome adds registered CSS after the manifest's
+# script: 1.81.27's VMs read "pre none"), read again at the parser's first change.
+start_page() {   # name, white part (1 or ""), pre-paint file after look.js (1 or "")
+  local pre='<link rel="stylesheet" href="'"$PWD"'/assets/paper-ext/pre/dark-desk.css">' late=""
+  if [[ -n ${3:-} ]]; then pre=""; late="<style>$(cat assets/paper-ext/pre/dark-desk.css)</style>"; fi
   cat > "$T/$1.html" <<HTML
 <!doctype html><html style="background:#ffffff"><head>
 <meta http-equiv="Content-Security-Policy" content="require-trusted-types-for 'script'">
-<link rel="stylesheet" href="$PWD/assets/paper-ext/pre/dark-desk.css">
+$pre
 <script>
 window.__haintHost = "docs.google.com"; window.__haintPath = "/document/d/test/view";
 window.__haintRaf = (f) => setTimeout(f, 16);   // (virtual time gives almost no frames)
@@ -611,11 +615,11 @@ let line = "none";
 window.chrome = { runtime: { lastError: null, getURL: (p) => p,
   sendMessage: (m, cb) => { if (m.q === "probe") line = m.line;
     setTimeout(() => cb && cb(m.q === "look" ? { look: "dark", focus: true, toolbar: false } : m.q === "probe-window" ? { on: true } : { ok: true }), m.q === "look" ? 1000 : 0); } } };
-</script><script src="${LOOKJS:-$PWD/assets/paper-ext/look.js}"></script></head>
+</script><script src="${LOOKJS:-$PWD/assets/paper-ext/look.js}"></script>$late</head>
 <body style="margin:0">${2:+<div class="fake-sheet" style="position:absolute;left:0;top:0;width:800px;height:800px;background:#fff"></div>}
 <div id="docs-editor-container"><div id="docs-editor" style="height:300px"></div></div><pre id="out" style="position:absolute;top:780px"></pre>
 <script>setTimeout(() => { document.getElementById("out").textContent = "START " + line.replace(/start [0-9]+, raf [0-9]+, mark [0-9]+, parts [0-9]+, docs [0-9]+/, "times")
-  .replace(/[0-9]+ of [0-9]+ frames, first at [0-9]+/, "N of M frames, first at T").replace(/none in [0-9]+ frames/, "none in M frames"); }, 4500);</script></body></html>
+  .replace(/[0-9]+ of [0-9]+ frames, first at [0-9]+/, "N of M frames, first at T").replace(/none in [0-9]+ frames/, "none in M frames").replace(/; at [0-9]+:/, "; at T:"); }, 4500);</script></body></html>
 HTML
 }
 start_run() {   # name, expected
@@ -628,6 +632,8 @@ start_page start-white 1
 start_run start-white "minimal: pre dark-desk, html #343434; times; light: N of M frames, first at T (unmarked): c,tl,tr,bl,br div.fake-sheet #ffffff unfiltered"
 start_page start-clean ""
 start_run start-clean "minimal: pre dark-desk, html #343434; times; light: none in M frames"
+start_page start-late "" 1
+start_run start-late "minimal: pre none, html #ffffff; at T: pre dark-desk, html #343434; times; light: none in M frames"
 
 # The keyholder's probe (QA, 1.81.14): with the panel's probe on, Alt+click shows what's under
 # the pointer and holds the click back; off, Alt+click is an ordinary click.
