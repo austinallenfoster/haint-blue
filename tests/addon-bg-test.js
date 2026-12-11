@@ -212,6 +212,14 @@ function ask(msg) {
         && navLines[5] === "nav tab 7: docs.google.com/document/d/*/view?rm=minimal (link; client_redirect) pre: pre-doc; start->commit 200 ms, commit->complete 400 ms",
         `a hop while /edit loads: both pages' lines (${JSON.stringify(navLines.slice(3))})`);
   check(!navLines.join(" ").match(/secret|1AbC|sharing|t\.0/), "no document id or query value in any line");
+  // look.js's start-of-page probe (QA, AD on 1.81.26): inside the first minutes, its line goes to the
+  // journal with the tab, and look.js is told to sample.
+  const win = await ask({ q: "probe-window" });
+  check(win && win.on === true, `the probe window is open in a session's first minutes (${JSON.stringify(win)})`);
+  await ask({ q: "probe", line: "minimal: pre dark-desk, html #343434; light: none in 9 frames\n" });
+  await new Promise((ok) => setTimeout(ok, 50));
+  check(lines().includes("probe tab 7: minimal: pre dark-desk, html #343434; light: none in 9 frames?"),
+        `the probe's line, one printable line, with its tab (${JSON.stringify(lines().filter((l) => l.startsWith("probe")))})`);
   // Later in the session: nothing.
   nav("onBeforeNavigate", { url: "https://docs.google.com/", timeStamp: t + 200000 });
   nav("onCommitted", { url: "https://docs.google.com/", timeStamp: t + 200100, transitionType: "link", transitionQualifiers: [] });
@@ -240,6 +248,22 @@ function ask(msg) {
     check(l3.some((l) => l.startsWith("worker: first start in this browser session")) && l3.some((l) => l.startsWith("browser start: no onStartup")),
           `and says onStartup didn't come (${JSON.stringify(l3)})`);
     check(sent.filter((b) => b.event === "start-pages").length === 1, "one start note a session");
+  }
+
+  // Past the session's first minutes: the probe window is shut and a probe line is dropped.
+  {
+    const sent = [], mine = [], session4 = store();
+    await session4.set({ sessionT0: Date.now() - 200000 });
+    const chrome4 = { ...chrome, runtime: { ...chrome.runtime, onMessage: { addListener: (f) => mine.push(f) } },
+                      storage: { session: session4, local: store() }, scripting: { ...chrome.scripting, ...registry() } };
+    vm.runInNewContext(src, { chrome: chrome4, console, setTimeout, clearTimeout, URL, Date, JSON, Promise,
+      fetch: (url, opts = {}) => { if (opts.body) sent.push(JSON.parse(opts.body)); return opts.method === "POST" ? Promise.resolve({ ok: true }) : new Promise(() => {}); } });
+    const ask4 = (m) => new Promise((ok) => { for (const f of mine) f(m, { tab: { id: 9 } }, ok); setTimeout(() => ok(undefined), 300); });
+    const w4 = await ask4({ q: "probe-window" });
+    await ask4({ q: "probe", line: "edit: late" });
+    await new Promise((ok) => setTimeout(ok, 50));
+    check(w4 && w4.on === false && !sent.some((b) => b.event === "worker" && /^probe/.test(b.line)),
+          `later in a session: the probe window is shut and its lines dropped (${JSON.stringify(w4)})`);
   }
 
   // An add-on update clears what it registered (Chrome): the new one registers the last look

@@ -728,7 +728,10 @@
   // marked in the same task as the look's own style, so no frame falls between the two.
   function mark(look) {
     const h = document.documentElement;
-    if (h && h.getAttribute("data-haint-look") !== look) h.setAttribute("data-haint-look", look);
+    if (h && h.getAttribute("data-haint-look") !== look) {
+      h.setAttribute("data-haint-look", look);
+      if (probeT && probeT.mark === undefined) probeT.mark = Math.round(performance.now());
+    }
   }
   // The look in, with html and body in bg, in one task (no frame between the style and the mark).
   function paint(look, bg) {
@@ -903,6 +906,116 @@
       }, at * 1000);
     }
   }
+  // The white opening a document on the 11" (QA, AD on 1.81.26: signed in, Dark, focus on; pre-doc
+  // registered and matching both pages, so the white is the document page's own first paint). One
+  // journal line per Docs document page load, for the first minutes after a browser session starts
+  // (bg.js keeps only those): (a) whether a pre-paint file is in at document_start (its
+  // --haint-pre marker) and html's colour then; (b) when, in ms from the navigation's start, html is
+  // marked, the look's filter reaches body's parts, the first frame, and Docs' first content; (c)
+  // every frame until 1.5 s after Docs' content shows (5 s at most), 5 points (the middle, and 25%
+  // in from each corner): the topmost element there with a background of its own, and whether it
+  // would show light (luma > 0.6 after the look's filter math, if a filter covers it). Element
+  // shapes only (tag, id and class names, `*` for any with digits): never text or document ids.
+  // For the cleanup before 2.0: goes, or stays within the window (QA's 5).
+  const probeT = DOCS_PAGE ? { start: Math.round(performance.now()) } : null;
+  if (probeT) {
+    const hcs = getComputedStyle(document.documentElement);
+    probeT.pre = hcs.getPropertyValue("--haint-pre").trim() || "none";
+    const hex = (c) => {
+      const m = /rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?/.exec(c || "");
+      if (!m) return null;
+      if (m[4] !== undefined && +m[4] === 0) return null;                  // transparent
+      return [+m[1], +m[2], +m[3]];
+    };
+    const hexText = (v) => (v ? "#" + v.map((x) => Math.round(x).toString(16).padStart(2, "0")).join("") : "none");
+    probeT.html = hexText(hex(hcs.backgroundColor));
+    // The look's filters as numbers (the feColorMatrix steps above, on sRGB 0..1; opaque colours).
+    const mat = (m, v) => [0, 1, 2, 3].map((r) => m[r * 5] * v[0] + m[r * 5 + 1] * v[1] + m[r * 5 + 2] * v[2] + m[r * 5 + 4]);
+    const clamp = (x) => Math.min(1, Math.max(0, x));
+    const GRAY = [0.1959, 0.6591, 0.0665, 0, 0.0784, 0.1959, 0.6591, 0.0665, 0, 0.0784, 0.1959, 0.6591, 0.0665, 0, 0.0784, 0, 0, 0, 1, 0];
+    const BLUE = [0.1351, 0.4544, 0.0459, 0, 0.0745, 0.1251, 0.4207, 0.0425, 0, 0.2902, 0.1167, 0.3927, 0.0396, 0, 0.3686, -2, -2, 4, 0, 0];
+    const DARK = [0.4362, -1.0868, -0.1094, 0, 0.88, -0.3238, -0.3268, -0.1094, 0, 0.88, -0.3238, -1.0868, 0.6506, 0, 0.88, 0, 0, 0, 1, 0];
+    function shown(rgb, filter) {
+      let v = rgb.map((x) => x / 255);
+      if (filter) {
+        const g = mat(GRAY, v).map(clamp), b = mat(BLUE, v).map(clamp), a = b[3];
+        v = [0, 1, 2].map((i) => b[i] * a + g[i] * (1 - a));               // blue over gray
+        if (filter === "dark") v = mat(DARK, v).slice(0, 3).map(clamp);
+      }
+      return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+    }
+    const tok = (s) => (/^[A-Za-z][A-Za-z_-]{0,30}$/.test(s) ? s : "*");
+    const name = (e) => e.tagName.toLowerCase() + (e.id ? "#" + tok(e.id) : "")
+      + (typeof e.className === "string" && e.className.trim() ? "." + e.className.trim().split(/\s+/).slice(0, 2).map(tok).join(".") : "");
+    // The look's filter over an element (its own or an ancestor's): "dark", "paper" or "".
+    function covered(e) {
+      for (let a = e; a && a.nodeType === 1; a = a.parentElement) {
+        const f = getComputedStyle(a).filter;
+        if (f && f !== "none") return /haint-dark/.test(f) ? "dark" : /haint-paper/.test(f) ? "paper" : "other";
+      }
+      return "";
+    }
+    // (Frames: look-test.sh's headless Chrome under virtual time gives almost none, so it ticks a timer.)
+    const raf = window.__haintRaf || requestAnimationFrame;
+    const POINTS = [["c", 0.5, 0.5], ["tl", 0.25, 0.25], ["tr", 0.75, 0.25], ["bl", 0.25, 0.75], ["br", 0.75, 0.75]];
+    let frames = 0, lightFrames = 0, first = null, contentAt = null, on = true, sent = false;
+    const look = () => last.look || (/^(dark|paper)/.exec(probeT.pre) || [])[0] || null;
+    function frame() {
+      if (!on || sent) return;
+      const now = Math.round(performance.now());
+      frames++;
+      if (probeT.raf === undefined) probeT.raf = now;
+      if (contentAt === null) {
+        const d = document.querySelector("#docs-editor, .kix-appview-editor");
+        const r = d && d.getBoundingClientRect();
+        if (r && r.width > 0 && r.height > 0) contentAt = probeT.docs = now;
+      }
+      if (probeT.parts === undefined && document.body) {
+        for (const e of document.querySelectorAll("body > *, [data-haint-parts] > *")) {
+          if (/url\(/.test(getComputedStyle(e).filter)) { probeT.parts = now; break; }
+        }
+      }
+      // Light only means something where the look is dark (Paper's page is white by design).
+      if (look() === "dark") {
+        const hits = [];
+        for (const [p, x, y] of POINTS) {
+          for (const e of document.elementsFromPoint(innerWidth * x, innerHeight * y)) {
+            const rgb = hex(getComputedStyle(e).backgroundColor);
+            if (!rgb) continue;
+            const f = covered(e);
+            if (shown(rgb, f) > 0.6) hits.push([p, name(e).slice(0, 40), hexText(rgb), f || "unfiltered"]);
+            break;
+          }
+        }
+        if (hits.length) {
+          lightFrames++;
+          if (!first) first = { t: now, marked: document.documentElement.hasAttribute("data-haint-look"), hits };
+        }
+      }
+      if (now - probeT.start > 5000 || (contentAt !== null && now - contentAt > 1500)) { report(""); return; }
+      raf(frame);
+    }
+    function report(why) {
+      if (sent) return;
+      sent = true;
+      const t = (k) => (probeT[k] === undefined ? "-" : probeT[k]);
+      let light = "light: " + (look() === "dark" ? (lightFrames ? lightFrames + " of " + frames + " frames" : "none in " + frames + " frames") : "not checked (" + (look() || "no look") + ")");
+      if (first) {
+        // One entry per element, with the points it was at.
+        const by = new Map();
+        for (const [p, n, c, f] of first.hits) { const k = n + " " + c + " " + f; by.set(k, (by.get(k) || []).concat(p)); }
+        light += ", first at " + first.t + " (" + (first.marked ? "marked" : "unmarked") + "): " + [...by].slice(0, 3).map(([k, ps]) => ps.join(",") + " " + k).join("; ") + (by.size > 3 ? "; +" + (by.size - 3) : "");
+      }
+      send({ q: "probe", line: (docsMinimal() ? "minimal" : "edit") + ": pre " + probeT.pre + ", html " + probeT.html + "; start " + probeT.start
+        + ", raf " + t("raf") + ", mark " + t("mark") + ", parts " + t("parts") + ", docs " + t("docs") + why + "; " + light });
+    }
+    // The /edit page focus mode leaves within ~100 ms: say what it saw as it goes.
+    addEventListener("pagehide", () => report(", left at " + Math.round(performance.now())));
+    // Outside bg.js's window the line is dropped there; stop sampling here too.
+    send({ q: "probe-window" }, (r) => { if (r && r.on === false) on = false; });
+    raf(frame);
+  }
+
   if (NO_AI.length) put(noAiStyle, true);     // at once, before the page draws
   check();
   setInterval(check, 2000);

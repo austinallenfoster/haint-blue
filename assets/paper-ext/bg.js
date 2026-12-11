@@ -30,6 +30,17 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     reply({ ok: true });
     return false;
   }
+  // look.js's start-of-page probe on Docs' document pages (QA, AD on 1.81.26): kept only in the
+  // window the navigation lines use (the first minutes of a browser session), one line a page.
+  if (msg && msg.q === "probe-window") {
+    sessionReady.then(() => reply({ on: probeWindow() }));
+    return true;
+  }
+  if (msg && msg.q === "probe" && typeof msg.line === "string") {
+    sessionReady.then(() => { if (probeWindow()) diag("probe tab " + tab + ": " + msg.line.replace(/[^\x20-\x7e]/g, "?")); });
+    reply({ ok: true });
+    return false;
+  }
   // The ghost button's menu: the writing apps (to switch to another), and switching.
   if (msg && msg.q === "apps") {
     fetch(PANEL + "/api/apps", { headers: HEADERS, cache: "no-store" })
@@ -210,6 +221,7 @@ function preFor(url) {
   const missing = preHave ? ids.filter((id) => !preHave.includes(id)) : [];
   return ids.join(",") + (missing.length ? " (not registered: " + missing.join(",") + ")" : "");
 }
+const probeWindow = () => sessionT0 !== null && Date.now() - sessionT0 < NAV_MS;
 async function navOn(d) {
   if (d.frameId !== 0) return false;
   await sessionReady;

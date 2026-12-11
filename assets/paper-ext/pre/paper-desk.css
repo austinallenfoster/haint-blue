@@ -6,3 +6,5 @@
 html:not([data-haint-look]), html:not([data-haint-look]) > body { background: #e3e3e3 !important; }
 /* Docs' writing area too: Docs draws its own grey there before the look is in. */
 html:not([data-haint-look]) :is(.kix-appview-editor, #docs-editor, #docs-editor-container) { background: #e3e3e3 !important; }
+/* Which pre-paint file is in, for look.js's start-of-page check (QA, AD on 1.81.26). */
+html:not([data-haint-look]) { --haint-pre: paper-desk; }

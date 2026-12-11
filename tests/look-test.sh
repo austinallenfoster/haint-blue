@@ -593,6 +593,42 @@ desk_run desk-hop-out "?rm=minimal" "E s300=$D answer=rgb(31,31,31) editor=rgb(3
 desk_page desk-hop-in dark 1 0 2000
 desk_run desk-hop-in "" "M s300=$D answer=$D editor=$D kix=$D steps=$D left=E:$D/dark/look"
 
+# The start-of-page probe (QA, AD on 1.81.26: white opening a document on the 11", signed in, Dark,
+# focus on, pre-doc in place). A Docs document page sends bg.js one line: the pre-paint file in at
+# document_start (its --haint-pre marker) and html's colour then, the timeline, and the first frame
+# where a sampled point would show light, naming the element there. Here a white part painted before
+# look.js marks html (the look's answer held back 1 s): the probe names it, unmarked and unfiltered;
+# then it's filtered dark. Control: the same page with no white part shows no light.
+start_page() {   # name, white part (1 or "")
+  cat > "$T/$1.html" <<HTML
+<!doctype html><html style="background:#ffffff"><head>
+<meta http-equiv="Content-Security-Policy" content="require-trusted-types-for 'script'">
+<link rel="stylesheet" href="$PWD/assets/paper-ext/pre/dark-desk.css">
+<script>
+window.__haintHost = "docs.google.com"; window.__haintPath = "/document/d/test/view";
+window.__haintRaf = (f) => setTimeout(f, 16);   // (virtual time gives almost no frames)
+let line = "none";
+window.chrome = { runtime: { lastError: null, getURL: (p) => p,
+  sendMessage: (m, cb) => { if (m.q === "probe") line = m.line;
+    setTimeout(() => cb && cb(m.q === "look" ? { look: "dark", focus: true, toolbar: false } : m.q === "probe-window" ? { on: true } : { ok: true }), m.q === "look" ? 1000 : 0); } } };
+</script><script src="${LOOKJS:-$PWD/assets/paper-ext/look.js}"></script></head>
+<body style="margin:0">${2:+<div class="fake-sheet" style="position:absolute;left:0;top:0;width:800px;height:800px;background:#fff"></div>}
+<div id="docs-editor-container"><div id="docs-editor" style="height:300px"></div></div><pre id="out" style="position:absolute;top:780px"></pre>
+<script>setTimeout(() => { document.getElementById("out").textContent = "START " + line.replace(/start [0-9]+, raf [0-9]+, mark [0-9]+, parts [0-9]+, docs [0-9]+/, "times")
+  .replace(/[0-9]+ of [0-9]+ frames, first at [0-9]+/, "N of M frames, first at T").replace(/none in [0-9]+ frames/, "none in M frames"); }, 4500);</script></body></html>
+HTML
+}
+start_run() {   # name, expected
+  local got
+  got=$(timeout 90 "$CHROME" --headless=new --no-sandbox --disable-gpu --allow-file-access-from-files --window-size=800,800 \
+    --virtual-time-budget=8000 --dump-dom "file://$T/$1.html?rm=minimal" 2>/dev/null | grep -oE 'START [^<]*' | head -n 1 || true)
+  if [[ $got == "START $2" ]]; then echo "ok    $1: $2"; else echo "FAIL  $1: wanted '$2', got '$got'"; fail=1; fi
+}
+start_page start-white 1
+start_run start-white "minimal: pre dark-desk, html #343434; times; light: N of M frames, first at T (unmarked): c,tl,tr,bl,br div.fake-sheet #ffffff unfiltered"
+start_page start-clean ""
+start_run start-clean "minimal: pre dark-desk, html #343434; times; light: none in M frames"
+
 # The keyholder's probe (QA, 1.81.14): with the panel's probe on, Alt+click shows what's under
 # the pointer and holds the click back; off, Alt+click is an ordinary click.
 probe_page() {   # name, probe (true/false)

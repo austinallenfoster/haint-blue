@@ -4,3 +4,5 @@
    look.js marks html (data-haint-look) as its own look goes in, and this steps aside.
    Paper's white. */
 html:not([data-haint-look]), html:not([data-haint-look]) > body { background: #ffffff !important; }
+/* Which pre-paint file is in, for look.js's start-of-page check (QA, AD on 1.81.26). */
+html:not([data-haint-look]) { --haint-pre: paper; }
