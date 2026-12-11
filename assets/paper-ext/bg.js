@@ -192,9 +192,14 @@ const sessionReady = (async () => {
 // file matches the page it commits to, and the time between the browser's steps.
 const NAV_MS = 180000;
 const navs = new Map();                                              // tab -> the navigation under way
+// Path detail only on Google's own pages, whose path parts are app names: elsewhere a letters-only
+// part can be a name (QA, AE: …sharepoint.com/personal/jo_smith_outlook_com/…), and these lines go
+// into reports. Other hosts: the host and "/...".
+const SHAPE_HOSTS = ["docs.google.com", "accounts.google.com", "www.google.com"];
 function shape(url) {
   try {
     const u = new URL(url);
+    if (!SHAPE_HOSTS.includes(u.hostname)) return (u.protocol === "https:" ? "" : u.protocol) + u.hostname + "/...";   // (ASCII: the panel turns anything else into ?)
     const path = u.pathname.split("/").map((p) => (!p || (/^[A-Za-z][A-Za-z_.-]{0,23}$/.test(p)) ? p : "*")).join("/");
     const keys = [...new Set(u.searchParams.keys())].filter((k) => /^[A-Za-z_]{1,20}$/.test(k)).slice(0, 6)
       .map((k) => (k === "rm" && /^[a-z]{1,12}$/.test(u.searchParams.get(k)) ? "rm=" + u.searchParams.get(k) : k));

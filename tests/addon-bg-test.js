@@ -212,6 +212,16 @@ function ask(msg) {
         && navLines[5] === "nav tab 7: docs.google.com/document/d/*/view?rm=minimal (link; client_redirect) pre: pre-doc; start->commit 200 ms, commit->complete 400 ms",
         `a hop while /edit loads: both pages' lines (${JSON.stringify(navLines.slice(3))})`);
   check(!navLines.join(" ").match(/secret|1AbC|sharing|t\.0/), "no document id or query value in any line");
+  // Path detail only on Google's own pages (QA, AE: letter-only parts elsewhere can be names).
+  nav("onBeforeNavigate", { url: "https://contoso-my.sharepoint.com/personal/jo_smith_outlook_com/Documents/Novel?web=1", timeStamp: t + 3100 });
+  nav("onCommitted", { url: "https://contoso-my.sharepoint.com/personal/jo_smith_outlook_com/Documents/Novel?web=1", timeStamp: t + 3200, transitionType: "link", transitionQualifiers: [] });
+  nav("onCompleted", { timeStamp: t + 3300 });
+  nav("onHistoryStateUpdated", { url: "https://www.google.com/search?q=jo", timeStamp: t + 3400 });
+  await new Promise((ok) => setTimeout(ok, 50));
+  const navMore = lines().filter((l) => l.startsWith("nav ")).slice(6);
+  check(navMore[0] === "nav tab 7: contoso-my.sharepoint.com/... (link) pre: pre-top; start->commit 100 ms, commit->complete 100 ms"
+        && navMore[1] === "nav tab 7: same page, history -> www.google.com/search?q",
+        `another host: its name only; Google's pages keep their shape (${JSON.stringify(navMore)})`);
   // look.js's start-of-page probe (QA, AD on 1.81.26): inside the first minutes, its line goes to the
   // journal with the tab, and look.js is told to sample.
   const win = await ask({ q: "probe-window" });
@@ -225,7 +235,7 @@ function ask(msg) {
   nav("onCommitted", { url: "https://docs.google.com/", timeStamp: t + 200100, transitionType: "link", transitionQualifiers: [] });
   nav("onCompleted", { timeStamp: t + 200200 });
   await new Promise((ok) => setTimeout(ok, 50));
-  check(lines().filter((l) => l.startsWith("nav ")).length === 6, "navigations after the first minutes aren't logged");
+  check(lines().filter((l) => l.startsWith("nav ")).length === 8, "navigations after the first minutes aren't logged");
 
   // A browser session where onStartup never comes (QA, AD: no start-pages line on the 11"): the
   // worker's first start in the session still notes the pages, says so, and a panel not up yet

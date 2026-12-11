@@ -122,12 +122,18 @@ update URL (`http://127.0.0.1:8099/paper-update.xml`). `@@PORT@@` in the sources
   session, onStartup firing (or not within 10 s), each pre-paint registration's result with the
   ids `getRegisteredContentScripts` then gives or Chrome's error (once per worker; a success that
   changes nothing only in a session's first minutes), and for 3 minutes after the session's first
-  start every main-frame navigation: host and path shape (segments with digits or longer than 24
-  characters become `*`; query keys only, `rm=` kept), transition and qualifiers, which pre-paint
+  start every main-frame navigation: host and path shape (path and query keys only on
+  docs.google.com, accounts.google.com and www.google.com, segments with digits or longer than 24
+  characters becoming `*`, `rm=` kept; every other host is `host/...`: a letters-only part there can
+  be a name, QA's AE), transition and qualifiers, which pre-paint
   file the page it commits to gets, ms start→commit→complete. Never ids, titles or query values
   (`addon-bg-test.js` checks). Notes queue and retry ~30 s (the panel can be late at power-on);
   the start note runs from onStartup or, if that never comes, from the session's first start. The
-  panel takes 400 worker lines a run. `vm-test.sh`'s `check_addon_worker` reads them on the real
+  panel takes 400 worker lines a run. In the same window look.js's start-of-page probe adds one
+  `probe tab N: edit|minimal: …` line per Docs document page load (QA, AD on 1.81.26): the
+  pre-paint file in at document_start (`--haint-pre` in each pre file), html's colour, ms to the
+  first frame, the mark, the filter on body's parts and Docs' content, and the first frame where
+  one of 5 points would show light in Dark (element shapes, marked or not, filtered or not). `vm-test.sh`'s `check_addon_worker` reads them on the real
   image.
 - Updates and an open tab: the downloaded add-on waits for the next start; if it does switch in
   (within a minute of a start), `bg.js` reloads pages still on the old script, so a page never
