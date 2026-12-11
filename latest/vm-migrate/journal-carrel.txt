@@ -1,26 +1,27 @@
-Dec 11 05:57:49 carrel-test systemd[1]: Started carrel-panel.service - Haint Blue panel (Wi-Fi, Bluetooth, paper mode, shut down) on 127.0.0.1:8099.
-Dec 11 05:57:49 carrel-test systemd[1]: Starting greetd.service - Greeter daemon...
-Dec 11 05:57:49 carrel-test systemd[1]: Started greetd.service - Greeter daemon.
-Dec 11 05:57:49 carrel-test greetd[767]: pam_unix(greetd:session): session opened for user writer(uid=1001) by writer(uid=0)
-Dec 11 05:57:52 carrel-test python3[706]: carrel-panel: look add-on 2.22 worker: browser start: onStartup fired
-Dec 11 05:57:52 carrel-test python3[706]: carrel-panel: look add-on 2.22 worker: worker: first start in this browser session (a browser start, or the add-on updated)
-Dec 11 05:57:52 carrel-test python3[706]: carrel-panel: look add-on 2.22 worker: pre-paint paper/on: registered: pre-doc, pre-frame, pre-top
-Dec 11 05:57:52 carrel-test python3[706]: carrel-panel: look add-on 2.22 worker: nav tab 1702328707: same page, history -> accounts.google.com/*/signin/identifier?continue&followup&ltmpl&osid&passive&service
-Dec 11 05:57:53 carrel-test python3[706]: carrel-panel: look add-on 2.22 worker: nav tab 1702328707: docs.google.com/document/u/*/ -> accounts.google.com/*/signin/identifier?continue&followup&ltmpl&osid&passive&service (start_page; server_redirect) pre: pre-top; start->commit 479 ms, commit->complete 916 ms
-Dec 11 05:58:02 carrel-test python3[706]: carrel-panel: look add-on 2.22: 1 app page open 10 s after the browser's start; all run its script
-Dec 11 05:58:32 carrel-test systemd[1]: Stopping greetd.service - Greeter daemon...
-Dec 11 05:58:32 carrel-test systemd[1]: greetd.service: Deactivated successfully.
-Dec 11 05:58:32 carrel-test systemd[1]: Stopped greetd.service - Greeter daemon.
-Dec 11 05:58:32 carrel-test systemd[1]: Starting greetd.service - Greeter daemon...
-Dec 11 05:58:32 carrel-test systemd[1]: Started greetd.service - Greeter daemon.
-Dec 11 05:58:32 carrel-test greetd[2241]: pam_unix(greetd-greeter:session): session opened for user writer(uid=1001) by writer(uid=0)
-Dec 11 05:58:34 carrel-test python3[706]: carrel-panel: look add-on 2.22 worker: browser start: onStartup fired
-Dec 11 05:58:34 carrel-test python3[706]: carrel-panel: look add-on 2.22 worker: worker: first start in this browser session (a browser start, or the add-on updated)
-Dec 11 05:58:34 carrel-test python3[706]: carrel-panel: look add-on 2.22 worker: pre-paint paper/on: registered: pre-doc, pre-frame, pre-top
-Dec 11 05:58:34 carrel-test python3[706]: carrel-panel: look add-on 2.22 worker: nav tab 1702328759: same page, history -> accounts.google.com/*/signin/identifier?continue&followup&ltmpl&osid&passive&service
-Dec 11 05:58:35 carrel-test python3[706]: carrel-panel: look add-on 2.22 worker: nav tab 1702328759: docs.google.com/document/u/*/ -> accounts.google.com/*/signin/identifier?continue&followup&ltmpl&osid&passive&service (start_page; server_redirect) pre: pre-top; start->commit 358 ms, commit->complete 874 ms
-Dec 11 05:58:44 carrel-test python3[706]: carrel-panel: look add-on 2.22: 1 app page open 10 s after the browser's start; all run its script
-Dec 11 05:59:19 carrel-test python3[706]: carrel-panel: look add-on 2.22 worker: nav tab 1702328761: docs.google.com/document/d/*/edit (start_page) pre: pre-doc; start->commit 361 ms, commit->next navigation 87 ms
-Dec 11 05:59:19 carrel-test python3[706]: carrel-panel: look add-on 2.22 worker: nav tab 1702328761: docs.google.com/document/d/*/edit error net::ERR_ABORTED
-Dec 11 05:59:20 carrel-test python3[706]: carrel-panel: look add-on 2.22 worker: nav tab 1702328761: same page, history -> docs.google.com/document/d/*/view?rm=minimal&tab
-Dec 11 05:59:22 carrel-test python3[706]: carrel-panel: look add-on 2.22 worker: nav tab 1702328761: docs.google.com/document/d/*/view?rm=minimal (link; client_redirect) pre: pre-doc; start->commit 203 ms, commit->complete 2834 ms
+Dec 11 17:29:41 carrel-test systemd[1]: Started carrel-panel.service - Haint Blue panel (Wi-Fi, Bluetooth, paper mode, shut down) on 127.0.0.1:8099.
+Dec 11 17:29:42 carrel-test systemd[1]: Starting greetd.service - Greeter daemon...
+Dec 11 17:29:42 carrel-test systemd[1]: Started greetd.service - Greeter daemon.
+Dec 11 17:29:42 carrel-test greetd[844]: pam_unix(greetd:session): session opened for user writer(uid=1001) by writer(uid=0)
+Dec 11 17:29:44 carrel-test python3[739]: carrel-panel: look add-on 2.23 worker: browser start: onStartup fired
+Dec 11 17:29:44 carrel-test python3[739]: carrel-panel: look add-on 2.23 worker: worker: first start in this browser session (a browser start, or the add-on updated)
+Dec 11 17:29:44 carrel-test python3[739]: carrel-panel: look add-on 2.23 worker: pre-paint paper/on: registered: pre-doc, pre-frame, pre-top
+Dec 11 17:29:45 carrel-test python3[739]: carrel-panel: look add-on 2.23 worker: nav tab 159482021: same page, history -> accounts.google.com/*/signin/identifier?continue&followup&ltmpl&osid&passive&service
+Dec 11 17:29:45 carrel-test python3[739]: carrel-panel: look add-on 2.23 worker: nav tab 159482021: docs.google.com/document/u/*/ -> accounts.google.com/*/signin/identifier?continue&followup&ltmpl&osid&passive&service (start_page; server_redirect) pre: pre-top; start->commit 389 ms, commit->complete 684 ms
+Dec 11 17:29:54 carrel-test python3[739]: carrel-panel: look add-on 2.23: 1 app page open 10 s after the browser's start; all run its script
+Dec 11 17:30:24 carrel-test systemd[1]: Stopping greetd.service - Greeter daemon...
+Dec 11 17:30:24 carrel-test systemd[1]: greetd.service: Deactivated successfully.
+Dec 11 17:30:24 carrel-test systemd[1]: Stopped greetd.service - Greeter daemon.
+Dec 11 17:30:24 carrel-test systemd[1]: Starting greetd.service - Greeter daemon...
+Dec 11 17:30:24 carrel-test systemd[1]: Started greetd.service - Greeter daemon.
+Dec 11 17:30:24 carrel-test greetd[2261]: pam_unix(greetd-greeter:session): session opened for user writer(uid=1001) by writer(uid=0)
+Dec 11 17:30:25 carrel-test python3[739]: carrel-panel: look add-on 2.23 worker: browser start: onStartup fired
+Dec 11 17:30:25 carrel-test python3[739]: carrel-panel: look add-on 2.23 worker: worker: first start in this browser session (a browser start, or the add-on updated)
+Dec 11 17:30:25 carrel-test python3[739]: carrel-panel: look add-on 2.23 worker: pre-paint paper/on: registered: pre-doc, pre-frame, pre-top
+Dec 11 17:30:26 carrel-test python3[739]: carrel-panel: look add-on 2.23 worker: nav tab 159482073: same page, history -> accounts.google.com/*/signin/identifier?continue&followup&ltmpl&osid&passive&service
+Dec 11 17:30:26 carrel-test python3[739]: carrel-panel: look add-on 2.23 worker: nav tab 159482073: docs.google.com/document/u/*/ -> accounts.google.com/*/signin/identifier?continue&followup&ltmpl&osid&passive&service (start_page; server_redirect) pre: pre-top; start->commit 355 ms, commit->complete 644 ms
+Dec 11 17:30:35 carrel-test python3[739]: carrel-panel: look add-on 2.23: 1 app page open 10 s after the browser's start; all run its script
+Dec 11 17:31:10 carrel-test python3[739]: carrel-panel: look add-on 2.23 worker: nav tab 159482075: docs.google.com/document/d/*/edit (start_page) pre: pre-doc; start->commit 318 ms, commit->next navigation 34 ms
+Dec 11 17:31:10 carrel-test python3[739]: carrel-panel: look add-on 2.23 worker: probe tab 159482075: edit: pre none, html none; start 325, raf -, mark 354, parts -, docs -, left at 490; light: not checked (paper)
+Dec 11 17:31:11 carrel-test python3[739]: carrel-panel: look add-on 2.23 worker: nav tab 159482075: same page, history -> docs.google.com/document/d/*/view?rm=minimal&tab
+Dec 11 17:31:12 carrel-test python3[739]: carrel-panel: look add-on 2.23 worker: nav tab 159482075: docs.google.com/document/d/*/view?rm=minimal (link; client_redirect) pre: pre-doc; start->commit 159 ms, commit->complete 1911 ms
+Dec 11 17:31:12 carrel-test python3[739]: carrel-panel: look add-on 2.23 worker: probe tab 159482075: minimal: pre none, html none; start 164, raf 307, mark 216, parts 307, docs 639; light: not checked (paper)

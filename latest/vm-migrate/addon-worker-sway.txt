@@ -1,8 +1,8 @@
 ls: cannot open directory '/run/user/1001/': Permission denied
-2251 sway --config /usr/lib/carrel/sway.conf
-2268 swaybg -o * -i /usr/share/plymouth/themes/carrel/logo.png -m center -c #f6f4ef
-2270 swaybar -b bar-0
-2330 swaymsg -t subscribe -m ["window", "workspace", "tick"]
+2278 sway --config /usr/lib/carrel/sway.conf
+2295 swaybg -o * -i /usr/share/plymouth/themes/carrel/logo.png -m center -c #f6f4ef
+2297 swaybar -b bar-0
+2357 swaymsg -t subscribe -m ["window", "workspace", "tick"]
 [
   {
     "success": true
