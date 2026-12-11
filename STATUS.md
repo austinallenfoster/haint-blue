@@ -15,7 +15,7 @@ move what stops being current there.
 ## Versions
 
 - `main`: **1.66** (official, on R2 `latest/`). Customers update from 1.7.
-- `test/next`: **1.81.29** (add-on 2.25), QA on 1.81.27/28 and the 11" probe (Dec 11). **AD's cause:**
+- `test/next`: **1.81.29** (add-on 2.25, **green**), QA on 1.81.27/28 and the 11" probe (Dec 11). **AD's cause:**
   /edit committed and never drew, focus mode's hop replaced it, and Chromium 156 (RenderDocument for
   every frame) gave the minimal editor's new view nothing of the page before to show, only the
   background colour carried down from Docs' home page: its root background before Dark's filter,
@@ -34,7 +34,11 @@ move what stops being current there.
   -> document; 2.25 home held until the document, no /edit request, landing address with #heading,
   the ghost and focus off reach /edit and stay** (CI: `look-real.yml`). `vm-test.sh` now checks the
   real image (Debian Chromium, policy add-on) for "docs redirect: on" and /edit never committing.
-  Word's first-show white is J's (no change). CI: see "Next".
+  Word's first-show white is J's (no change). **Green, every job, macapp included** (first macOS
+  runner since Dec 10): Haint Blue CI 48889386695 and Look on the real apps 48889386919, both on
+  8f5d248; released as a test release. Film in CI: 2.24 ~816 ms of white, 2.25 none. **Both VMs
+  (Debian Chromium, the policy add-on, real Docs): `docs redirect: on`; `…/edit -> …/view?rm=minimal
+  (start_page; server_redirect) pre: pre-doc`: /edit never committed;** one probe page per open.
 - 1.81.28 (add-on 2.24): the probe's pre reading fixed. Haint Blue CI 48838083267 (0e002a1): green
   but macapp (no macOS runner in 3 runs since Dec 10; release skipped); Look on the real apps
   48838083244 green. Out as a test release; the 11" probe (QA's Dec 11 review) ran on it.
@@ -66,10 +70,7 @@ Current facts only; each version's checks are in `docs/history.md`.
    8fd32d84: its own Mac app run 48625453995 never got a runner, but 1.81.26's CI macapp job ran
    that code green, screen `9-out-of-date`). `ops/r2-prune` reruns it (only with Austin's yes).
    Next time a shipped file changes, raise the version.
-1. **Next: 1.81.29's CI (Haint Blue CI, and Look on the real apps with `docs-open-test.py`; the VMs'
-   new redirect checks run on the real image). macapp has had no macOS runner since Dec 10: rerun its
-   job when GitHub's queue moves (the code it builds is 1.81.26's, green then); a version is ready
-   only with macapp green on its exact commit. Then Austin on the 11" (QA's acceptance test):**
+1. **Next: Austin on the 11" with 1.81.29 (QA's acceptance test; CI green, ready to test):**
    update, restart, Dark + focus on, slo-mo 3 opens from Docs' home page (expect the home page, then
    the desk/document, no white), and within 3 minutes of the restart send
    `sudo journalctl -b -u carrel-panel -o cat | grep 'look add-on'` plus the journal photo. Expect
