@@ -259,7 +259,8 @@ jobs:
           printf 'run %s\nref %s\ncommit %s\nresult %s\n' "${{ github.run_id }}" "${{ github.ref_name }}" "${{ github.sha }}" "vm ${{ needs.vm.result }}, installer image ${{ needs.iso-test.result }}" > "$dest/RUN.txt"
           cp -r "$dest" latest
           ls runs | sort -n | head -n -10 | xargs -r -I{} rm -rf "runs/{}"
-          git add -A && git commit -qm "CI results for run ${{ github.run_id }} (${{ github.ref_name }})"
+          # (A rerun can find nothing new: no commit then, and the push has nothing to send.)
+          git add -A && { git diff --cached --quiet || git commit -qm "CI results for run ${{ github.run_id }} (${{ github.ref_name }})"; }
           git push -q "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:ci-results
 
   preview:
