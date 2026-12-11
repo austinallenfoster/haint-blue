@@ -937,7 +937,8 @@
   // shapes only (tag, id and class names, `*` for any with digits): never text or document ids.
   // For the cleanup before 2.0: goes, or stays within the window (QA's 5).
   const probeT = DOCS_PAGE ? { start: Math.round(performance.now()) } : null;
-  if (probeT) {
+  // In a try: a throw here sits before check() below and would leave the page with no look (QA, AK).
+  if (probeT) try {
     const hcs = getComputedStyle(document.documentElement);
     probeT.pre = hcs.getPropertyValue("--haint-pre").trim() || "none";
     const hex = (c) => {
@@ -979,20 +980,24 @@
       return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
     }
     const tok = (s) => (/^[A-Za-z][A-Za-z_-]{0,30}$/.test(s) ? s : "*");
-    const name = (e) => e.tagName.toLowerCase() + (e.id ? "#" + tok(e.id) : "")
-      + (typeof e.className === "string" && e.className.trim() ? "." + e.className.trim().split(/\s+/).slice(0, 2).map(tok).join(".") : "");
-    // The look's filter over an element (its own or an ancestor's): "dark", "paper" or "".
+    // (32 characters at most: two lines of < 280 each, QA's AJ.)
+    const name = (e) => (e.tagName.toLowerCase() + (e.id ? "#" + tok(e.id) : "")
+      + (typeof e.className === "string" && e.className.trim() ? "." + e.className.trim().split(/\s+/).slice(0, 2).map(tok).join(".") : "")).slice(0, 32);
+    // The look's filter over an element (its own or an ancestor's): "dark", "paper" or "". Another
+    // filter (Docs' own) isn't the look's: passed over, as unfiltered (QA, AL).
     function covered(e) {
       for (let a = e; a && a.nodeType === 1; a = a.parentElement) {
         const f = getComputedStyle(a).filter;
-        if (f && f !== "none") return /haint-dark/.test(f) ? "dark" : /haint-paper/.test(f) ? "paper" : "other";
+        if (/haint-dark/.test(f)) return "dark";
+        if (/haint-paper/.test(f)) return "paper";
       }
       return "";
     }
     // (Frames: look-test.sh's headless Chrome under virtual time gives almost none, so it ticks a timer.)
     const raf = window.__haintRaf || requestAnimationFrame;
     const POINTS = [["c", 0.5, 0.5], ["tl", 0.25, 0.25], ["tr", 0.75, 0.25], ["bl", 0.25, 0.75], ["br", 0.75, 0.75]];
-    let frames = 0, lightFrames = 0, first = null, contentAt = null, on = true, sent = false;
+    const OPAQUE = /^(CANVAS|IMG|IFRAME|VIDEO)$/;
+    let frames = 0, lightFrames = 0, first = null, opaque = null, contentAt = null, on = true, sent = false;
     const look = () => last.look || (/^(dark|paper)/.exec(probeT.pre) || [])[0] || null;
     function frame() {
       if (!on || sent) return;
@@ -1011,13 +1016,20 @@
       }
       // Light only means something where the look is dark (Paper's page is white by design).
       if (look() === "dark") {
-        const hits = [];
+        const hits = [], media = [];
         for (const [p, x, y] of POINTS) {
           for (const e of document.elementsFromPoint(innerWidth * x, innerHeight * y)) {
+            // Pixels no style says (QA, AI): a canvas, picture, frame or video on top is named with
+            // the look's filter over it, never read (no getContext/getImageData on Docs' canvas).
+            if (OPAQUE.test(e.tagName)) {
+              const r = e.getBoundingClientRect();
+              if (r.width > 0 && r.height > 0) { media.push([p, name(e), covered(e) || "unfiltered"]); break; }
+              continue;
+            }
             const rgb = hex(getComputedStyle(e).backgroundColor);
             if (!rgb) continue;
             const f = covered(e);
-            if (shown(rgb, f) > 0.6) hits.push([p, name(e).slice(0, 40), hexText(rgb), f || "unfiltered"]);
+            if (shown(rgb, f) > 0.6) hits.push([p, name(e), hexText(rgb), f || "unfiltered"]);
             break;
           }
         }
@@ -1025,30 +1037,46 @@
           lightFrames++;
           if (!first) first = { t: now, marked: document.documentElement.hasAttribute("data-haint-look"), hits };
         }
+        if (media.length && !opaque) opaque = { t: now, hits: media };
       }
       if (now - probeT.start > 5000 || (contentAt !== null && now - contentAt > 1500)) { report(""); return; }
       raf(frame);
     }
+    // Entries grouped by element (with the points it was at), as many as fit in `room` characters.
+    function fit(head, entries, room) {
+      const by = new Map();
+      for (const [p, ...rest] of entries) { const k = rest.join(" "); by.set(k, (by.get(k) || []).concat(p)); }
+      const all = [...by].map(([k, ps]) => ps.join(",") + " " + k);
+      let out = head;
+      for (let i = 0; i < all.length; i++) {
+        const more = i + 1 < all.length ? "; +" + (all.length - i - 1) : "";
+        const next = out + (i ? "; " : " ") + all[i];
+        if ((next + more).length > room) return out + (i ? "; +" : " +") + (all.length - i);
+        out = next;
+      }
+      return out;
+    }
+    // Two lines (QA, AJ: one ran ~390 characters, bg.js keeps 280): the times, then what showed.
+    // Each under 250 here, so "probe tab N: " still fits in bg.js's 280.
+    const ROOM = 250;
     function report(why) {
       if (sent) return;
       sent = true;
       const t = (k) => (probeT[k] === undefined ? "-" : probeT[k]);
-      let light = "light: " + (look() === "dark" ? (lightFrames ? lightFrames + " of " + frames + " frames" : "none in " + frames + " frames") : "not checked (" + (look() || "no look") + ")");
-      if (first) {
-        // One entry per element, with the points it was at.
-        const by = new Map();
-        for (const [p, n, c, f] of first.hits) { const k = n + " " + c + " " + f; by.set(k, (by.get(k) || []).concat(p)); }
-        light += ", first at " + first.t + " (" + (first.marked ? "marked" : "unmarked") + "): " + [...by].slice(0, 3).map(([k, ps]) => ps.join(",") + " " + k).join("; ") + (by.size > 3 ? "; +" + (by.size - 3) : "");
-      }
-      send({ q: "probe", line: (docsMinimal() ? "minimal" : "edit") + ": pre " + probeT.pre + ", html " + probeT.html + probeT.again() + "; start " + probeT.start
-        + ", raf " + t("raf") + ", mark " + t("mark") + ", parts " + t("parts") + ", docs " + t("docs") + why + "; " + light });
+      const page = docsMinimal() ? "minimal" : "edit";
+      send({ q: "probe", line: (page + ": pre " + probeT.pre + ", html " + probeT.html + probeT.again() + "; start " + probeT.start
+        + ", raf " + t("raf") + ", mark " + t("mark") + ", parts " + t("parts") + ", docs " + t("docs") + why).slice(0, ROOM) });
+      let light = page + ": light: " + (look() === "dark" ? (lightFrames ? lightFrames + " of " + frames + " frames" : "none in " + frames + " frames") : "not checked (" + (look() || "no look") + ")");
+      if (first) light = fit(light + ", first at " + first.t + " (" + (first.marked ? "marked" : "unmarked") + "):", first.hits.map(([p, n, c, f]) => [p, n, c, f]), ROOM);
+      if (opaque) light = fit(light + "; opaque at " + opaque.t + ":", opaque.hits, ROOM);
+      send({ q: "probe", line: light.slice(0, ROOM) });
     }
     // The /edit page focus mode leaves within ~100 ms: say what it saw as it goes.
     addEventListener("pagehide", () => report(", left at " + Math.round(performance.now())));
     // Outside bg.js's window the line is dropped there; stop sampling here too.
     send({ q: "probe-window" }, (r) => { if (r && r.on === false) on = false; });
     raf(frame);
-  }
+  } catch (e) { /* the probe only reports */ }
 
   if (NO_AI.length) put(noAiStyle, true);     // at once, before the page draws
   check();

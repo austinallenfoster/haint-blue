@@ -601,9 +601,23 @@ desk_run desk-hop-in "" "M s300=$D answer=$D editor=$D kix=$D steps=$D left=E:$D
 # then it's filtered dark. Control: the same page with no white part shows no light.
 # start-late: the pre-paint CSS goes in after look.js (as Chrome adds registered CSS after the manifest's
 # script: 1.81.27's VMs read "pre none"), read again at the parser's first change.
-start_page() {   # name, white part (1 or ""), pre-paint file after look.js (1 or "")
-  local pre='<link rel="stylesheet" href="'"$PWD"'/assets/paper-ext/pre/dark-desk.css">' late=""
+# Two lines since 2.25 (QA, AJ: one ran ~390 characters, bg.js keeps 280): times, then light.
+# start-long: three light parts with long names: each name 32 characters, each line within 250
+# (bg.js adds "probe tab N: "), nothing cut mid-name. start-throw (AK): the probe's setup throws
+# (its --haint-pre read): the page still gets its look. start-canvas (AI): a canvas on top is named,
+# not judged. start-other (AL): a filter that isn't the look's counts as unfiltered.
+start_page() {   # name, white part (1, long, canvas, other or ""), pre-paint file after look.js (1 or ""), extra script
+  local pre='<link rel="stylesheet" href="'"$PWD"'/assets/paper-ext/pre/dark-desk.css">' late="" part=""
   if [[ -n ${3:-} ]]; then pre=""; late="<style>$(cat assets/paper-ext/pre/dark-desk.css)</style>"; fi
+  case ${2:-} in
+    1) part='<div class="fake-sheet" style="position:absolute;left:0;top:0;width:800px;height:800px;background:#fff"></div>' ;;
+    other) part='<div class="fake-sheet" style="position:absolute;left:0;top:0;width:800px;height:800px;background:#fff;filter:brightness(1)"></div>' ;;
+    canvas) part='<canvas class="kix-canvas-tile-content" width="800" height="800" style="position:absolute;left:0;top:0"></canvas>' ;;
+    long) for k in a b c; do
+            local x=0 y=0; [[ $k == b ]] && x=400; [[ $k == c ]] && y=400
+            part+="<div class=\"very-long-element-name-number-$k-of-three-for-the-probe another-long-class-name\" id=\"an-element-with-a-long-id-$k\" style=\"position:absolute;left:${x}px;top:${y}px;width:400px;height:400px;background:#fff\"></div>"
+          done ;;
+  esac
   cat > "$T/$1.html" <<HTML
 <!doctype html><html style="background:#ffffff"><head>
 <meta http-equiv="Content-Security-Policy" content="require-trusted-types-for 'script'">
@@ -611,15 +625,18 @@ $pre
 <script>
 window.__haintHost = "docs.google.com"; window.__haintPath = "/document/d/test/view";
 window.__haintRaf = (f) => setTimeout(f, 16);   // (virtual time gives almost no frames)
-let line = "none";
+let lines = [];
+${4:-}
 window.chrome = { runtime: { lastError: null, getURL: (p) => p,
-  sendMessage: (m, cb) => { if (m.q === "probe") line = m.line;
+  sendMessage: (m, cb) => { if (m.q === "probe") lines.push(m.line);
     setTimeout(() => cb && cb(m.q === "look" ? { look: "dark", focus: true, toolbar: false } : m.q === "probe-window" ? { on: true } : { ok: true }), m.q === "look" ? 1000 : 0); } } };
 </script><script src="${LOOKJS:-$PWD/assets/paper-ext/look.js}"></script>$late</head>
-<body style="margin:0">${2:+<div class="fake-sheet" style="position:absolute;left:0;top:0;width:800px;height:800px;background:#fff"></div>}
+<body style="margin:0">$part
 <div id="docs-editor-container"><div id="docs-editor" style="height:300px"></div></div><pre id="out" style="position:absolute;top:780px"></pre>
-<script>setTimeout(() => { document.getElementById("out").textContent = "START " + line.replace(/start [0-9]+, raf [0-9]+, mark [0-9]+, parts [0-9]+, docs [0-9]+/, "times")
-  .replace(/[0-9]+ of [0-9]+ frames, first at [0-9]+/, "N of M frames, first at T").replace(/none in [0-9]+ frames/, "none in M frames").replace(/; at [0-9]+:/, "; at T:"); }, 4500);</script></body></html>
+<script>setTimeout(() => { const line = lines.join(" | ") || "none";
+  document.getElementById("out").textContent = "START " + (${5:-false} ? "marked=" + document.documentElement.getAttribute("data-haint-look") + " lens=" + lines.map((l) => l.length <= 250 ? "ok" : l.length).join(",") + " " : "")
+  + line.replace(/start [0-9]+, raf [0-9]+, mark [0-9]+, parts [0-9]+, docs [0-9]+/, "times")
+  .replace(/[0-9]+ of [0-9]+ frames, first at [0-9]+/, "N of M frames, first at T").replace(/none in [0-9]+ frames/, "none in M frames").replace(/; at [0-9]+:/, "; at T:").replace(/opaque at [0-9]+:/, "opaque at T:"); }, 4500);</script></body></html>
 HTML
 }
 start_run() {   # name, expected
@@ -629,11 +646,20 @@ start_run() {   # name, expected
   if [[ $got == "START $2" ]]; then echo "ok    $1: $2"; else echo "FAIL  $1: wanted '$2', got '$got'"; fail=1; fi
 }
 start_page start-white 1
-start_run start-white "minimal: pre dark-desk, html #343434; times; light: N of M frames, first at T (unmarked): c,tl,tr,bl,br div.fake-sheet #ffffff unfiltered"
+start_run start-white "minimal: pre dark-desk, html #343434; times | minimal: light: N of M frames, first at T (unmarked): c,tl,tr,bl,br div.fake-sheet #ffffff unfiltered"
 start_page start-clean ""
-start_run start-clean "minimal: pre dark-desk, html #343434; times; light: none in M frames"
+start_run start-clean "minimal: pre dark-desk, html #343434; times | minimal: light: none in M frames"
 start_page start-late "" 1
-start_run start-late "minimal: pre none, html #ffffff; at T: pre dark-desk, html #343434; times; light: none in M frames"
+start_run start-late "minimal: pre none, html #ffffff; at T: pre dark-desk, html #343434; times | minimal: light: none in M frames"
+N32a="div#an-element-with-a-long-id-a."; N32b="div#an-element-with-a-long-id-b."; N32c="div#an-element-with-a-long-id-c."   # (32 characters)
+start_page start-long long "" "" true
+start_run start-long "marked=dark lens=ok,ok minimal: pre dark-desk, html #343434; times | minimal: light: N of M frames, first at T (unmarked): c,tr $N32b #ffffff unfiltered; tl $N32a #ffffff unfiltered; bl $N32c #ffffff unfiltered"
+start_page start-throw "" 1 'const gpv = CSSStyleDeclaration.prototype.getPropertyValue; CSSStyleDeclaration.prototype.getPropertyValue = function (k) { if (k === "--haint-pre") throw new Error("probe"); return gpv.call(this, k); };' true
+start_run start-throw "marked=dark lens= none"
+start_page start-canvas canvas
+start_run start-canvas "minimal: pre dark-desk, html #343434; times | minimal: light: none in M frames; opaque at T: c,tl,tr,bl,br canvas.kix-canvas-tile-content unfiltered"
+start_page start-other other
+start_run start-other "minimal: pre dark-desk, html #343434; times | minimal: light: N of M frames, first at T (unmarked): c,tl,tr,bl,br div.fake-sheet #ffffff unfiltered"
 
 # The keyholder's probe (QA, 1.81.14): with the panel's probe on, Alt+click shows what's under
 # the pointer and holds the click back; off, Alt+click is an ordinary click.
