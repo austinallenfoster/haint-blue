@@ -221,8 +221,12 @@ function navLine(tab, n, end) {
   return "nav tab " + tab + ": " + from + (n.to || "?") + " (" + (n.type || "?") + (n.quals && n.quals.length ? "; " + n.quals.join(",") : "")
     + ") pre: " + (n.pre || "?") + "; start->commit " + ms(n.t0, n.commit) + ", commit->" + end;
 }
+// A navigation that starts before the last one completed (focus mode's hop from /edit, as the
+// /edit page is still loading) ends the last one's line there, not silently (1.81.25's VM).
 chrome.webNavigation.onBeforeNavigate.addListener(async (d) => {
   if (!(await navOn(d))) return;
+  const n = navs.get(d.tabId);
+  if (n) diag(navLine(d.tabId, n, "next navigation " + ms(n.commit !== undefined ? n.commit : n.t0, d.timeStamp)));
   navs.set(d.tabId, { from: shape(d.url), t0: d.timeStamp });
 });
 chrome.webNavigation.onCommitted.addListener(async (d) => {
@@ -238,11 +242,14 @@ chrome.webNavigation.onCompleted.addListener(async (d) => {
   navs.delete(d.tabId);
   diag(navLine(d.tabId, n, "complete " + ms(n.commit, d.timeStamp)));
 });
+// An error ends the line of the navigation it belongs to (same address), else its own line.
 chrome.webNavigation.onErrorOccurred.addListener(async (d) => {
   if (!(await navOn(d))) return;
-  const n = navs.get(d.tabId) || {};
-  navs.delete(d.tabId);
-  diag(navLine(d.tabId, n, "error " + String(d.error).slice(0, 60)));
+  const n = navs.get(d.tabId), at = shape(d.url), err = String(d.error).slice(0, 60);
+  if (n && (n.from === at || n.to === at)) {
+    navs.delete(d.tabId);
+    diag(navLine(d.tabId, n, "error " + err));
+  } else diag("nav tab " + d.tabId + ": " + at + " error " + err);
 });
 chrome.webNavigation.onHistoryStateUpdated.addListener(async (d) => {
   if (await navOn(d)) diag("nav tab " + d.tabId + ": same page, history -> " + shape(d.url));

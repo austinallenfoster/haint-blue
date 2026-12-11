@@ -202,9 +202,13 @@ install_package() {
 
 # Talk to the writer's screen (sway) from outside, as root.
 writer_sway() {   # swaymsg arguments, as one string
-  local uid sock
+  local uid sock pid
   uid=$(vm id -u writer 2>/dev/null)
-  sock=$(vm "sudo sh -c 'ls /run/user/$uid/sway-ipc.*.sock | head -n 1'" 2>/dev/null)
+  # The running sway's own socket: after several session restarts a killed sway's can be left
+  # first in the list (1.81.25's fresh VM: an exec went nowhere).
+  pid=$(vm "pgrep -u writer -x sway | head -n 1" 2>/dev/null)
+  if [[ -n $pid ]] && vm "sudo test -S /run/user/$uid/sway-ipc.$uid.$pid.sock" 2>/dev/null; then sock=/run/user/$uid/sway-ipc.$uid.$pid.sock
+  else sock=$(vm "sudo sh -c 'ls /run/user/$uid/sway-ipc.*.sock | head -n 1'" 2>/dev/null); fi
   vm "sudo -u writer env SWAYSOCK=$sock swaymsg $1"
 }
 
@@ -966,9 +970,13 @@ check_addon_worker() {
   since=$(vm "date '+%Y-%m-%d %H:%M:%S'")
   vm "sudo systemctl restart greetd" || true
   sleep 45                              # the session, Docs, and the note 10 s after the browser's start
-  writer_sway "exec 'chromium --ozone-platform=wayland --password-store=basic --app=$ADDON_DOC'" >/dev/null 2>&1 || true
+  vm "ls -l /run/user/\$(id -u writer)/ 2>&1; pgrep -u writer -a sway" > "$OUT/addon-worker-sway.txt" 2>&1 || true
+  writer_sway "exec 'chromium --ozone-platform=wayland --password-store=basic --app=$ADDON_DOC'" >> "$OUT/addon-worker-sway.txt" 2>&1 || true
   sleep 40
   shot "addon-worker-doc"
+  local wins; wins=$(writer_sway "-t get_tree" 2>/dev/null | grep -c '"app_id": "chrome-docs.google.com')
+  if (( wins >= 2 )); then pass "The document opened in a second Docs window"
+  else flunk "The document's window didn't open ($wins Docs windows; addon-worker-sway.txt)"; fi
   j=$(vm "sudo journalctl --since '$since' --no-pager -o cat -u carrel-panel" 2>/dev/null | grep 'look add-on')
   printf '%s\n' "$j" > "$OUT/addon-worker.log"
   sed 's/^/    /' "$OUT/addon-worker.log" | head -n 40

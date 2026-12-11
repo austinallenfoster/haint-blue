@@ -192,6 +192,14 @@ function ask(msg) {
                        transitionType: "link", transitionQualifiers: ["client_redirect", "server_redirect"] });
   nav("onCompleted", { timeStamp: t + 1500 });
   nav("onHistoryStateUpdated", { url: "https://docs.google.com/document/u/0/?tgif=d", timeStamp: t + 1600 });
+  // Focus mode's hop as /edit still loads: /edit's line ends at the next navigation; an error from
+  // another navigation doesn't take the one under way with it (1.81.25's VM).
+  nav("onBeforeNavigate", { url: "https://docs.google.com/document/d/1AbCdEfGhIjK_secret-id9/edit", timeStamp: t + 2000 });
+  nav("onCommitted", { url: "https://docs.google.com/document/d/1AbCdEfGhIjK_secret-id9/edit", timeStamp: t + 2100, transitionType: "typed", transitionQualifiers: [] });
+  nav("onBeforeNavigate", { url: "https://docs.google.com/document/d/1AbCdEfGhIjK_secret-id9/view?rm=minimal", timeStamp: t + 2400 });
+  nav("onErrorOccurred", { url: "https://docs.google.com/document/d/1AbCdEfGhIjK_secret-id9/edit", timeStamp: t + 2410, error: "net::ERR_ABORTED" });
+  nav("onCommitted", { url: "https://docs.google.com/document/d/1AbCdEfGhIjK_secret-id9/view?rm=minimal", timeStamp: t + 2600, transitionType: "link", transitionQualifiers: ["client_redirect"] });
+  nav("onCompleted", { timeStamp: t + 3000 });
   await new Promise((ok) => setTimeout(ok, 50));
   const navLines = lines().filter((l) => l.startsWith("nav "));
   check(navLines[0] === "nav tab 7: docs.google.com/document/d/*/edit?usp&tab (link) pre: pre-doc; start->commit 120 ms, commit->complete 780 ms",
@@ -199,13 +207,17 @@ function ask(msg) {
   check(navLines[1] === "nav tab 7: docs.google.com/document/d/*/view?rm=minimal -> accounts.google.com/ServiceLogin?continue (link; client_redirect,server_redirect) pre: pre-top; start->commit 300 ms, commit->complete 200 ms",
         `a redirect to another page: both ends and the qualifiers (${navLines[1]})`);
   check(navLines[2] === "nav tab 7: same page, history -> docs.google.com/document/u/*/?tgif", `a same-page change (${navLines[2]})`);
+  check(navLines[3] === "nav tab 7: docs.google.com/document/d/*/edit (typed) pre: pre-doc; start->commit 100 ms, commit->next navigation 300 ms"
+        && navLines[4] === "nav tab 7: docs.google.com/document/d/*/edit error net::ERR_ABORTED"
+        && navLines[5] === "nav tab 7: docs.google.com/document/d/*/view?rm=minimal (link; client_redirect) pre: pre-doc; start->commit 200 ms, commit->complete 400 ms",
+        `a hop while /edit loads: both pages' lines (${JSON.stringify(navLines.slice(3))})`);
   check(!navLines.join(" ").match(/secret|1AbC|sharing|t\.0/), "no document id or query value in any line");
   // Later in the session: nothing.
   nav("onBeforeNavigate", { url: "https://docs.google.com/", timeStamp: t + 200000 });
   nav("onCommitted", { url: "https://docs.google.com/", timeStamp: t + 200100, transitionType: "link", transitionQualifiers: [] });
   nav("onCompleted", { timeStamp: t + 200200 });
   await new Promise((ok) => setTimeout(ok, 50));
-  check(lines().filter((l) => l.startsWith("nav ")).length === 3, "navigations after the first minutes aren't logged");
+  check(lines().filter((l) => l.startsWith("nav ")).length === 6, "navigations after the first minutes aren't logged");
 
   // A browser session where onStartup never comes (QA, AD: no start-pages line on the 11"): the
   // worker's first start in the session still notes the pages, says so, and a panel not up yet

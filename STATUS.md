@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-11 (1.81.25). Short and current: what's released, verified, open, waiting. A new
+Updated 2026-12-11 (1.81.26). Short and current: what's released, verified, open, waiting. A new
 session starts here (with `CLAUDE.md`, and `docs/ARCHITECTURE.md` for structural work). Older
 version notes, past checks and research: `docs/history.md`. Keep this file about 100 lines:
 move what stops being current there.
@@ -15,19 +15,24 @@ move what stops being current there.
 ## Versions
 
 - `main`: **1.66** (official, on R2 `latest/`). Customers update from 1.7.
-- `test/next`: **1.81.25** (add-on 2.21), QA's AD on 1.81.24 (the 11": still the white flash
-  Docs' home page → document, Dark, focus on; no start-pages line in any boot): **out, still being
-  tested** at the end of this chat. Diagnostics, no flash fix yet (the data decides it): the worker
-  reports its state as journal lines (`look add-on 2.21 worker: …`: its first start in a session,
-  onStartup, each pre-paint result with Chrome's ids or error, and for 3 minutes after a start each
-  main-frame navigation: host, path shape, transition and qualifiers, which pre-paint file the page
-  commits to, ms between steps). Changed with them: notes to the panel retry ~30 s (a note sent
-  before the panel answered was lost), the start note also runs if onStartup never comes, and a page
-  that never answers no longer holds it. Tests: `addon-bg-test.js` (10 new checks, each fails on
-  2.20, run here), `panel-look-test.py`, and `vm-test.sh` `check_addon_worker` (QA's 3: real image,
-  a public document opened as from Docs; fails without the start note, the three pre-paint ids, the
-  document committing under pre-doc). Found first: CI's VMs on 1.81.24 log the start note at every
-  start (fresh profile, signed out), so its absence is the 11"'s own.
+- `test/next`: **1.81.26** (add-on 2.22): **out, still being tested** at the end of this chat.
+  1.81.25 plus: the worker's navigation lines keep a navigation that a new one starts before it
+  completed (focus mode's hop as /edit loads: 1.81.25's migrate VM lost the /edit line), and an
+  error ends only its own navigation's line; `vm-test.sh`'s `writer_sway` uses the running sway's
+  socket (1.81.25's fresh VM: the document window never opened, likely a dead sway's socket first in
+  the list after its extra session restarts) and `check_addon_worker` fails if the window doesn't open.
+- 1.81.25 (add-on 2.21), QA's AD on 1.81.24 (the 11": still the white flash Docs' home page →
+  document, Dark, focus on; no start-pages line in any boot). Diagnostics, no flash fix yet: the
+  worker reports its state as journal lines (`look add-on <v> worker: …`; `assets/paper-ext/CLAUDE.md`).
+  Also: notes to the panel retry ~30 s, the start note runs even if onStartup never comes, a page
+  that never answers no longer holds it. Tests: `addon-bg-test.js` (each new check fails on 2.20),
+  `panel-look-test.py`, `vm-test.sh` `check_addon_worker` (QA's 3). Look on the real apps green
+  (48718734032); Haint Blue CI (48718734055) all green but vm (fresh): its document window never
+  opened (fixed in the test, 1.81.26). **On the real image (both VMs): onStartup fires; pre-paint
+  registers pre-doc, pre-frame, pre-top; the start note comes; migrate: the document commits under
+  pre-doc** (QA's lead 1 doesn't hold in CI's image, .79). Signed out, Docs' start page is a server
+  redirect to Google's sign-in (pre-top). Before this, CI's VMs on 1.81.24 already logged the start
+  note at every start: its absence is the 11"'s own.
 - 1.81.24 (add-on 2.20), QA on 1.81.22: **green**: Haint Blue CI 48568417726
   and Look on the real apps 48568417784, both on 1271fe2. Film: from a document, no white and the
   margin at the desk (52) in all 420 frames (2.16's control: 52 → 250 → 31 → 36 → 52). T and U: one owner for html/body's colour on Docs' document pages (look.js's
@@ -97,14 +102,14 @@ Current facts only; each version's checks are in `docs/history.md`.
    81.8 GB, 210 objects → 4.3 GiB, 10 objects (v1.81.24, v1.66, latest/); 50 folders deleted.
    `ops/r2-prune` reruns it (only with Austin's yes). Mac app run 48625453995 (the message) was
    queued for a macOS runner at the end of this chat: check it's green.
-1. **Next: CI on 1.81.25** (watch `check_addon_worker` in both VMs: `ci-results`
+1. **Next: CI on 1.81.26** (watch `check_addon_worker` in both VMs: `ci-results`
    `runs/<id>/vm-*/addon-worker.log`). Then Austin on the 11": update, restart, open a document
    from Docs' home page within 3 minutes (Dark, focus on; film it), then send
    `sudo journalctl -b -u carrel-panel -o cat | grep 'look add-on'`. Read: onStartup fired? pre-paint
    registered with which ids (or the error)? the document's chain: does it pass a page whose `pre:`
    is `none` or `not registered`, or a redirect (QA's leads 1–3)? Fix from that (QA's 4).
    The Mac app run 48625453995 (the out-of-date message) never got a macOS runner (cancelled after
-   15 min queued, no steps); 1.81.25's CI runs the macapp job on the same code.
+   15 min queued, no steps); 1.81.25's CI ran the macapp job on the same code: green.
    **Before that, from 1.81.24: Austin on the 11": the slo-mo again (Docs'
    home page → a document, Dark, focus on; and Paper): the margin stays the desk. Hold ⌘⌥E several
    times with the tint on and off (never dead); a look change from the panel moves the background
