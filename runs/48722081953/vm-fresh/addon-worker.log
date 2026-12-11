@@ -1,0 +1,9 @@
+carrel-panel: look add-on 2.22 worker: browser start: onStartup fired
+carrel-panel: look add-on 2.22 worker: worker: first start in this browser session (a browser start, or the add-on updated)
+carrel-panel: look add-on 2.22 worker: pre-paint paper/on: registered: pre-doc, pre-frame, pre-top
+carrel-panel: look add-on 2.22 worker: nav tab 1879408055: same page, history -> accounts.google.com/*/signin/identifier?continue&followup&ltmpl&osid&passive&service
+carrel-panel: look add-on 2.22 worker: nav tab 1879408055: docs.google.com/document/u/*/ -> accounts.google.com/*/signin/identifier?continue&followup&ltmpl&osid&passive&service (start_page; server_redirect) pre: pre-top; start->commit 421 ms, commit->complete 936 ms
+carrel-panel: look add-on 2.22: 1 app page open 10 s after the browser's start; all run its script
+carrel-panel: look add-on 2.22 worker: nav tab 1879408057: docs.google.com/document/d/*/edit (start_page) pre: pre-doc; start->commit 388 ms, commit->next navigation 62 ms
+carrel-panel: look add-on 2.22 worker: nav tab 1879408057: same page, history -> docs.google.com/document/d/*/view?rm=minimal&tab
+carrel-panel: look add-on 2.22 worker: nav tab 1879408057: docs.google.com/document/d/*/view?rm=minimal (link; client_redirect) pre: pre-doc; start->commit 162 ms, commit->complete 2945 ms
