@@ -312,6 +312,9 @@ if [[ -n ${gx:-} ]]; then
   back=$(bars); setting=$(cat /var/lib/carrel/focus); cp /tmp/panel-posts.txt "$OUT/" 2>/dev/null
   [[ $setting == off && $back == True ]] && ok "Its Focus mode row, clicked: the panel's setting off (as the web ghosts), and Writer's toolbars back" \
     || bad "Clicking the Focus mode row: the panel's setting $setting, toolbars $back (panel-posts.txt, ghost-4-row.png)"
+  # (Focus mode on again, as the panel would: the cases below expect the ghost in its corner, not
+  # lifted over the status bar as it is with focus off.)
+  echo on > /var/lib/carrel/focus; sleep 2
   # "Switch to…" from its card, then back on Writer's screen: the keys are the document's (QA,
   # 1.81.12: the click gave the ghost sway's focus, the screen got it back on return, and
   # typing went nowhere). Read from sway's focus (a virtual keyboard types nothing into GTK
