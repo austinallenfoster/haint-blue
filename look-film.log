@@ -1,0 +1,29 @@
+      before: focus on: /document/d/…/view?rm=minimal&tab=t.0
+      before-from-document: 420 frames (1280x808 at 0,87); whitest frame 102 at 100%; over 20%: 12; all one dark colour: 0; frames with any near white: 102-113 (100%)
+      before-from-document: the margin's grey by frame (first frame: value): 0:52 102:250 114:31 171:36 227:52; frames away from the end (52): 125
+      before-from-sign-in: 420 frames (1280x808 at 0,87); whitest frame 105 at 100%; over 20%: 18; all one dark colour: 0; frames with any near white: 105-122 (100%)
+      before-from-sign-in: the margin's grey by frame (first frame: value): 0:41 105:255 123:31 175:36 230:52; frames away from the end (52): 230
+note  control, from the document: 12 frames over 20% near white (whitest 100%; ended in the minimal editor: True): CI's browser shows the flash without the fix
+note  control, from the sign-in: 18 frames over 20% near white (whitest 100%; ended in the minimal editor: True): CI's browser shows the flash without the fix
+      now: focus on: /document/d/…/view?rm=minimal&tab=t.0
+      now-from-document: 420 frames (1280x808 at 0,87); whitest frame 0 at 0%; over 20%: 0; all one dark colour: 0; frames with any near white: none
+      now-from-document: the margin's grey by frame (first frame: value): 0:52; frames away from the end (52): 0
+      now-from-sign-in: 420 frames (1280x808 at 0,87); whitest frame 0 at 0%; over 20%: 0; all one dark colour: 0; frames with any near white: none
+      now-from-sign-in: the margin's grey by frame (first frame: value): 0:41 116:52; frames away from the end (52): 116
+      now-sign-in-click: 420 frames (1280x808 at 0,87); whitest frame 0 at 0%; over 20%: 0; all one dark colour: 0; frames with any near white: none
+      now-sign-in-click: the margin's grey by frame (first frame: value): 0:41 121:52; frames away from the end (52): 121
+      now-sign-in-colour: 420 frames (1280x808 at 0,87); whitest frame 0 at 0%; over 20%: 0; all one dark colour: 0; frames with any near white: none
+      now-sign-in-colour: the margin's grey by frame (first frame: value): 0:41 134:52; frames away from the end (52): 134
+ok    the way from a document starts in Docs' minimal editor
+ok    Dark, focus on, from a Docs page into a document's /edit: it ends in the minimal editor, no frame of the page near white: 0 frames over 20% (whitest 0%); minimal editor: True
+ok    Dark, focus on, from a Docs page into a document: the margin never steps away from the desk once it's in: 0 frames away; 0:52
+note  from the sign-in page (another origin) into a document: 0 frames over 20% near white (whitest 0%); minimal editor: True
+      dark-mode: focus on: /document/d/…/view?rm=minimal&tab=t.0
+      dark-mode-from-document: 420 frames (1280x808 at 0,87); whitest frame 0 at 0%; over 20%: 0; all one dark colour: 0; frames with any near white: none
+      dark-mode-from-document: the margin's grey by frame (first frame: value): 0:52; frames away from the end (52): 0
+      dark-mode-from-sign-in: 420 frames (1280x808 at 0,87); whitest frame 0 at 0%; over 20%: 0; all one dark colour: 0; frames with any near white: none
+      dark-mode-from-sign-in: the margin's grey by frame (first frame: value): 0:41 179:52; frames away from the end (52): 179
+note  V (1) a real mouse click on a link, sign-in page into a document: 0 frames over 20% near white (whitest 0%); minimal editor: True
+note  V (2) the sign-in page's html and body #1f1f1f first, sign-in page into a document: 0 frames over 20% near white (whitest 0%); minimal editor: True
+note  V (3) the browser in its dark colour mode, sign-in page into a document: 0 frames over 20% near white (whitest 0%); minimal editor: True
+ALL FILM CHECKS PASSED

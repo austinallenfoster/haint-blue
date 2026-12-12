@@ -1,0 +1,65 @@
+note: https://docs.google.com/document/d/1SO_iWam1VQ33WU082Rj3BRsQj5PzkrC8kZ-uyLvujkM/edit didn't open: Page.wait_for_selector: Timeout 30000ms exceeded.
+note: https://docs.google.com/document/d/1wsGKdiH2lOxsSlqNV_bKXDEmOlSlTHqiUF372sQahnE/edit didn't open: Page.wait_for_selector: Timeout 30000ms exceeded.
+ok    a public Google Doc opened
+      1-color: {"minimal": false, "chrome": "shown 60", "toolbar": "absent", "menubar": "shown 33", "ruler": "absent", "header": "shown 32", "banner": "shown 32", "editor": [59, 801, 1440], "button": true, "label": "Toolbar, documents & apps", "styles": 2, "editorBg": "rgba(0, 0, 0, 0)", "bodyBg": "rgb(248, 250, 253)"}
+ok    the page as Google draws it has its menus: shown 60
+      2-paper: {"minimal": false, "chrome": "shown 60", "toolbar": "absent", "menubar": "shown 33", "ruler": "absent", "header": "shown 32", "banner": "shown 32", "editor": [59, 801, 1440], "button": true, "label": "Toolbar, documents & apps", "styles": 3, "editorBg": "rgba(0, 0, 0, 0)", "bodyBg": "rgb(255, 255, 255)"}
+      3-paper-focus: {"minimal": true, "chrome": "absent", "toolbar": "absent", "menubar": "absent", "ruler": "absent", "header": "absent", "banner": "absent", "editor": [0, 860, 1440], "button": true, "label": "Toolbar, documents & apps", "styles": 4, "editorBg": "rgb(227, 224, 218)", "bodyBg": "rgb(227, 227, 227)"}
+ok    focus mode opens Docs' own minimal editor
+ok    focus mode hides the menus and toolbar: chrome absent, toolbar absent
+ok    focus mode keeps the writing: [0, 860, 1440]
+ok    the ghost button is there
+ok    the first-run tour shows once, three cards, and goes
+ok    the ghost says what its menu holds: Toolbar, documents & apps
+ok    hovering the ghost shows its label: 1
+ok    and the label goes away after: 0
+ok    the ghost opens its menu: focus mode, all documents: ['focus', 'home']
+      4-toolbar-back: {"minimal": false, "chrome": "shown 60", "toolbar": "absent", "menubar": "shown 33", "ruler": "absent", "header": "shown 32", "banner": "shown 32", "editor": [59, 801, 1440], "button": true, "label": "Toolbar, documents & apps", "styles": 3, "editorBg": "rgba(0, 0, 0, 0)", "bodyBg": "rgb(255, 255, 255)"}
+ok    the menu's Focus mode brings the toolbar back: shown 60
+ok    and takes it away again: absent
+      6-paper-focus: {"minimal": true, "chrome": "absent", "toolbar": "absent", "menubar": "absent", "ruler": "absent", "header": "absent", "banner": "absent", "editor": [0, 860, 1440], "button": true, "label": "Toolbar, documents & apps", "styles": 4, "editorBg": "rgb(227, 224, 218)", "bodyBg": "rgb(227, 227, 227)"}
+      7-color-regular: {"minimal": false, "chrome": "shown 60", "toolbar": "absent", "menubar": "shown 33", "ruler": "absent", "header": "shown 32", "banner": "shown 32", "editor": [59, 801, 1440], "button": true, "label": "Toolbar, documents & apps", "styles": 2, "editorBg": "rgba(0, 0, 0, 0)", "bodyBg": "rgb(248, 250, 253)"}
+ok    focus mode off: Docs as usual again: shown 60
+      8-dark: {"minimal": false, "chrome": "shown 60", "toolbar": "absent", "menubar": "shown 33", "ruler": "absent", "header": "shown 32", "banner": "shown 32", "editor": [59, 801, 1440], "button": true, "label": "Toolbar, documents & apps", "styles": 3, "editorBg": "rgba(0, 0, 0, 0)", "bodyBg": "rgb(31, 31, 31)"}
+/home/runner/work/haint-blue/haint-blue/tests/look-real.py:71: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  return sum(box.getdata()) / (240 * 240 * 255)
+ok    Dark on Docs: the page is dark (and light in Color: the check can tell): middle 0.13 in Dark, 0.99 in Color
+/home/runner/work/haint-blue/haint-blue/tests/look-real.py:85: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  data = Image.open(png).convert("RGB").getdata()
+ok    Dark on Docs: grays and Haint Blue only: 0.00% of the screen in another colour
+      9-dark-focus: {"minimal": true, "chrome": "absent", "toolbar": "absent", "menubar": "absent", "ruler": "absent", "header": "absent", "banner": "absent", "editor": [0, 860, 1440], "button": true, "label": "Toolbar, documents & apps", "styles": 4, "editorBg": "rgb(227, 224, 218)", "bodyBg": "rgb(52, 52, 52)"}
+ok    Dark, focus mode: the page is dark, nothing filtered twice: middle 0.13, doubled 0
+ok    Dark, focus mode: the wheel scrolls the page: scrollTop 0 -> 600
+      9-dark-focus-off: {"minimal": false, "chrome": "shown 60", "toolbar": "absent", "menubar": "shown 33", "ruler": "absent", "header": "shown 32", "banner": "shown 32", "editor": [59, 801, 1440], "button": true, "label": "Toolbar, documents & apps", "styles": 3, "editorBg": "rgba(0, 0, 0, 0)", "bodyBg": "rgb(31, 31, 31)"}
+ok    Dark, just after focus mode goes off: the wheel scrolls the page: scrollTop 0 -> 600
+      9-paper-focus: {"minimal": true, "chrome": "absent", "toolbar": "absent", "menubar": "absent", "ruler": "absent", "header": "absent", "banner": "absent", "editor": [0, 860, 1440], "button": true, "label": "Toolbar, documents & apps", "styles": 4, "editorBg": "rgb(227, 224, 218)", "bodyBg": "rgb(227, 227, 227)"}
+ok    Paper, focus mode: the wheel scrolls the page: scrollTop 0 -> 600
+      9-paper-focus-off: {"minimal": false, "chrome": "shown 60", "toolbar": "absent", "menubar": "shown 33", "ruler": "absent", "header": "shown 32", "banner": "shown 32", "editor": [59, 801, 1440], "button": true, "label": "Toolbar, documents & apps", "styles": 3, "editorBg": "rgba(0, 0, 0, 0)", "bodyBg": "rgb(255, 255, 255)"}
+ok    Paper, just after focus mode goes off: the wheel scrolls the page: scrollTop 0 -> 600
+ok    Dark, focus mode, opened afresh (1): the page is dark, nothing filtered twice: middle 0.13, doubled 0
+ok    Dark, focus mode, opened afresh (2): the page is dark, nothing filtered twice: middle 0.13, doubled 0
+ok    Dark, focus mode, opened afresh (3): the page is dark, nothing filtered twice: middle 0.13, doubled 0
+ok    Dark, focus mode, opened afresh (4): the page is dark, nothing filtered twice: middle 0.13, doubled 0
+/home/runner/work/haint-blue/haint-blue/tests/look-real.py:77: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  data = im.getdata()
+ok    Dark on Word: the page is dark, with no white band: middle 0.19, 0.0% of the screen near white
+ok    Dark on Word: grays and Haint Blue only: 0.00% of the screen in another colour
+ok    the look reaches Word's page: see word-structure-2.txt
+ok    focus mode puts Word's menus and status bar away: see word-structure-2.txt
+https://view.officeapps.live.com/op/view.aspx?src=https%3A%2F%2Fcalibre-ebook.com%2Fdownlo
+middle iframe#wacframe[0+860]
+writing none away 0 filter true styles 6
+
+https://pus10-word-view.officeapps.live.com/wv/wordviewerframe.aspx?ui=en%2DUS&rs=en%2DUS&
+middle img#i1[11+1056] < div#WacAirSpace8e127ef3-db38-4a6f-b2ef-7622025e9ee9[10+1058] < div#WACScroller[0+8608] < div#WACContainer[0+860] < div#WACAppBase[0+860] < div#application[0+860] < div#ApplicationContainer[0+0] < form#form1[0+0] < div#applicationOuterContainer[0+0]
+writing none away 15 filter true styles 66
+
+about:blank
+middle 
+writing none away 0 filter false styles 0
+
+https://oauth.officeapps.live.com/oa/WacOAuth.aspx?replyUrl=https://pus10-word-view.office
+middle 
+writing none away 0 filter true styles 4
+
+ALL REAL-SITE CHECKS PASSED

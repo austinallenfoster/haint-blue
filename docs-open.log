@@ -1,0 +1,69 @@
+--- control
+----------------------------------------
+Exception occurred during processing of request from ('127.0.0.1', 39120)
+Traceback (most recent call last):
+  File "/usr/lib/python3.14/socketserver.py", line 697, in process_request_thread
+    self.finish_request(request, client_address)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/socketserver.py", line 362, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/socketserver.py", line 766, in __init__
+    self.handle()
+    ~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/http/server.py", line 498, in handle
+    self.handle_one_request()
+    ~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/http/server.py", line 464, in handle_one_request
+    self.raw_requestline = self.rfile.readline(65537)
+                           ~~~~~~~~~~~~~~~~~~~^^^^^^^
+  File "/usr/lib/python3.14/socket.py", line 725, in readinto
+    return self._sock.recv_into(b)
+           ~~~~~~~~~~~~~~~~~~~~^^^
+  File "/usr/lib/python3.14/ssl.py", line 1304, in recv_into
+    return self.read(nbytes, buffer)
+           ~~~~~~~~~^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/ssl.py", line 1138, in read
+    return self._sslobj.read(len, buffer)
+           ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+ssl.SSLError: [SSL: UNEXPECTED_EOF_WHILE_READING] unexpected eof while reading (_ssl.c:2711)
+----------------------------------------
+  212 frames; near-white (> 20% of the page): 52, frames 67-118 (~866 ms); the server was asked for /edit: True; landed at view?usp=drive_web&rm=minimal#heading=h.test
+  control: the white shows without the fix
+--- now
+  212 frames; near-white (> 20% of the page): 0; the server was asked for /edit: False; landed at view?usp=drive_web&rm=minimal#heading=h.test
+ok    1. a click on the home page never asks for /edit (redirected before it commits)
+ok       and lands where docsGo goes, query and #heading kept (https://docs.google.com/document/d/1HaintBlueTestDocument0000000000000/view?usp=drive_web&rm=minimal#heading=h.test)
+ok    2. no near-white frame from the click until the document shows (0)
+ok    3. the ghost's focus mode off: the panel's setting off (False), /edit, and it stays (https://docs.google.com/document/d/1HaintBlueTestDocument0000000000000/edit?usp=drive_web#heading=h.test)
+ok       on again: the setting on (True), the minimal editor (https://docs.google.com/document/d/1HaintBlueTestDocument0000000000000/view?usp=drive_web&rm=minimal#heading=h.test)
+ok    4. focus off from the panel: /edit, and it stays (https://docs.google.com/document/d/1HaintBlueTestDocument0000000000000/edit?usp=drive_web#heading=h.test)
+ok    5. a new document, focus off: /create in parts, never one filter on html (html=none editor=look chrome=block)
+ok       and after Docs' address swap: /edit, still in parts, no reload (https://docs.google.com/document/d/1HaintBlueNewDocument00000000000000/edit?tab=t.0, html=none editor=look, requests ['/document/u/0/create?usp=docs_home&ths=true'])
+ok       focus on: /create is a document page in focus mode (parts, no title bar) (html=none editor=look chrome=none)
+ok       and lands in the minimal editor, its tab kept (https://docs.google.com/document/d/1HaintBlueNewDocument00000000000000/view?tab=t.0&rm=minimal)
+ok       with no near-white frame (0)
+ok       back: the home page (https://docs.google.com/document/u/0/); forward (https://docs.google.com/document/d/1HaintBlueNewDocument00000000000000/view?tab=t.0&rm=minimal) and a reload (https://docs.google.com/document/d/1HaintBlueNewDocument00000000000000/view?tab=t.0&rm=minimal): the minimal editor
+ok    6. the ghost on Docs' home page turns the panel's setting off (False, ghost off)
+ok       a document opened then has its menus: /edit, its ghost off (https://docs.google.com/document/d/1HaintBlueTestDocument0000000000000/edit?usp=drive_web, off)
+ok       its ghost on: the setting on, the minimal editor, the home page's ghost on (True, https://docs.google.com/document/d/1HaintBlueTestDocument0000000000000/view?usp=drive_web&rm=minimal, focus)
+ok       the panel off: the document to /edit, every ghost off (https://docs.google.com/document/d/1HaintBlueTestDocument0000000000000/edit?usp=drive_web, off, off)
+ok       the panel on: no page left in /edit, every ghost on (https://docs.google.com/document/d/1HaintBlueTestDocument0000000000000/view?usp=drive_web&rm=minimal, focus, focus)
+  worker lines:
+    nav tab 1608013583: docs.google.com/document/u/*/ (typed) pre: no look yet; start->commit ?, commit->complete 18 ms
+    nav tab 1608013583: docs.google.com/document/d/*/edit?usp (link) pre: pre-doc; start->commit 20 ms, commit->next navigation 14 ms
+    probe tab 1608013583: edit: pre none, html none; at 29: pre dark-desk, html #343434; start 28, raf -, mark 37, parts -, docs -, left at 45; light: none in 0 frames
+    nav tab 1608013583: docs.google.com/document/d/*/view?usp&rm=minimal (link; client_redirect) pre: pre-doc; start->commit 12 ms, commit->complete 897 ms
+    probe tab 1608013583: minimal: pre none, html none; at 18: pre dark-desk, html #343434; start 17, raf 906, mark 26, parts 906, docs 906; light: none in 92 frames
+    docs redirect: on
+    nav tab 1395729651: docs.google.com/document/u/*/ (typed) pre: no look yet; start->commit ?, commit->complete 22 ms
+    nav tab 1395729651: docs.google.com/document/d/*/edit?usp -> docs.google.com/document/d/*/view?usp&rm=minimal (link; server_redirect) pre: pre-doc; start->commit 26 ms, commit->complete 888 ms
+    probe tab 1395729651: minimal: pre none, html none; at 33: pre dark-desk, html #343434; start 31, raf 914, mark 42, parts 914, docs 914
+    probe tab 1395729651: minimal: light: none in 92 frames
+    docs redirect: off
+    nav tab 1395729651: docs.google.com/document/d/*/edit?usp (link; client_redirect) pre: pre-top; start->commit 18 ms, commit->complete 891 ms
+    probe tab 1395729651: edit: pre none, html none; at 23: pre dark, html #1f1f1f; start 22, raf 907, mark 30, parts 907, docs 907
+    probe tab 1395729651: edit: light: none in 92 frames
+    docs redirect: on
+    nav tab 1395729651: docs.google.com/document/d/*/view?usp&rm=minimal (link; client_redirect) pre: pre-doc; start->commit 15 ms, commit->complete 894 ms
+all passed

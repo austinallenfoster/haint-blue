@@ -1,0 +1,89 @@
+ok    color: focus mode off is one page load: 94UlgpoX1nPRrCkaLAhZtQwAr_mo9puHsk/edit?tab=t.0#heading=h.73qjcigphy9o
+ok    color: the tabs panel opens by itself, as on the Mac: [0, 59, 280, 687]
+ok    color: the ghost is there
+ok    color: the File menu opens under File and takes clicks: {'button': [54, 58], 'menu': [54, 58, 322, 498], 'hit': True}
+      body's parts (Color):
+        iframe                                           0,-1287,121,121 absolute zauto block placed-against-window: abs 0, fixed 0
+        iframe                                           0,-1287,121,121 absolute zauto block placed-against-window: abs 0, fixed 0
+        meta                                             0,0,0,0 static zauto none placed-against-window: abs 0, fixed 0
+        meta                                             0,0,0,0 static zauto none placed-against-window: abs 0, fixed 0
+        meta                                             0,0,0,0 static zauto none placed-against-window: abs 0, fixed 0
+        meta                                             0,0,0,0 static zauto none placed-against-window: abs 0, fixed 0
+        div#core-js-error-dialog-overlay                 0,0,0,0 absolute z10000 none placed-against-window: abs 0, fixed 0
+        div#docs-chrome.docs-material                    0,0,1366,60 static zauto block placed-against-window: abs 4, fixed 0
+        div#docs-sidebar-container                       0,59,1366,0 static zauto block placed-against-window: abs 2, fixed 0
+        div#docs-texteventtargetbrailleoffsetcalculator  0,59,1366,0 static zauto block placed-against-window: abs 0, fixed 0
+        div#docs-editor-container                        0,59,1366,687 static zauto block placed-against-window: abs 0, fixed 2
+        canvas                                           0,0,0,0 static zauto none placed-against-window: abs 0, fixed 0
+        span                                             -999,-999,0,0 absolute zauto block placed-against-window: abs 0, fixed 0
+        div#docs-recommendation-banner                   0,746,1366,0 static zauto block placed-against-window: abs 0, fixed 0
+        div#docs-recommendations-initialization          0,746,1366,0 static zauto block placed-against-window: abs 0, fixed 0
+        iframe.docs-texteventtarget-iframe               0,-10000,625,1 absolute z-2 block placed-against-window: abs 0, fixed 0
+        div.appsElementsStackingSnackbarContainer        0,746,0,0 fixed z1004 flex placed-against-window: abs 0, fixed 0
+        div.goog-menu                                    0,0,0,0 absolute z1003 none placed-against-window: abs 0, fixed 0
+        div.goog-menu                                    0,0,0,0 absolute z1003 none placed-against-window: abs 0, fixed 0
+        div.goog-menu                                    0,0,0,0 absolute z1003 none placed-against-window: abs 0, fixed 0
+        div.goog-menu                                    0,0,0,0 absolute z1003 none placed-against-window: abs 0, fixed 0
+        div.goog-menu                                    0,0,0,0 absolute z1003 none placed-against-window: abs 0, fixed 0
+        div.goog-menu                                    0,0,0,0 absolute z1003 none placed-against-window: abs 0, fixed 1
+        div.goog-menu                                    0,0,0,0 absolute z1003 none placed-against-window: abs 0, fixed 0
+        div.goog-menu                                    0,0,0,0 absolute z1003 none placed-against-window: abs 0, fixed 0
+        a#docs-a11y-aria-enable.docs-offscreen-z-index   0,-1,1,1 absolute z-2 block placed-against-window: abs 0, fixed 0
+        div#placeholder-msg-until-sr-enabled             0,-1,1,1 absolute z-2 block placed-against-window: abs 0, fixed 0
+        div.goog-menu                                    0,0,0,0 absolute z1003 none placed-against-window: abs 0, fixed 0
+        div.goog-menu                                    0,0,0,0 absolute z1003 none placed-against-window: abs 0, fixed 0
+        div#document-details-bubble-container.document-details-bubble-container 0,0,0,0 absolute z900 none placed-against-window: abs 0, fixed 0
+        div                                              0,746,0,0 absolute zauto block placed-against-window: abs 0, fixed 0
+        div#goog-lr-28                                   0,-1000,86,1 absolute zauto block placed-against-window: abs 0, fixed 0
+        div.docs-tiled-sidebar                           0,0,0,0 absolute zauto none placed-against-window: abs 0, fixed 0
+        div                                              0,0,0,0 absolute zauto none placed-against-window: abs 0, fixed 0
+        div#sharing-aria-speakable.sharing-aria-region   0,-1000,0,1 absolute zauto block placed-against-window: abs 0, fixed 0
+        div.jfk-tooltip                                  0,0,0,0 absolute z30000 none placed-against-window: abs 0, fixed 0
+        div.goog-menu                                    0,0,0,0 absolute z1003 none placed-against-window: abs 0, fixed 0
+        div.jfk-tooltip                                  0,0,0,0 absolute z30000 none placed-against-window: abs 0, fixed 0
+        iframe                                           -10,-10,14,14 absolute zauto block placed-against-window: abs 0, fixed 0
+        div.goog-menu                                    0,0,0,0 absolute z1003 none placed-against-window: abs 0, fixed 0
+        div.goog-menu                                    0,0,0,0 absolute z1003 none placed-against-window: abs 0, fixed 0
+        div#C__HC_94253229                               0,0,0,0 absolute z2000000000 none placed-against-window: abs 0, fixed 0
+ok    color: every point of Docs' title bar and menus takes Docs' own clicks: 0 of 340 covered
+      the File menu: [{"key": "menu.goog-menu", "rect": [54, 58, 322, 498], "hit": true}]
+      the Help menu: [{"key": "menu.goog-menu", "rect": [229, 58, 322, 277], "hit": true}]
+      the Tools menu: [{"key": "menu.goog-menu", "rect": [179, 58, 369, 223], "hit": true}]
+      Tools > Word count: [{"key": "dialog.javascriptMaterialdesignGm3WizDialog-dialog__surface", "rect": [509, 167, 349, 413], "hit": true}]
+      the page's right-click menu: []
+      the title's tooltip: []
+      the cloud icon's bubble: [{"key": "tooltip.jfk-tooltip", "rect": [156, 43, 135, 24], "hit": true}]
+ok    paper: focus mode off is one page load: 94UlgpoX1nPRrCkaLAhZtQwAr_mo9puHsk/edit?tab=t.0#heading=h.73qjcigphy9o
+ok    paper: the tabs panel opens by itself, as on the Mac: [0, 59, 280, 687]
+ok    paper: the ghost is there
+ok    paper: the File menu opens under File and takes clicks: {'button': [54, 58], 'menu': [54, 58, 322, 498], 'hit': True}
+ok    paper: every point of Docs' title bar and menus takes Docs' own clicks: 0 of 340 covered
+ok    paper: the File menu: its pop-ups where they are without the look, taking clicks
+ok    paper: the Help menu: its pop-ups where they are without the look, taking clicks
+ok    paper: the Tools menu: its pop-ups where they are without the look, taking clicks
+ok    paper: Tools > Word count: its pop-ups where they are without the look, taking clicks
+note  paper: the page's right-click menu: nothing to compare (Color: no pop-up)
+note  paper: the title's tooltip: nothing to compare (Color: no pop-up)
+ok    paper: the cloud icon's bubble: its pop-ups where they are without the look, taking clicks
+ok    paper: the look is on Docs' parts, not the whole window: html none, editor url("#haint-paper")
+ok    paper: Docs' fixed-position parts where they are without the look: {}
+ok    paper: the File menu where it is without the look: [54, 58, 322, 498] vs [54, 58, 322, 498]
+ok    dark: focus mode off is one page load: 94UlgpoX1nPRrCkaLAhZtQwAr_mo9puHsk/edit?tab=t.0#heading=h.73qjcigphy9o
+ok    dark: the tabs panel opens by itself, as on the Mac: [0, 59, 280, 687]
+ok    dark: the ghost is there
+ok    dark: the File menu opens under File and takes clicks: {'button': [54, 58], 'menu': [54, 58, 322, 498], 'hit': True}
+ok    dark: every point of Docs' title bar and menus takes Docs' own clicks: 0 of 340 covered
+ok    dark: the File menu: its pop-ups where they are without the look, taking clicks
+ok    dark: the Help menu: its pop-ups where they are without the look, taking clicks
+ok    dark: the Tools menu: its pop-ups where they are without the look, taking clicks
+ok    dark: Tools > Word count: its pop-ups where they are without the look, taking clicks
+note  dark: the page's right-click menu: nothing to compare (Color: no pop-up)
+note  dark: the title's tooltip: nothing to compare (Color: no pop-up)
+ok    dark: the cloud icon's bubble: its pop-ups where they are without the look, taking clicks
+ok    dark: the look is on Docs' parts, not the whole window: html none, editor url("#haint-dark")
+ok    dark: Docs' fixed-position parts where they are without the look: {}
+ok    dark: the File menu where it is without the look: [54, 58, 322, 498] vs [54, 58, 322, 498]
+/home/runner/work/haint-blue/haint-blue/tests/look-tabs.py:62: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  data = Image.open(png).convert("L").getdata()
+ok    dark: Docs dark all over (no white left where the look doesn't reach): 0.0% near white
+ALL TABS CHECKS PASSED

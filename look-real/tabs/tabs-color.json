@@ -1,0 +1,25 @@
+{
+ "side": [
+  0,
+  59,
+  280,
+  687
+ ],
+ "fixed": {
+  ".nextChapterBottomFabViewHide": [
+   684,
+   706,
+   50,
+   40
+  ],
+  ".kix-scrollbararea": [
+   -20,
+   59,
+   1366,
+   0
+  ]
+ },
+ "htmlFilter": "none",
+ "partsFilter": "none",
+ "ghost": true
+}
