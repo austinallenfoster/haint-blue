@@ -257,6 +257,20 @@ function ask(msg) {
   check(navMore[0] === "nav tab 7: contoso-my.sharepoint.com/... (link) pre: pre-top; start->commit 100 ms, commit->complete 100 ms"
         && navMore[1] === "nav tab 7: same page, history -> www.google.com/search?q",
         `another host: its name only; Google's pages keep their shape (${JSON.stringify(navMore)})`);
+  // A new document (QA, AP on 1.81.29): Docs' home page -> /create (a Docs document page: the desk's
+  // pre-paint file while focus is on), then Docs swaps in /d/ID/edit by history: the page is told
+  // (look.js then goes to the minimal editor). Other pages' history changes tell nothing.
+  told.length = 0;
+  nav("onBeforeNavigate", { url: "https://docs.google.com/document/u/0/create?usp=docs_home&ths=true", timeStamp: t + 3500 });
+  nav("onCommitted", { url: "https://docs.google.com/document/u/0/create?usp=docs_home&ths=true", timeStamp: t + 3600, transitionType: "link", transitionQualifiers: [] });
+  nav("onCompleted", { timeStamp: t + 3700 });
+  nav("onHistoryStateUpdated", { url: "https://docs.google.com/document/d/1NewDoc_secret9/edit?tab=t.0", timeStamp: t + 3800 });
+  nav("onHistoryStateUpdated", { url: "https://www.google.com/search?q=x", timeStamp: t + 3900 });
+  await new Promise((ok) => setTimeout(ok, 50));
+  const navNew = lines().filter((l) => l.startsWith("nav ")).slice(8);
+  check(navNew[0] === "nav tab 7: docs.google.com/document/u/*/create?usp&ths (link) pre: pre-doc; start->commit 100 ms, commit->complete 100 ms",
+        `a new document's /create page gets the desk's pre-paint file, as a document does (${navNew[0]})`);
+  check(JSON.stringify(told) === '[[7,"address"]]', `Docs' address swap to /d/ID/edit: that tab is told, nothing else (${JSON.stringify(told)})`);
   // look.js's start-of-page probe (QA, AD on 1.81.26): inside the first minutes, its line goes to the
   // journal with the tab, and look.js is told to sample.
   const win = await ask({ q: "probe-window" });
@@ -270,7 +284,7 @@ function ask(msg) {
   nav("onCommitted", { url: "https://docs.google.com/", timeStamp: t + 200100, transitionType: "link", transitionQualifiers: [] });
   nav("onCompleted", { timeStamp: t + 200200 });
   await new Promise((ok) => setTimeout(ok, 50));
-  check(lines().filter((l) => l.startsWith("nav ")).length === 8, "navigations after the first minutes aren't logged");
+  check(lines().filter((l) => l.startsWith("nav ")).length === 11, "navigations after the first minutes aren't logged");
 
   // A browser session where onStartup never comes (QA, AD: no start-pages line on the 11"): the
   // worker's first start in the session still notes the pages, says so, and a panel not up yet

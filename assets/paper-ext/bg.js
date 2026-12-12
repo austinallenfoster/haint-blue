@@ -120,7 +120,9 @@ async function watchLook() {
 // local storage and registered again as soon as this add-on starts.
 const PRE_IDS = ["pre-top", "pre-doc", "pre-frame"];
 const WORD_FRAMES = ["https://*.officeapps.live.com/*"];
-const DOC_PAGES = ["https://docs.google.com/document/d/*", "https://docs.google.com/document/u/*/d/*"];
+// (A new document opens at /create, the same editor, its address swapped by history: QA, AP.)
+const DOC_PAGES = ["https://docs.google.com/document/d/*", "https://docs.google.com/document/u/*/d/*",
+                   "https://docs.google.com/document/create*", "https://docs.google.com/document/u/*/create*"];
 function preWanted(key) {
   const [look, focus] = String(key).split("/");
   if (look !== "paper" && look !== "dark") return [];
@@ -349,6 +351,14 @@ chrome.webNavigation.onErrorOccurred.addListener(async (d) => {
 chrome.webNavigation.onHistoryStateUpdated.addListener(async (d) => {
   if (await navOn(d)) diag("nav tab " + d.tabId + ": same page, history -> " + shape(d.url));
 });
+// Docs changed a page's address without a new page (a new document: /create, then /d/ID/edit by
+// history; QA, AP on 1.81.29): the page is told, and look.js (docsGo, the one owner of where a
+// document opens after commit) goes to the minimal editor if focus mode is on. look.js's own
+// two-second check finds it too, if this note is lost.
+chrome.webNavigation.onHistoryStateUpdated.addListener((d) => {
+  if (d.frameId === 0 && /^https:\/\/docs\.google\.com\/document\//.test(d.url))
+    chrome.tabs.sendMessage(d.tabId, { q: "address" }, { frameId: 0 }).catch(() => {});
+}, { url: [{ hostEquals: "docs.google.com", pathPrefix: "/document/" }] });
 chrome.webNavigation.onCreatedNavigationTarget.addListener(async (d) => {
   if (await navOn({ frameId: 0, timeStamp: d.timeStamp })) diag("nav tab " + d.sourceTabId + ": opens tab " + d.tabId + " at " + shape(d.url));
 });

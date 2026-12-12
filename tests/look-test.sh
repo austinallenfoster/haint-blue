@@ -593,6 +593,53 @@ desk_run desk-hop-out "?rm=minimal" "E s300=$D answer=rgb(31,31,31) editor=rgb(3
 desk_page desk-hop-in dark 1 0 2000
 desk_run desk-hop-in "" "M s300=$D answer=$D editor=$D kix=$D steps=$D left=E:$D/dark/look"
 
+# A new document (QA, AP on 1.81.29): Docs' home page -> /document/u/0/create, the same editor,
+# then Docs swaps in /d/ID/edit by history (no new page). 2.25 read the address once: no Docs
+# document page, so one filter on html (report #1's bright blocks on the 11"), no focus mode, no
+# hop. Now /create is a document page from the start (the look in parts, the desk, focus mode), and
+# when bg.js says the address changed: the minimal editor with focus on; with focus off it stays.
+create_page() {   # name, look, focus
+  cat > "$T/$1.html" <<HTML
+<!doctype html><html><head>
+<meta http-equiv="Content-Security-Policy" content="require-trusted-types-for 'script'">
+<script>
+window.__haintHost = "docs.google.com";
+const minimal = new URLSearchParams(location.search).get("rm") === "minimal";
+window.__haintPath = minimal ? "/document/d/new/view" : "/document/u/0/create";
+let heard = null;
+window.chrome = { runtime: { lastError: null, getURL: (p) => p, onMessage: { addListener: (f) => { heard = f; } },
+  sendMessage: (m, cb) => cb && cb(m.q === "look" ? { look: "$2", focus: $3, toolbar: false } : { ok: true }) } };
+</script><script src="${LOOKJS:-$PWD/assets/paper-ext/look.js}"></script></head>
+<body style="margin:0"><div id="docs-chrome" style="height:60px;background:#fff">menus</div>
+<div id="docs-editor-container"><div id="docs-editor" style="height:500px"><div class="kix-appview-editor" style="height:300px;background:#fff">the page</div></div></div>
+<pre id="out" style="position:absolute;top:700px"></pre>
+<script>
+const flt = (e) => getComputedStyle(e).filter.startsWith("url") ? "look" : "none";
+const seen = () => "html=" + flt(document.documentElement) + " editor=" + flt(document.getElementById("docs-editor-container"))
+  + " chrome=" + getComputedStyle(document.getElementById("docs-chrome")).display + " desk=" + getComputedStyle(document.body).backgroundColor.replace(/ /g, "");
+if (!minimal) setTimeout(() => {
+  sessionStorage.setItem("saw", seen());
+  window.__haintPath = "/document/d/new/edit";     // Docs' replaceState, then bg.js's note
+  if (heard) heard({ q: "address" });
+}, 1500);
+setTimeout(() => { document.getElementById("out").textContent = "CREATE " + (sessionStorage.getItem("saw") || "none")
+  + " then=" + (minimal ? "minimal" : "same") + " after=" + flt(document.documentElement) + "/" + flt(document.getElementById("docs-editor-container")); }, minimal ? 1500 : 3000);
+</script></body></html>
+HTML
+}
+create_run() {   # name, expected
+  local got
+  got=$(timeout 90 "$CHROME" --headless=new --no-sandbox --disable-gpu --allow-file-access-from-files --window-size=800,800 \
+    --virtual-time-budget=9000 --dump-dom "file://$T/$1.html" 2>/dev/null | grep -oE 'CREATE [^<]*' | head -n 1 || true)
+  if [[ $got == "CREATE $2" ]]; then echo "ok    $1: $2"; else echo "FAIL  $1: wanted '$2', got '$got'"; fail=1; fi
+}
+create_page create-dark-focus dark true
+create_run create-dark-focus "html=none editor=look chrome=none desk=rgb(52,52,52) then=minimal after=none/look"
+create_page create-dark dark false
+create_run create-dark "html=none editor=look chrome=block desk=rgb(31,31,31) then=same after=none/look"
+create_page create-paper-focus paper true
+create_run create-paper-focus "html=none editor=look chrome=none desk=rgb(227,227,227) then=minimal after=none/look"
+
 # The start-of-page probe (QA, AD on 1.81.26: white opening a document on the 11", signed in, Dark,
 # focus on, pre-doc in place). A Docs document page sends bg.js one line: the pre-paint file in at
 # document_start (its --haint-pre marker) and html's colour then, the timeline, and the first frame

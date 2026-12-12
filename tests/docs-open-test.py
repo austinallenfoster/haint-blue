@@ -18,6 +18,12 @@ so /edit (in the control) is gone before it can draw and the minimal editor draw
   3. the ghost's "Focus mode" off: the tab goes to /edit and stays (the rule leaves it out);
      on again: back in the minimal editor;
   4. focus mode off from the panel, in the minimal editor: /edit, and it stays.
+  5. a new document (QA, AP on 1.81.29): the home page's "Blank" link opens /document/u/0/create,
+     whose page draws, then calls replaceState to /document/d/NEW/edit?tab=t.0 (as Docs does; no
+     request). Focus off: it stays at /edit (no reload) with the look in parts, never one filter on
+     html. Focus on: the create page is a document page (parts, focus mode) and lands in the minimal
+     editor with no near-white frame; back goes to the home page, forward and a reload stay in the
+     minimal editor. (Fails on 2.25: one filter on html, no hop.)
   The control (an older add-on, given as a folder) is filmed the same way first and only reported:
   whether this browser shows the white at all without the fix.
 Needs Playwright, Pillow, ffmpeg (x11grab) and openssl, under Xvfb:
@@ -34,6 +40,8 @@ CONTROL = Path(sys.argv[2]) if len(sys.argv) > 2 else None
 PANEL_PORT, DELAY, WHITE, LIMIT, W, H = 8099, 900, 235, 0.20, 1100, 800
 HOME = "https://docs.google.com/document/u/0/"
 DOC = "/document/d/1HaintBlueTestDocument0000000000000/"
+NEW = "/document/d/1HaintBlueNewDocument00000000000000/"
+CREATE = "/document/u/0/create?usp=docs_home&ths=true"
 state = {"look": "dark", "focus": True, "tour": "seen"}
 requests, worker_lines = [], []
 fails = []
@@ -78,7 +86,8 @@ class Panel(http.server.BaseHTTPRequestHandler):
 # the root's colour before the filter: white).
 HOME_PAGE = f"""<!doctype html><html style="background:#fff"><head><title>Docs</title></head><body style="margin:0;font:16px sans-serif;background:#fff">
 <div style="padding:24px 48px"><h1>Recent documents</h1>
-<p><a id="doc" href="{DOC}edit?usp=drive_web#heading=h.test" style="display:inline-block;padding:20px;border:1px solid #ccc">A test document</a></p>
+<p><a id="doc" href="{DOC}edit?usp=drive_web#heading=h.test" style="display:inline-block;padding:20px;border:1px solid #ccc">A test document</a>
+<a id="new" href="{CREATE}" style="display:inline-block;padding:20px;border:1px solid #ccc">Blank</a></p>
 <p>{"Words on Docs' home page. " * 40}</p></div></body></html>"""
 
 
@@ -89,15 +98,37 @@ def doc_page(path):
 </body></html>"""
 
 
+# Docs' new document: the editor at /create, drawn at once; then Docs swaps in the new document's
+# address by history (QA's journal on the 11": a link to /create?usp&ths, then same page, history ->
+# /document/d/*/edit?tab). What the add-on had on this page just before is kept for the test.
+# (The swap at 1.2 s, after the page has drawn: QA's reading; not verified on real Docs.)
+CREATE_PAGE = f"""<!doctype html><html><head><title>Untitled document</title></head><body style="margin:0">
+<div id="docs-chrome" style="height:110px;overflow:hidden">menus</div>
+<div id="docs-editor-container"><div id="docs-editor" style="height:700px"><div class="kix-appview-editor" style="height:700px"></div></div></div>
+<script>
+// Docs builds its editor's page by script, well after the add-on's look is in (the 11"'s probe: the
+// mark before Docs' content): the white sheet comes 400 ms in, not in the first frame.
+setTimeout(() => {{ const p = document.createElement("div"); p.style.cssText = "width:600px;margin:40px auto;background:#fff;min-height:600px;padding:40px";
+  document.querySelector(".kix-appview-editor").appendChild(p); }}, 400);
+setTimeout(() => {{
+  const f = (e) => getComputedStyle(e).filter.startsWith("url") ? "look" : "none";
+  sessionStorage.setItem("createSaw", "html=" + f(document.documentElement) + " editor=" + f(document.getElementById("docs-editor-container"))
+    + " chrome=" + getComputedStyle(document.getElementById("docs-chrome")).display);
+  history.replaceState(null, "", "{NEW}edit?tab=t.0");
+}}, 1200);</script></body></html>"""
+
+
 class Docs(http.server.BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
     def do_GET(self):
         requests.append(self.path)
         p = urllib.parse.urlparse(self.path).path
+        if p.startswith("/document/u/0/create"):
+            return self.whole(CREATE_PAGE)
         if p.startswith("/document/u/0"):
             return self.whole(HOME_PAGE)
-        if p.startswith(DOC):
+        if p.startswith(DOC) or p.startswith(NEW):
             # The head at once, the body DELAY ms later: nothing to draw before then.
             self.send_response(200); self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Transfer-Encoding", "chunked"); self.end_headers()
@@ -152,6 +183,59 @@ def white_frames(video, box):
         out.append(sum(hist[WHITE:]) / (g.width * g.height))
     shutil.rmtree(frames.parent, ignore_errors=True)
     return out
+
+
+def film(page, name, act, wait):
+    """The screen at 60 fps around act() until wait() returns: frames with near white, as a list."""
+    box = page.evaluate("[screenX, screenY + outerHeight - innerHeight, innerWidth, innerHeight]")
+    box = [max(0, box[0]), max(0, box[1]), box[2] - box[2] % 4, box[3] - box[3] % 4]
+    video = OUT / f"{name}.mp4"
+    rec = subprocess.Popen(["ffmpeg", "-loglevel", "error", "-y", "-f", "x11grab", "-framerate", "60",
+                            "-video_size", f"{W}x{H}", "-i", os.environ.get("DISPLAY", ":99") + "+0,0",
+                            "-c:v", "libx264", "-preset", "ultrafast", "-qp", "0", str(video)], stdin=subprocess.PIPE)
+    time.sleep(1.0)
+    act()
+    try: wait()
+    except Exception as e: print("  (didn't arrive:", str(e).splitlines()[0], ")")
+    page.wait_for_timeout(1200)
+    rec.communicate(b"q", timeout=30)
+    return [i for i, s in enumerate(white_frames(video, box)) if s > LIMIT]
+
+
+def new_document(page, box, name):
+    """5. A new document from the home page (QA, AP)."""
+    path = lambda: urllib.parse.urlparse(page.url).path
+    # Focus off: Docs' own address swap and nothing more; the look in parts all along.
+    state["focus"] = False
+    page.goto(HOME); page.wait_for_timeout(2500)
+    requests.clear()
+    page.click("#new")
+    try: page.wait_for_url(f"**{NEW}edit**", timeout=10000)
+    except Exception: pass
+    page.wait_for_timeout(3000)
+    saw = page.evaluate("sessionStorage.getItem('createSaw')")
+    now = page.evaluate("""() => { const f = (e) => getComputedStyle(e).filter.startsWith("url") ? "look" : "none";
+      return "html=" + f(document.documentElement) + " editor=" + f(document.getElementById("docs-editor-container")); }""")
+    check(saw == "html=none editor=look chrome=block", f"5. a new document, focus off: /create in parts, never one filter on html ({saw})")
+    check(path() == NEW + "edit" and now == "html=none editor=look" and not any(r.startswith(NEW) for r in requests),
+          f"   and after Docs' address swap: /edit, still in parts, no reload ({page.url}, {now}, requests {requests})")
+    # Focus on: the create page as a document in focus mode, then the minimal editor, filmed.
+    state["focus"] = True
+    page.goto(HOME); page.wait_for_timeout(2500)
+    requests.clear()
+    white = film(page, f"{name}-new", lambda: page.click("#new"), lambda: page.wait_for_url("**rm=minimal**", timeout=15000)
+                 or page.wait_for_selector(".kix-appview-editor", timeout=15000))
+    saw = page.evaluate("sessionStorage.getItem('createSaw')")
+    check(saw == "html=none editor=look chrome=none", f"   focus on: /create is a document page in focus mode (parts, no title bar) ({saw})")
+    check(page.url == f"https://docs.google.com{NEW}view?tab=t.0&rm=minimal", f"   and lands in the minimal editor, its tab kept ({page.url})")
+    check(not white, f"   with no near-white frame ({len(white)})")
+    page.go_back(); page.wait_for_timeout(2000)
+    back = page.url
+    page.go_forward(); page.wait_for_timeout(2500)
+    fwd = page.url
+    page.reload(); page.wait_for_timeout(3000)
+    check(back == HOME and "rm=minimal" in fwd and page.url == fwd,
+          f"   back: the home page ({back}); forward ({fwd}) and a reload ({page.url}): the minimal editor")
 
 
 def run(name, ext_src, tmp, port, full):
@@ -222,6 +306,7 @@ def run(name, ext_src, tmp, port, full):
             except Exception: pass
             page.wait_for_timeout(3000)
             check(urllib.parse.urlparse(page.url).path.endswith("/edit"), f"4. focus off from the panel: /edit, and it stays ({page.url})")
+            new_document(page, box, name)
             print("  worker lines:", *[l for l in worker_lines if l and l.startswith(("docs redirect", "nav ", "probe"))][:16], sep="\n    ")
         ctx.close()
     return result

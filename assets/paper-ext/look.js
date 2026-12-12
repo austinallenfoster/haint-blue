@@ -23,7 +23,12 @@
   const TOP = window.top === window;
   const HOST = window.__haintHost || location.host;       // (__haint*: tests/look-test.sh)
   const PATH = window.__haintPath || location.pathname;
-  const DOCS = HOST === "docs.google.com" && /^\/document\/(u\/\d+\/)?d\//.test(PATH);
+  // The address now: Docs changes it without a new page (a new document opens at /create, then
+  // Docs swaps in /d/ID/edit by history: QA, AP on 1.81.29). PATH is the page's start.
+  const curPath = () => window.__haintPath || location.pathname;
+  // A Docs document page, from its start: /d/ID/…, or a new document's /create (the same editor,
+  // its address swapped by history once Docs has made it: AP).
+  const DOCS = HOST === "docs.google.com" && /^\/document\/(u\/\d+\/)?(d\/|create$)/.test(PATH);
   // Docs' home page (the list of documents): the ghost is there too, as on Word's home page;
   // it sets whether documents open in focus mode (for this tab, as on a document's page).
   const DOCS_HOME = HOST === "docs.google.com" && /^\/document\/(u\/\d+\/)?$/.test(PATH);
@@ -667,16 +672,22 @@
   // tab instead of going round in circles: three hops in 30 seconds that nobody asked for. A
   // press of the ghost button, or focus mode turned on or off, is someone asking, and starts
   // the count again (1.67 counted those too: a fourth toggle within 30 seconds was refused).
-  const DOCS_PAGE = DOCS && TOP && /\/(edit|view)$/.test(PATH);
+  // A document's /edit or minimal editor address, now (not only at the page's start: AP).
+  const DOC_ADDRESS = /^\/document\/(u\/\d+\/)?d\/[^/]+\/(edit|view)$/;
+  const docsPage = () => DOCS && TOP && DOC_ADDRESS.test(curPath());
+  // Which page, for the probe and the layout snapshot.
+  const pageName = () => (docsMinimal() ? "minimal" : /\/create$/.test(curPath()) ? "create" : "edit");
   // What turned focus mode on or off, for the layout snapshot: the standing setting (a document
   // opened with focus mode on), the panel changing it, or the ghost (QA, 1.81.18).
   let hopWhy = "the focus setting";
-  function docsMinimal() { return /\/view$/.test(PATH) && new URLSearchParams(location.search).get("rm") === "minimal"; }
-  function docsGo(minimal) {
+  function docsMinimal() { return /\/view$/.test(curPath()) && new URLSearchParams(location.search).get("rm") === "minimal"; }
+  // reload: go even to the address the page is at (a page whose look was set up for another kind
+  // of page: AP).
+  function docsGo(minimal, reload) {
     const u = new URL(location.href);
     if (minimal) { u.pathname = u.pathname.replace(/\/edit$/, "/view"); u.searchParams.set("rm", "minimal"); }
     else { u.pathname = u.pathname.replace(/\/view$/, "/edit"); u.searchParams.delete("rm"); }
-    if (u.href === location.href) return;
+    if (u.href === location.href && !reload) return;
     try {
       const now = Date.now(), t = JSON.parse(sessionStorage.getItem("haintHops") || "[]").filter((x) => now - x < 30000);
       if (t.length >= 3) { broken = true; return; }
@@ -767,11 +778,19 @@
     if (last.focus !== undefined && !!s.focus !== !!last.focus) { asked(); broken = false; hopWhy = "the panel"; }
     last = s;
     if (DOCS_HOME) toolbarShown = docsToolbarWanted();
-    if (DOCS_PAGE && !broken) {
+    // A docs.google.com page set up for another kind of page whose address became a document's by
+    // history (AP: Docs' templates, or any way in other than /d/ and /create, not seen yet): one
+    // replace to the document, so it's set up as one (the minimal editor with focus on, else /edit).
+    if (TOP && HOST === "docs.google.com" && !DOCS && DOC_ADDRESS.test(curPath()) && !broken) {
+      hold(s.look, LOOK_WHITE[s.look] || "#ffffff");
+      docsGo(!!s.focus && !docsToolbarWanted(), true);
+      if (!broken) return;
+    }
+    if (docsPage() && !broken) {
       toolbarShown = docsToolbarWanted();
       const minimal = !!s.focus && !toolbarShown;
       // (A plain /view page, someone's read-only link, is left alone when focus is off.)
-      const onEdit = /\/edit$/.test(PATH);
+      const onEdit = /\/edit$/.test(curPath());
       // The page left behind for the minimal editor takes the desk's colour first: it was left
       // white, the flash between Docs' home page and a document (QA, 1.81.20). (bg.js's
       // pre-paint file usually has it so from the first frame; this, when it hasn't.)
@@ -794,7 +813,7 @@
     }
     const look = s.look;
     // A snapshot a second after each look change on a Docs document page (QA, 1.81.18).
-    if (DOCS_PAGE && drawn && drawn !== look) setTimeout(() => { try { send({ q: "layout", snap: layoutSnap("look " + look) }); } catch (e) { /* */ } }, 1000);
+    if (DOCS_PARTS && drawn && drawn !== look) setTimeout(() => { try { send({ q: "layout", snap: layoutSnap("look " + look) }); } catch (e) { /* */ } }, 1000);
     drawn = look;
     paint(look, pageBg(look, s));
     put(accentStyle, look !== "color");
@@ -909,7 +928,7 @@
       while (part.parentElement && part.parentElement !== document.body && part.parentElement !== document.documentElement) part = part.parentElement;
       middle = [probeName(m), probeName(part), getComputedStyle(part).filter, (filtered(m) ? 1 : 0) + under(m)];
     }
-    return { addon: window.__haintLook, at, page: docsMinimal() ? "minimal" : "edit", look: last.look || null, from,
+    return { addon: window.__haintLook, at, page: pageName(), look: last.look || null, from,
              seen: seen.slice(), drawn, filter: named ? [named, document.querySelectorAll("#" + named).length] : null,
              window: [innerWidth, innerHeight], chrome: box(c), chromeHeight: c ? c.style.height || null : null, toolbar: box(bar),
              editorContainer: box(document.getElementById("docs-editor-container")), editor: box(document.getElementById("docs-editor")),
@@ -917,7 +936,7 @@
              parts: document.querySelectorAll("[data-haint-parts]").length, lifted: !!(c && (c.hasAttribute("data-haint-lift") || c.hasAttribute("data-haint-lift-z"))),
              hit, covered, doubled, middle };
   }
-  if (DOCS_PAGE) {
+  if (DOCS_PARTS) {
     for (const at of [3, 10]) {
       setTimeout(() => {
         try { send({ q: "layout", snap: layoutSnap(at) }); } catch (e) { /* a page going away */ }
@@ -936,7 +955,7 @@
   // would show light (luma > 0.6 after the look's filter math, if a filter covers it). Element
   // shapes only (tag, id and class names, `*` for any with digits): never text or document ids.
   // For the cleanup before 2.0: goes, or stays within the window (QA's 5).
-  const probeT = DOCS_PAGE ? { start: Math.round(performance.now()) } : null;
+  const probeT = DOCS_PARTS ? { start: Math.round(performance.now()) } : null;
   // In a try: a throw here sits before check() below and would leave the page with no look (QA, AK).
   if (probeT) try {
     const hcs = getComputedStyle(document.documentElement);
@@ -1063,7 +1082,7 @@
       if (sent) return;
       sent = true;
       const t = (k) => (probeT[k] === undefined ? "-" : probeT[k]);
-      const page = docsMinimal() ? "minimal" : "edit";
+      const page = pageName();
       send({ q: "probe", line: (page + ": pre " + probeT.pre + ", html " + probeT.html + probeT.again() + "; start " + probeT.start
         + ", raf " + t("raf") + ", mark " + t("mark") + ", parts " + t("parts") + ", docs " + t("docs") + why).slice(0, ROOM) });
       let light = page + ": light: " + (look() === "dark" ? (lightFrames ? lightFrames + " of " + frames + " frames" : "none in " + frames + " frames") : "not checked (" + (look() || "no look") + ")");
@@ -1083,7 +1102,13 @@
   setInterval(check, 2000);
   // The look changed (the background waits on the panel for that): ask at once (QA, 1.81.18).
   try {
-    chrome.runtime.onMessage.addListener((m) => { if (m && m.q === "look-changed") check(); return false; });
+    chrome.runtime.onMessage.addListener((m) => {
+      // bg.js: Docs changed this page's address by history (AP). The address decides at once,
+      // with the state last known (the hop to the minimal editor), and the answer to this ask after.
+      if (m && m.q === "address" && KNOWN.includes(last.look)) apply(Object.assign({}, last));
+      if (m && (m.q === "look-changed" || m.q === "address")) check();
+      return false;
+    });
   } catch (e) { /* (the tests' stand-in browser has no messages to the page) */ }
   document.addEventListener("DOMContentLoaded", check);
 })();
