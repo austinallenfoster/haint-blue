@@ -18,7 +18,7 @@ function settled(d, seq) {
   if (seq > nowSeq) { now = d; nowSeq = seq; }
   return now;
 }
-const lookReply = (d) => ({ look: d.look, focus: !!d.focus, tour: d.tour, probe: !!d.probe });
+const lookReply = (d) => ({ look: d.look, focus: !!d.focus, tour: d.tour, probe: !!d.probe, hover: d.hover || "a" });
 
 // The look and focus mode, from the Haint Blue panel service; and the ghosts' focus switch.
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
@@ -64,6 +64,13 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   }
   if (msg && msg.q === "probe" && typeof msg.line === "string") {
     sessionReady.then(() => { if (probeWindow()) diag("probe tab " + tab + ": " + msg.line.replace(/[^\x20-\x7e]/g, "?")); });
+    reply({ ok: true });
+    return false;
+  }
+  // The hover-lag test's lines from Docs' and Word's home pages (QA, H; temporary): numbers only,
+  // look.js's own cap per page; the panel keeps a cap per run of its own.
+  if (msg && msg.q === "hover" && typeof msg.line === "string") {
+    send({ event: "hover", version: RUNNING, line: msg.line.replace(/[^\x20-\x7e]/g, "?").slice(0, 264) });
     reply({ ok: true });
     return false;
   }

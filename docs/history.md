@@ -4,6 +4,39 @@ What `STATUS.md` no longer carries, kept for when a detail matters: each version
 every check that verified it, and the research behind "Later" items. Newest first; `git log`
 has the rest. `STATUS.md` stays short and current; move lines here when they stop being.
 
+## 1.81.29 (2026-12-11), as STATUS.md had it
+
+- 1.81.29 (add-on 2.25, **green**), QA on 1.81.27/28 and the 11" probe (Dec 11). **AD's cause:**
+  /edit committed and never drew, focus mode's hop replaced it, and Chromium 156 (RenderDocument for
+  every frame) gave the minimal editor's new view nothing of the page before to show, only the
+  background colour carried down from Docs' home page: its root background before Dark's filter,
+  white (source details: `assets/paper-ext/CLAUDE.md`). Fix: while focus mode is on, a session
+  rule (bg.js) redirects a document's /edit request to the minimal editor before anything commits,
+  so paint holding keeps the home page up until the document draws; tabs with the toolbar shown
+  are left out, and look.js waits for that before going to /edit; `docsGo` stays as the fallback.
+  Probe: two lines per page under 250 characters (AJ), its setup in try/catch (AK), canvas/img/
+  iframe/video on top named "opaque" (AI), other filters unfiltered (AL); one probe page per open
+  now (minimal), no edit line. ci.yml's results step is rerun-safe. Tests (each fails on 2.24, run
+  here): `addon-bg-test.js` (the rules, the address = docsGo's, query and #heading kept, rm= links
+  and other pages left alone, the toolbar's tab left out before the page's answer, focus off out
+  before pages are told, failure takes it out, restored at a restart); `look-test.sh` `start-long`,
+  `start-throw`, `start-canvas`, `start-other`; **`docs-open-test.py`: the 11"'s white reproduced
+  on a stand-in Docs (Chrome for Testing 158, Xvfb, 60 fps): 2.24 home -> ~830 ms featureless white
+  -> document; 2.25 home held until the document, no /edit request, landing address with #heading,
+  the ghost and focus off reach /edit and stay** (CI: `look-real.yml`). `vm-test.sh` now checks the
+  real image (Debian Chromium, policy add-on) for "docs redirect: on" and /edit never committing.
+  Word's first-show white is J's (no change). **Green, every job, macapp included** (first macOS
+  runner since Dec 10): Haint Blue CI 48889386695 and Look on the real apps 48889386919, both on
+  8f5d248; released as a test release. Film in CI: 2.24 ~816 ms of white, 2.25 none. **Both VMs
+  (Debian Chromium, the policy add-on, real Docs): `docs redirect: on`; `…/edit -> …/view?rm=minimal
+  (start_page; server_redirect) pre: pre-doc`: /edit never committed;** one probe page per open.
+
+## 1.81.28 (2026-12-11), as STATUS.md had it
+
+- 1.81.28 (add-on 2.24): the probe's pre reading fixed. Haint Blue CI 48838083267 (0e002a1): green
+  but macapp (no macOS runner in 3 runs since Dec 10; release skipped); Look on the real apps
+  48838083244 green. Out as a test release; the 11" probe (QA's Dec 11 review) ran on it.
+
 ## 1.81.21–1.81.27 (2026-12-10 to 12-11), as STATUS.md had them
 
 - 1.81.27 (add-on 2.23): Haint Blue CI 48833187520 green but macapp (cancelled: no macOS runner in

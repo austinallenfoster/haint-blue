@@ -153,6 +153,17 @@ update URL (`http://127.0.0.1:8099/paper-update.xml`). `@@PORT@@` in the sources
   mode (`ContentsWebView` → `kColorWebContentsBackground`), and a page's own colour wins over it
   (`GetBackgroundColor`): it can't cover this; only a page with no colour yet (a new window's first
   page) would show it.
+- H, the hover-lag baseline (2.26, QA on 1.81.29; temporary: out in the cleanup version with the
+  probes). The panel's `hover` (`/var/lib/carrel/hover-test`: off, none, a); look.js takes it from a
+  home page's first answer. `off` on Docs' home page: `leaveAlone` (no look, no-AI, tidy or focus
+  style, no ghost, no checks; html marked `off` so the pre-paint file steps aside); `none`: no look
+  filter there (`lookFilterCss`); `a`: as now. On Docs' and Word's home pages, while the pointer moved
+  in the last 5 s, a rAF loop (stopped when idle) and two PerformanceObservers (`event` at 16 ms for
+  pointerover/mouseover; `long-animation-frame`) make one line per 5 s, 30 a page: `hover <docs|word>
+  <mode>: raf n p50 p95 max >33 k | event n p50 p95 max | loaf n style+layout ms script ms | look
+  html|parts|none` (the last field answers QA: Word's home page takes one filter on html unless a
+  frame over 300 x 300 is there when the look goes in: `bigFrame`). bg.js relays (`event: "hover"`),
+  the panel logs `carrel-panel: look add-on <v> hover …`. `look-test.sh` `hover-*`.
 - One focus setting, the panel's (2.26, Austin's decision, QA's AQ on 1.81.29: a ghost's choice per
   tab outlived the panel's and the next document opened with menus while the panel said on). Every
   ghost always shows and writes it (`{q: "focus"}` → bg.js → POST `/api/look {focus}`); bg.js applies

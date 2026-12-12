@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-11 (1.81.29). Short and current: what's released, verified, open, waiting. A new
+Updated 2026-12-11 (1.81.30). Short and current: what's released, verified, open, waiting. A new
 session starts here (with `CLAUDE.md`, and `docs/ARCHITECTURE.md` for structural work). Older
 version notes, past checks and research: `docs/history.md`. Keep this file about 100 lines:
 move what stops being current there.
@@ -15,45 +15,41 @@ move what stops being current there.
 ## Versions
 
 - `main`: **1.66** (official, on R2 `latest/`). Customers update from 1.7.
-- `test/next`: **1.81.29** (add-on 2.25, **green**), QA on 1.81.27/28 and the 11" probe (Dec 11). **AD's cause:**
-  /edit committed and never drew, focus mode's hop replaced it, and Chromium 156 (RenderDocument for
-  every frame) gave the minimal editor's new view nothing of the page before to show, only the
-  background colour carried down from Docs' home page: its root background before Dark's filter,
-  white (source details: `assets/paper-ext/CLAUDE.md`). Fix: while focus mode is on, a session
-  rule (bg.js) redirects a document's /edit request to the minimal editor before anything commits,
-  so paint holding keeps the home page up until the document draws; tabs with the toolbar shown
-  are left out, and look.js waits for that before going to /edit; `docsGo` stays as the fallback.
-  Probe: two lines per page under 250 characters (AJ), its setup in try/catch (AK), canvas/img/
-  iframe/video on top named "opaque" (AI), other filters unfiltered (AL); one probe page per open
-  now (minimal), no edit line. ci.yml's results step is rerun-safe. Tests (each fails on 2.24, run
-  here): `addon-bg-test.js` (the rules, the address = docsGo's, query and #heading kept, rm= links
-  and other pages left alone, the toolbar's tab left out before the page's answer, focus off out
-  before pages are told, failure takes it out, restored at a restart); `look-test.sh` `start-long`,
-  `start-throw`, `start-canvas`, `start-other`; **`docs-open-test.py`: the 11"'s white reproduced
-  on a stand-in Docs (Chrome for Testing 158, Xvfb, 60 fps): 2.24 home -> ~830 ms featureless white
-  -> document; 2.25 home held until the document, no /edit request, landing address with #heading,
-  the ghost and focus off reach /edit and stay** (CI: `look-real.yml`). `vm-test.sh` now checks the
-  real image (Debian Chromium, policy add-on) for "docs redirect: on" and /edit never committing.
-  Word's first-show white is J's (no change). **Green, every job, macapp included** (first macOS
-  runner since Dec 10): Haint Blue CI 48889386695 and Look on the real apps 48889386919, both on
-  8f5d248; released as a test release. Film in CI: 2.24 ~816 ms of white, 2.25 none. **Both VMs
-  (Debian Chromium, the policy add-on, real Docs): `docs redirect: on`; `…/edit -> …/view?rm=minimal
-  (start_page; server_redirect) pre: pre-doc`: /edit never committed;** one probe page per open.
-- 1.81.28 (add-on 2.24): the probe's pre reading fixed. Haint Blue CI 48838083267 (0e002a1): green
-  but macapp (no macOS runner in 3 runs since Dec 10; release skipped); Look on the real apps
-  48838083244 green. Out as a test release; the 11" probe (QA's Dec 11 review) ran on it.
+- `test/next`: **1.81.30** (add-on 2.26), QA on 1.81.29 and Austin's 11" test (reports #12, #13; Dec 11).
+  CI: see "Next". **AP:** a new blank document commits at `/document/u/N/create` and Docs swaps in
+  `/d/ID/edit` by history: look.js read the address once (one filter on html: report #1's bright
+  blocks; no focus mode). Now `/create` is a Docs document page from its start (parts, the desk,
+  `pre-doc`), bg.js tells the page when Docs swaps the address, and docsGo takes it to the minimal
+  editor with focus on (with focus off it is already right, no reload). **AQ (Austin's decision):
+  one focus mode everywhere:** every ghost (Docs' home page, documents, Word, Writer) always shows
+  and switches the panel's setting (POST /api/look); bg.js has the redirect follow before the page
+  hears back, tells the other pages, and the freshest panel answer wins; no `haintToolbar`,
+  `toolbarShown`, `excludedTabIds`; Writer's ghost writes the setting and carrel-writer (the one
+  owner of Writer's bars) follows; removes AM and AO. **H:** the keyholder's
+  `/var/lib/carrel/hover-test` (off/none/a) and `hover <docs|word> <mode>: …` journal lines.
+  Tests run here: `addon-bg-test.js`, `look-test.sh` (create-*, one-*, hover-*, updated cases; all
+  pass but the sign-in hop, which needs Google: this workspace's proxy blocks it, 2.25 the same),
+  `docs-open-test.py` 1-6 (5 and 6 fail on 2.25), `panel-look-test.py`, the Writer ghost's POST
+  against a stand-in panel. The Writer lab (`writer-lab.sh`) runs in CI only.
+- 1.81.29 (add-on 2.25): AD's redirect. Green (Haint Blue CI 48889386695, Look on the real apps
+  48889386919, 8f5d248). **AD fixed on the 11"** (QA, Dec 11: one navigation per open, `light:
+  none`, no white seen). Details: `docs/history.md`.
 - Versions stay 1.81.x until 2.0. Austin wants everything released together as 2.0 after
   his Mac checks and QA; he decides when `main` gets it.
 
 ## Verified
 
 Current facts only; each version's checks are in `docs/history.md`.
+- Austin's 11", 1.81.29 (QA, Dec 11): opening documents from Docs' home page in Dark with focus on,
+  no white (AD fixed): each open one navigation (`…/edit -> …/view?…&rm=minimal (link;
+  server_redirect) pre: pre-doc`), `light: none`; the ghost's toolbar and the panel's focus switch
+  worked. Found there: AP and AQ (1.81.30).
 - Austin's 11" (2015 Air, MacBookAir7,1), 1.81.20: Dark from Docs' home page never light grey
   (reports #2, #3, #5, #8), held ⌘⌥E one flip, every app follows the look within a second,
   Writer's look and focus switches, no lag in Dark, Restart in Dark without a white flash.
   Seen, not yet checked on a Mac after its fix: one white frame opening a document from Docs'
   home page (R, 1.81.21); apps show their old look for a moment after a look change or a restart in Dark (J).
-  Older: hover lag on Docs' home page (H, plan only).
+  Older: hover lag on Docs' home page (H: the measuring is in 1.81.30).
 - CI on every push to `test/next`: static, both VMs (fresh; update from 1.4), both installer
   routes, real Docs and Word signed out (`look-real.py`, `look-tabs.py` on Austin's test
   document, `look-film.py`: the look's first frames at 60 fps), the add-on across an update, the Writer lab
@@ -70,19 +66,24 @@ Current facts only; each version's checks are in `docs/history.md`.
    8fd32d84: its own Mac app run 48625453995 never got a runner, but 1.81.26's CI macapp job ran
    that code green, screen `9-out-of-date`). `ops/r2-prune` reruns it (only with Austin's yes).
    Next time a shipped file changes, raise the version.
-1. **Next: Austin on the 11" with 1.81.29 (QA's acceptance test; CI green, ready to test):**
-   update, restart, Dark + focus on, slo-mo 3 opens from Docs' home page (expect the home page, then
-   the desk/document, no white), and within 3 minutes of the restart send
-   `sudo journalctl -b -u carrel-panel -o cat | grep 'look add-on'` plus the journal photo. Expect
-   `docs redirect: on`, nav lines `…/edit?… -> …/view?…rm=minimal` (no /edit commit), and two probe
-   lines per open (`minimal: … times`, `minimal: light: …`). Also: the ghost's Focus mode off in a
-   document reaches /edit and stays; on again goes back.
-   **Before that, from 1.81.24: Austin on the 11": the slo-mo again (Docs'
-   home page → a document, Dark, focus on; and Paper): the margin stays the desk. Hold ⌘⌥E several
-   times with the tint on and off (never dead); a look change from the panel moves the background
-   at once; journal: one "The screen around the apps" line per change, and the add-on's "app pages
-   open 10 s after the browser's start" line after each restart (Q). Reports #2, #3, #5, #8 closed
-   (confirmed on 1.81.20); #7 open (J); #9-#11 are Austin's passes on 1.81.20 (open: his call).
+1. **Next: 1.81.30's CI** (Haint Blue CI, Look on the real apps, Writer lab: Writer's ghost changed).
+   Then **Austin on the 11" with 1.81.30** (QA's checks):
+   1. Dark + focus on: a new blank document from Docs' home page shows the dark desk, then the focus
+      page (no menus, no bright blocks). Focus off: a new blank document has menus, all dark, no
+      bright blocks.
+   2. Ghost off in a document -> the panel says off, Word and Writer show menus. Panel on -> every
+      ghost says on. The same from the ghost on Docs' home page and from Word's and Writer's ghosts.
+   3. Hover test (terminal, keyholder): `echo off | sudo tee /var/lib/carrel/hover-test` (then
+      `none`, then `a`; `sudo rm` it after). On Docs' home page, reload after each change, hover down
+      the list at the same pace; then Word's home page. Which feel smooth, and a journal photo:
+      `sudo journalctl -b -u carrel-panel -o cat | grep 'hover '`. Reading (QA): off lags -> Docs/
+      Chromium (then Debian's changelog for 156.0.8078.79 -> .149, compositor/Skia/filter items
+      only); off and none smooth, a lags -> the filter (then D behind the same switch); none lags,
+      off smooth -> our other home-page CSS/script. Each line ends with the page's look (`html`,
+      `parts`, `none`): Word's home page is one filter on html unless a frame over 300x300 is there.
+   4. Within 3 min of the restart: `sudo journalctl -b -u carrel-panel -o cat | grep 'look add-on'` photo.
+   Not verified anywhere yet: Docs' templates (do they go through /create?). A docs.google.com page
+   that turns into a document's address by history is replaced into one either way.
 2. **The white from another origin into a document (V): answered by 1.81.23's film, for QA.**
    (Dec 11: the colour is the old page's root background as Blink reports it, before the look's
    filter, copied view to view: `assets/paper-ext/CLAUDE.md`. A page-level fix for whole-filter pages
@@ -108,12 +109,12 @@ Current facts only; each version's checks are in `docs/history.md`.
    new buffer (bounded, ~300 ms); after a start, the same until each app's first frame in the
    look. Film it (CI's sway job, then the 11"). Not mixed into 1.81.20 so a sway regression
    can't hide behind the Dark fix.
-5. **Plans only (tell Austin first, don't build):** hover lag on Docs' home page: url() filters
-   move pixels, so each hover redraws the whole filtered window; CSS colour functions
-   (grayscale, contrast, invert, hue-rotate) don't. Paper/Dark on the home page alone could use
-   them, losing Haint Blue links there. Control-click as right-click (report #6; a two-finger
-   tap already works).
-6. **Cleanup version before 2.0 (QA's 5, not now):** take out the keyholder's probe; decide whether
+5. **Plans only (tell Austin first, don't build):** D (the same url() filter in parts on Docs' home
+   page, the blue unchanged), on hold until H's readings. Control-click as right-click (report #6; a
+   two-finger tap already works).
+6. **Cleanup version before 2.0 (QA's 5, not now):** take out the keyholder's probe and H's
+   hover-test switch with its lines (panel `hover_mode`, `HOVER_LINES`; look.js `startHover`,
+   `leaveAlone`); decide whether
    the worker's nav lines and look.js's start-of-page probe stay (inside the 3-min window only) or go;
    trim notes; no renames; keep the why-comments.
    **Then QA**, then Austin's okay to merge 2.0 to `main` (full CI green on that

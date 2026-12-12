@@ -136,6 +136,9 @@ function ask(msg) {
     `the look reply: look and focus, no toolbar of a tab's own (one focus setting: AQ) (${JSON.stringify(reply)})`);
   check(reply && reply.tour === "new", "the look reply carries the panel's tour state (2.3 dropped it)");
   check(reply && reply.probe === true, "the look reply carries the keyholder's probe setting");
+  check(reply && reply.hover === "a", `the look reply carries the hover test's mode, "a" when the panel has none (QA, H) (${reply && reply.hover})`);
+  await ask({ q: "hover", line: "hover docs off: raf 1 p50 17 p95 17 max 17 >33 0 | event 0 p50 0 p95 0 max 0 | loaf 0 style+layout 0 ms script 0 ms | look none" });
+  check(allBodies.some((b) => b.event === "hover" && b.version === "2.5" && /^hover docs off: raf 1 /.test(b.line)), "a hover line goes to the panel as its own note (QA, H)");
   // Every field look.js reads off the panel's settings (`last.<field>`) is in the reply.
   const read = [...new Set([...look.matchAll(/\blast\.(\w+)/g)].map((m) => m[1]))];
   const missing = read.filter((f) => !(reply && f in reply));

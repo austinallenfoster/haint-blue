@@ -158,6 +158,12 @@ post-sign-in page to Docs; `noai-rules.json` blocks Docs' Gemini requests.
   toolbar's; why it loaded). The panel keeps six in memory; reports carry them.
 - **The keyholder's probe** (temporary, for Austin's testing): `/var/lib/carrel/look-probe`
   present → `/api/look` says `probe` → Alt+click shows what's under the pointer.
+- **The hover-lag test** (temporary, QA's H; out in the cleanup version): `/var/lib/carrel/hover-test`
+  (`off`, `none`, `a`; absent or anything else `a`) → `/api/look` says `hover`; a home page takes
+  the mode in its first answer. Docs' home page: `off` leaves it alone (only measuring), `none` drops
+  the look's filter, `a` as now. Docs' and Word's home pages send `hover <docs|word> <mode>: …` lines
+  (frame intervals, Event Timing for pointerover/mouseover, long animation frames, which look) per
+  5 s of pointer movement, 30 a page; the panel logs them (600 a run).
 
 Updates: Chromium doesn't switch to a new add-on while the old one is in use, and an open
 app page always uses it (it asks for the look every 2 s), so a downloaded update waits for

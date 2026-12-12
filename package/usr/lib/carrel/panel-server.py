@@ -60,6 +60,7 @@ LOOK_FILE = os.path.join(STATE_DIR, "look")           # paper or dark (color bef
 FOCUS_FILE = os.path.join(STATE_DIR, "focus")         # on: Docs and Word show just the page
 TOUR_FILE = os.path.join(STATE_DIR, "tour-seen")      # the focus-mode tour was shown (once, any app)
 PROBE_FILE = os.path.join(STATE_DIR, "look-probe")    # the keyholder's testing aid in Docs and Word (Alt+click)
+HOVER_FILE = os.path.join(STATE_DIR, "hover-test")    # the keyholder's hover-lag test on Docs' home page (QA, H)
 # Paper and Dark (Austin, 1.81.11: Color "adds nothing"). A Mac left on Color, and anything
 # still asking for it (an older add-on, carrel.conf's LOOK), gets Paper.
 LOOKS = ("paper", "dark")
@@ -229,6 +230,7 @@ def keep_layout(body):
 
 
 WORKER_LINES = 0
+HOVER_LINES = 0                                       # the hover test's lines this run (QA, H)
 
 
 def addon_note(body):
@@ -239,8 +241,18 @@ def addon_note(body):
     version = str(body.get("version", ""))
     pages = body.get("pages") if isinstance(body.get("pages"), list) else []
     sites = [p for p in pages if isinstance(p, str) and re.fullmatch(r"[a-z0-9.-]{1,80}|\?", p)][:10]
-    if event not in ("switching", "switched", "start-pages", "worker") or not re.fullmatch(r"[0-9.]{1,12}", version):
+    if event not in ("switching", "switched", "start-pages", "worker", "hover") or not re.fullmatch(r"[0-9.]{1,12}", version):
         return {"ok": False}
+    if event == "hover":
+        # The hover-lag test's measurements on Docs' and Word's home pages (QA, H): numbers and the
+        # mode only (look.js), one line per 5 s of pointer movement, a cap per run of its own.
+        global HOVER_LINES
+        line = body.get("line")
+        if HOVER_LINES >= 600 or not isinstance(line, str) or not re.fullmatch(r"hover (docs|word) (off|none|a): [ -~]{1,250}", line):
+            return {"ok": False}
+        HOVER_LINES += 1
+        print(f"carrel-panel: look add-on {version} {line}", file=sys.stderr, flush=True)
+        return {"ok": True}
     if event == "worker":
         # The add-on's worker reporting its own state (QA, AD on 1.81.24): its start, onStartup,
         # each pre-paint registration's result, and for a few minutes after a start each page's
@@ -1097,7 +1109,20 @@ def look_status():
     (the same, light for dark); and focus mode (just the page, no toolbars)."""
     return {"look": saved_look(), "focus": _read_state(FOCUS_FILE, "on") == "on", "looks": list(LOOKS),
             "addon": addon_version(), "tour": "seen" if os.path.exists(TOUR_FILE) else "new",
-            "probe": os.path.exists(PROBE_FILE), "stamp": look_stamp()}
+            "probe": os.path.exists(PROBE_FILE), "hover": hover_mode(), "stamp": look_stamp()}
+
+
+def hover_mode():
+    """The keyholder's hover-lag test on Docs' home page (QA, H on 1.81.29; temporary: out in the
+    cleanup version before 2.0): "off" (the add-on leaves the home page alone, only measuring),
+    "none" (as now, without the look's filter there) or "a" (as now). Absent or unreadable: "a".
+    Read at each ask, like the probe's flag; a page takes the mode it first hears (reload it)."""
+    try:
+        with open(HOVER_FILE) as fh:
+            mode = fh.read(16).strip().lower()
+    except OSError:
+        return "a"
+    return mode if mode in ("off", "none", "a") else "a"
 
 
 LOOK_WAIT_S = 25   # under the 30 s a browser add-on's background may wait on one answer

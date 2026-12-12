@@ -118,4 +118,28 @@ with contextlib.redirect_stderr(io.StringIO()):
     b = p.addon_note({"event": "worker", "version": "2.21", "line": "y"})
 check(a == {"ok": True} and b == {"ok": False}, "at most 400 worker lines per panel run")
 
+# H, the hover-lag test (QA on 1.81.29): the keyholder's /var/lib/carrel/hover-test, read at each
+# ask; absent, unreadable or anything else: "a". Its lines: the mode and numbers only, capped.
+hf = tmp / "state" / "hover-test"
+check(p.look_status()["hover"] == "a", "no hover-test file: a")
+for text, want in (("off\n", "off"), ("None", "none"), ("a", "a"), ("loud", "a")):
+    hf.write_text(text)
+    check(p.look_status()["hover"] == want, f"hover-test {text.strip()!r}: {want}")
+hf.unlink(); hf.mkdir()
+check(p.look_status()["hover"] == "a", "an unreadable hover-test: a")
+hf.rmdir()
+line = "hover docs off: raf 290 p50 17 p95 33 max 50 >33 4 | event 12 p50 24 p95 40 max 56 | loaf 3 style+layout 120 ms script 30 ms | look none"
+err = io.StringIO()
+with contextlib.redirect_stderr(err):
+    a = p.addon_note({"event": "hover", "version": "2.26", "line": line})
+    b = p.addon_note({"event": "hover", "version": "2.26", "line": "hover docs off: a title\nwith a line"})
+    c = p.addon_note({"event": "hover", "version": "2.26", "line": "nav tab 1: something else"})
+check(a == {"ok": True} and b == c == {"ok": False} and err.getvalue().strip() == "carrel-panel: look add-on 2.26 " + line,
+      f"a hover line in the journal as look.js sends it; anything else refused ({err.getvalue().strip()})")
+p.HOVER_LINES = 599
+with contextlib.redirect_stderr(io.StringIO()):
+    a = p.addon_note({"event": "hover", "version": "2.26", "line": line})
+    b = p.addon_note({"event": "hover", "version": "2.26", "line": line})
+check(a == {"ok": True} and b == {"ok": False}, "at most 600 hover lines per panel run")
+
 raise SystemExit(fail)

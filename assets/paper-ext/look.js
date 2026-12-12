@@ -241,6 +241,8 @@
     }
     // (A page shorter than the window, a sign-in page say: the window's space below it isn't
     // the page's own and takes no filter, so in Dark it showed white under the page.)
+    // (The hover test's "none" on Docs' home page: as now, without the look's filter there: QA, H.)
+    if (DOCS_HOME && hoverMode === "none") return "";
     const whole = `html { filter: ${v} !important; }` + (LOOK_WHITE[look] ? ` html { min-height: 100vh !important; }` : "");
     // Never Word's frame handling on a Docs page: a big frame there (Share, a file picker) made
     // the part holding it go unfiltered, bright in Dark (QA, 1.81.14; since add-on 2.7).
@@ -873,14 +875,92 @@
   // answer", and "error" for an ask that came back as an error (QA, 1.81.18).
   const saw = (what) => { if (seen.length < 12 && performance.now() < 10000) seen.push([Math.round(performance.now() / 100) / 10, what]); };
   function check() {
+    if (alone) return;
     send({ q: "look" }, (s) => {
+      if (alone) return;
       saw(s ? (s.look == null ? "none" : s.look) : "no answer");
       if (s && s.look === "haint") s = Object.assign({}, s, { look: "paper" });   // 1.2's name for Paper
+      // The hover test (QA, H): a home page takes the mode in the first answer (reload to change it).
+      if (s && KNOWN.includes(s.look) && HOVER_PAGE && hoverMode === null) {
+        hoverMode = ["off", "none", "a"].includes(s.hover) ? s.hover : "a";
+        startHover();
+        if (hoverMode === "off" && HOVER_PAGE === "docs") { leaveAlone(); return; }
+      }
       if (s && KNOWN.includes(s.look)) { apply(Object.assign({ fromBackground: true }, s)); return; }
       if (KNOWN.includes(last.look)) apply(Object.assign({}, last));   // the last state known, again
       if (!retry) retry = setTimeout(() => { retry = 0; check(); }, 500);
     }, () => saw("error"));
   }
+  // H, the hover-lag baseline on Docs' home page (QA on 1.81.29; the keyholder's
+  // /var/lib/carrel/hover-test, read by the panel; temporary: out in the cleanup version before
+  // 2.0). "off": this page left alone (no look, no no-AI or tidy style, no ghost or tour, no
+  // checks), only the measuring; "none": as now without the look's filter; "a": as now. On Docs'
+  // home page and Word's, while the pointer moved in the last 5 s, one line per 5 s (30 a page at
+  // most), numbers only: frame intervals (rAF), pointerover/mouseover durations from input to the
+  // next paint (Event Timing, 16 ms and over), long animation frames (style+layout vs scripts;
+  // they don't count GPU or compositor time, so slow frames with little of it point at paint,
+  // filters, compositing), and which look the page has (one filter on html, parts, none).
+  const HOVER_PAGE = !TOP ? null : DOCS_HOME ? "docs"
+    : WORD_TOP && HOST === "word.cloud.microsoft" && /^\/?$/.test(PATH) ? "word" : null;
+  let hoverMode = null, alone = false, checks = 0;
+  function leaveAlone() {
+    alone = true;
+    clearInterval(checks);
+    for (const el of [noAiStyle, tidyStyle, lookStyle, accentStyle, focusStyle, filters]) put(el, false);
+    if (button) showButton(false);
+    // The pre-paint file steps aside as it does for the look (Docs' own colours, nothing of ours).
+    document.documentElement.setAttribute("data-haint-look", "off");
+  }
+  function startHover() {
+    let lastMove = -1e9, running = false, spanStart = 0, prev = 0, lines = 0;
+    let frames = [], events = [], loafs = [];
+    const types = (typeof PerformanceObserver !== "undefined" && PerformanceObserver.supportedEntryTypes) || [];
+    try {
+      if (types.includes("event")) new PerformanceObserver((l) => {
+        if (running) for (const e of l.getEntries()) if (e.name === "pointerover" || e.name === "mouseover") events.push(e.duration);
+      }).observe({ type: "event", durationThreshold: 16 });
+      if (types.includes("long-animation-frame")) new PerformanceObserver((l) => {
+        if (!running) return;
+        for (const e of l.getEntries()) {
+          let script = 0;
+          for (const x of e.scripts || []) script += x.duration;
+          loafs.push([e.styleAndLayoutStart ? e.startTime + e.duration - e.styleAndLayoutStart : 0, script]);
+        }
+      }).observe({ type: "long-animation-frame" });
+    } catch (e) { /* measured without them */ }
+    const pct = (a, q) => (a.length ? Math.round(a[Math.min(a.length - 1, Math.floor(q * a.length))]) : 0);
+    const stats = (a) => { const b = a.slice().sort((x, y) => x - y); return a.length + " p50 " + pct(b, 0.5) + " p95 " + pct(b, 0.95) + " max " + pct(b, 1); };
+    const lookKind = () => (alone || !lookStyle.isConnected ? "none" : /html \{ filter/.test(lookStyle.textContent) ? "html"
+      : /filter:/.test(lookStyle.textContent) ? "parts" : "none");
+    function flush(t) {
+      if (frames.length >= 10 && lines < 30) {
+        let sl = 0, sc = 0;
+        for (const [a, b] of loafs) { sl += a; sc += b; }
+        lines++;
+        send({ q: "hover", line: ("hover " + HOVER_PAGE + " " + hoverMode + ": raf " + stats(frames) + " >33 " + frames.filter((x) => x > 33).length
+          + " | event " + (types.includes("event") ? stats(events) : "n/a")
+          + " | loaf " + (types.includes("long-animation-frame") ? loafs.length + " style+layout " + Math.round(sl) + " ms script " + Math.round(sc) + " ms" : "n/a")
+          + " | look " + lookKind()).slice(0, 250) });
+      }
+      frames = []; events = []; loafs = []; spanStart = t;
+    }
+    function tick(t) {
+      if (prev) frames.push(t - prev);
+      prev = t;
+      if (t - spanStart >= 5000) flush(t);
+      if (performance.now() - lastMove > 5000 || lines >= 30) { flush(t); running = false; return; }
+      raf(tick);
+    }
+    // (look-test.sh: headless Chrome under virtual time gives almost no frames, so it ticks a timer.)
+    const raf = window.__haintRaf || requestAnimationFrame;
+    addEventListener("pointermove", () => {
+      lastMove = performance.now();
+      if (running || lines >= 30) return;
+      running = true; prev = 0; spanStart = lastMove; frames = []; events = []; loafs = [];
+      raf(tick);
+    }, { capture: true, passive: true });
+  }
+
   // Docs' layout as this page has it, 3 s and 10 s after it starts, kept by the panel for the next
   // report (QA, 1.81.14): the faults Austin met signed in on the 11" (a half-drawn editor, a
   // toolbar that took no clicks) are what CI, signed out, never sees. Boxes and element names
@@ -1088,12 +1168,13 @@
 
   if (NO_AI.length) put(noAiStyle, true);     // at once, before the page draws
   check();
-  setInterval(check, 2000);
+  checks = setInterval(check, 2000);
   // The look changed (the background waits on the panel for that): ask at once (QA, 1.81.18).
   try {
     chrome.runtime.onMessage.addListener((m) => {
       // bg.js: Docs changed this page's address by history (AP). The address decides at once,
       // with the state last known (the hop to the minimal editor), and the answer to this ask after.
+      if (alone) return false;
       if (m && m.q === "address" && KNOWN.includes(last.look)) apply(Object.assign({}, last));
       if (m && (m.q === "look-changed" || m.q === "address")) check();
       return false;

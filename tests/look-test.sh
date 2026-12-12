@@ -753,6 +753,58 @@ start_run start-canvas "minimal: pre dark-desk, html #343434; times | minimal: l
 start_page start-other other
 start_run start-other "minimal: pre dark-desk, html #343434; times | minimal: light: N of M frames, first at T (unmarked): c,tl,tr,bl,br div.fake-sheet #ffffff unfiltered"
 
+# H, the hover-lag test (QA on 1.81.29; temporary, out in the cleanup version): the panel's hover
+# mode, taken from the first answer. On Docs' home page "off" leaves the page alone (no look, no
+# no-AI or tidy style, no ghost, the pre-paint file stepped aside), "none" is as now without the
+# look's filter, "a" as now; Docs' and Word's home pages send one line per 5 s of pointer movement.
+hover_page() {   # name, host, path, mode
+  cat > "$T/$1.html" <<HTML
+<!doctype html><html><head>
+<meta http-equiv="Content-Security-Policy" content="require-trusted-types-for 'script'">
+<link rel="stylesheet" href="$PWD/assets/paper-ext/pre/dark.css">
+<script>
+window.__haintHost = "$2"; window.__haintPath = "$3";
+window.__haintRaf = (f) => setTimeout(() => f(performance.now()), 16);   // (virtual time gives almost no frames)
+const lines = []; let asks = 0;
+window.chrome = { runtime: { lastError: null, getURL: (p) => p,
+  sendMessage: (m, cb) => { if (m.q === "look") asks++; if (m.q === "hover") lines.push(m.line);
+    cb && cb(m.q === "look" ? { look: "dark", focus: true, hover: "$4" } : { ok: true }); } } };
+</script><script src="${LOOKJS:-$PWD/assets/paper-ext/look.js}"></script></head>
+<body><a aria-label="Google apps" href="#">apps</a><div id="docs-sidekick-button-container">Gemini</div><pre id="out"></pre>
+<script>
+let n = 0; const t = setInterval(() => { dispatchEvent(new PointerEvent("pointermove", { clientX: 100 + n, clientY: 100 })); if (++n >= 60) clearInterval(t); }, 100);
+setTimeout(() => {
+  const shown = (s) => { const e = document.querySelector(s); return !!e && getComputedStyle(e).display !== "none"; };
+  const line = (lines[0] || "none").replace(/raf [0-9]+ p50 [0-9]+ p95 [0-9]+ max [0-9]+ >33 [0-9]+/, "raf N").replace(/event ([0-9]+ p50 [0-9]+ p95 [0-9]+ max [0-9]+|n\/a)/, "event E")
+    .replace(/loaf ([0-9]+ style\+layout [0-9]+ ms script [0-9]+ ms|n\/a)/, "loaf L");
+  const asksAt = asks;
+  setTimeout(() => {
+    document.getElementById("out").textContent = "HOVER filter=" + getComputedStyle(document.documentElement).filter.split("(")[0]
+      + " html=" + getComputedStyle(document.documentElement).backgroundColor.replace(/ /g, "") + " grid=" + (shown('[aria-label="Google apps"]') ? "shown" : "hidden")
+      + " gemini=" + (shown("#docs-sidekick-button-container") ? "shown" : "hidden") + " ghost=" + !!document.querySelector("button.haint-ghost")?.isConnected
+      + " checks=" + (asks > asksAt ? "on" : "off") + " lines=" + lines.length + " " + line;
+  }, 2500);
+}, 6500);</script></body></html>
+HTML
+}
+hover_run() {   # name, expected
+  local got
+  got=$(timeout 90 "$CHROME" --headless=new --no-sandbox --disable-gpu --allow-file-access-from-files --window-size=800,800 \
+    --virtual-time-budget=12000 --dump-dom "file://$T/$1.html" 2>/dev/null | grep -oE 'HOVER filter=[^<]*' | head -n 1 || true)
+  if [[ $got == "HOVER $2" ]]; then echo "ok    $1: $2"; else echo "FAIL  $1: wanted '$2', got '$got'"; fail=1; fi
+}
+hover_page hover-docs-off docs.google.com /document/u/0/ off
+hover_run hover-docs-off "filter=none html=rgba(0,0,0,0) grid=shown gemini=shown ghost=false checks=off lines=1 hover docs off: raf N | event E | loaf L | look none"
+hover_page hover-docs-none docs.google.com /document/u/0/ none
+hover_run hover-docs-none "filter=none html=rgba(0,0,0,0) grid=hidden gemini=hidden ghost=true checks=on lines=1 hover docs none: raf N | event E | loaf L | look none"
+hover_page hover-docs-a docs.google.com /document/u/0/ a
+hover_run hover-docs-a "filter=url html=rgba(0,0,0,0) grid=hidden gemini=hidden ghost=true checks=on lines=1 hover docs a: raf N | event E | loaf L | look html"
+# Word's home page: as now (the mode only named); a document page sends no lines.
+hover_page hover-word-a word.cloud.microsoft / off
+hover_run hover-word-a "filter=url html=rgba(0,0,0,0) grid=shown gemini=shown ghost=true checks=on lines=1 hover word off: raf N | event E | loaf L | look html"
+hover_page hover-doc docs.google.com /document/d/x/view off
+hover_run hover-doc "filter=none html=rgb(52,52,52) grid=hidden gemini=hidden ghost=true checks=on lines=0 none"
+
 # The keyholder's probe (QA, 1.81.14): with the panel's probe on, Alt+click shows what's under
 # the pointer and holds the click back; off, Alt+click is an ordinary click.
 probe_page() {   # name, probe (true/false)
