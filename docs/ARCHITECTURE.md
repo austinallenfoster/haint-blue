@@ -139,9 +139,16 @@ post-sign-in page to Docs; `noai-rules.json` blocks Docs' Gemini requests.
   anything commits (one navigation: Chromium's paint holding keeps the page before on screen until
   the minimal editor draws; a page replaced before its first frame left only its background colour,
   the 11"'s white, QA's AD); `docsGo` hops after commit for anything the rule misses, with a loop
-  guard. The ghost's "Focus mode" toggles it per tab (`sessionStorage haintToolbar`); tabs with the
-  toolbar shown are left out of the rule (`excludedTabIds`), and look.js waits for that before
-  going to /edit.
+  guard. **One focus setting** (Austin, QA's AQ on 1.81.29): the panel's, for every app and page.
+  Every ghost (Docs' home page, documents, Word, Writer) always shows and switches that setting:
+  the web ghosts through `bg.js` (POST `/api/look {focus}`; the rule follows before the page hears
+  back; other pages told at once; the freshest panel answer wins, so an ask sent before a write
+  can't undo it), Writer's by POSTing itself (`carrel-writer`, which follows the setting, owns
+  Writer's bars). No tab or app has a focus state of its own.
+  A new document opens at `/document/(u/N/)create` and Docs swaps in `/d/ID/edit` by history
+  (QA's AP): `/create` is a document page from its start (parts, the desk, `pre-doc`); `bg.js`
+  tells the page when the address changes, and `docsGo` takes it to the minimal editor if focus
+  is on.
   Docs' focus mode is colours only: changing Docs' layout broke clicks and scrolling (1.66).
   Word: its bars hidden.
 - **No AI**: `NO_AI` hides Gemini's and Copilot's places (Stevo's AI Blocklist, plus a button

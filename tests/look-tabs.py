@@ -32,6 +32,14 @@ class Panel(http.server.BaseHTTPRequestHandler):
         self.send_response(200); self.send_header("Content-Type", "application/json")
         self.send_header("Access-Control-Allow-Origin", "*"); self.end_headers(); self.wfile.write(body)
     def do_POST(self):
+        body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        if self.path.startswith("/api/look"):          # a ghost's Focus mode: the panel's one setting (AQ)
+            try: d = json.loads(body or b"{}")
+            except ValueError: d = {}
+            if "focus" in d: state["focus"] = bool(d["focus"])
+            b = json.dumps(dict(state, ok=True)).encode()
+            self.send_response(200); self.send_header("Content-Type", "application/json"); self.end_headers(); self.wfile.write(b)
+            return
         self.send_response(200); self.end_headers(); self.wfile.write(b"{}")
     def log_message(self, *a): pass
 

@@ -153,6 +153,23 @@ update URL (`http://127.0.0.1:8099/paper-update.xml`). `@@PORT@@` in the sources
   mode (`ContentsWebView` → `kColorWebContentsBackground`), and a page's own colour wins over it
   (`GetBackgroundColor`): it can't cover this; only a page with no colour yet (a new window's first
   page) would show it.
+- One focus setting, the panel's (2.26, Austin's decision, QA's AQ on 1.81.29: a ghost's choice per
+  tab outlived the panel's and the next document opened with menus while the panel said on). Every
+  ghost always shows and writes it (`{q: "focus"}` → bg.js → POST `/api/look {focus}`); bg.js applies
+  the answer (pre-paint, the redirect) before the page hears back and tells the other pages; the
+  freshest answer wins (`settled`: an ask counts from when it was sent, a write's answer and a held
+  `?wait=` ask from when they came back), so an older answer can't put the rule back. No
+  `haintToolbar`, `toolbarShown` or `excludedTabIds` any more. `addon-bg-test.js`, `look-test.sh`
+  `one-*`, `docs-open-test.py` 3 and 6.
+- A new document (2.26, QA's AP on 1.81.29): Docs commits it at `/document/(u/N/)create` and swaps
+  in `/d/ID/edit` by history (no request: neither the redirect nor a hop saw it; look.js read the
+  address once: one filter on html, report #1's bright blocks on the 11"). `/create` is a document
+  page from its start (`DOCS`, parts, the desk, `pre-doc`); where a document opens after commit reads
+  the address now (`curPath`, `docsPage`); bg.js's `onHistoryStateUpdated` tells the page
+  (`{q: "address"}`), which goes to the minimal editor if focus is on (with focus off it is already
+  right). A docs.google.com page set up as another kind whose address becomes a document's: one
+  replace to it (templates' route unverified, CI is signed out). `look-test.sh` `create-*`,
+  `docs-open-test.py` 5.
 - look.js's start-of-page probe sends two lines per page (times, then light), each under 250
   characters (bg.js keeps 280 with "probe tab N: "; element names 32 at most); a canvas, picture,
   frame or video on top is named ("opaque"), never read; filters that aren't the look's count as

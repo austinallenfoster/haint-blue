@@ -1,7 +1,7 @@
 #!/bin/bash
 # The look add-on's page script (assets/paper-ext/look.js) in a headless browser, on a page
 # shaped like a Google Docs document: the paper look (its filter), focus mode (Docs' minimal
-# editor address), the ghost button, the toolbar coming back, and focus mode giving up rather
+# editor address), the ghost button, focus mode switched from it, and focus mode giving up rather
 # than hiding the writing. The page enforces Trusted Types like Google's signed-in pages: the
 # add-on must not build anything from HTML text there.
 set -euo pipefail
@@ -10,18 +10,17 @@ CHROME=${CHROME:-$(command -v chromium || command -v chromium-browser || command
 [[ -n $CHROME ]] || { echo "SKIP: no browser"; exit 0; }
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 fail=0
-page() {   # name, look, focus, toolbar, editor height[, path: Docs' home page is /document/u/0/]
+page() {   # name, look, focus, (unused), editor height[, path: Docs' home page is /document/u/0/]
   cat > "$T/$1.html" <<HTML
 <!doctype html><html><head>
 <meta http-equiv="Content-Security-Policy" content="require-trusted-types-for 'script'">
 <script>
 window.__haintHost = "docs.google.com";
 window.__haintPath = "${6:-}" || (new URLSearchParams(location.search).get("rm") === "minimal" ? "/document/d/test/view" : "/document/d/test/edit");
-try { sessionStorage.setItem("haintToolbar", "$4" === "true" ? "1" : ""); } catch (e) {}
 // (A look "a>b": the first answer brings a, every later one b; "none": an answer without a look.)
 let asks = 0; const looks = "$2".split(">").map((l) => l === "none" ? null : l);
 window.chrome = { runtime: { lastError: null, getURL: (p) => p,
-  sendMessage: (m, cb) => cb(m.q === "look" ? { look: looks[Math.min(asks++, looks.length - 1)], focus: $3, toolbar: $4 } : { ok: true }) } };
+  sendMessage: (m, cb) => cb(m.q === "look" ? { look: looks[Math.min(asks++, looks.length - 1)], focus: $3 } : { ok: true }) } };
 </script><script src="$PWD/assets/paper-ext/look.js"></script></head>
 <body><div id="docs-chrome" style="height:120px">menus</div>
 <div id="docs-editor-container"><div id="docs-editor" style="height:$5"><div class="kix-appview-editor" style="height:300px">the page</div></div></div>
@@ -51,8 +50,8 @@ run() {   # name, expected
 }
 page paper-focus paper true false 600px;   run paper-focus "min=true chrome=none veil=true button=true gray=false state=focus scroller=0px/300 grid=none"
 page old-haint haint true false 600px;     run old-haint "min=true chrome=none veil=true button=true gray=false state=focus scroller=0px/300 grid=none"
-page paper-regular paper false false 600px; run paper-regular "min=false chrome=block veil=true button=false gray=false state=none scroller=0px/300 grid=none"
-page toolbar-back paper true true 600px;   run toolbar-back "min=false chrome=block veil=true button=true gray=false state=toolbar scroller=0px/300 grid=none"
+# Focus mode off: the ghost is there all the same, saying so (one setting, switched from any ghost: AQ).
+page paper-regular paper false false 600px; run paper-regular "min=false chrome=block veil=true button=true gray=false state=off scroller=0px/300 grid=none"
 page color-focus color true false 600px;   run color-focus "min=true chrome=none veil=false button=true gray=false state=focus scroller=0px/300 grid=none"
 page dark-focus dark true false 600px;     run dark-focus "min=true chrome=none veil=false dark=true button=true gray=false state=focus scroller=0px/300 grid=none"
 # An answer without a look (the panel not answering, right after an update) changes nothing:
@@ -61,12 +60,12 @@ page dark-focus dark true false 600px;     run dark-focus "min=true chrome=none 
 page no-look none true false 600px;        run no-look "min=false chrome=block veil=false button=false gray=false state=none scroller=0px/300 grid=inline"
 page dark-then-none "dark>none" true false 600px; run dark-then-none "min=true chrome=none veil=false dark=true button=true gray=false state=focus scroller=0px/300 grid=none"
 # (bg.js's answer without a look says focus off too: QA, 1.81.18.)
-page dark-then-none-nofocus "dark>none" false false 600px; run dark-then-none-nofocus "min=false chrome=block veil=false dark=true button=false gray=false state=none scroller=0px/300 grid=none"
-page writing-hidden paper true false "40px !important"; run writing-hidden "min=true chrome=block veil=true button=false gray=false state=none scroller=0px/300 grid=none"
+page dark-then-none-nofocus "dark>none" false false 600px; run dark-then-none-nofocus "min=false chrome=block veil=false dark=true button=true gray=false state=off scroller=0px/300 grid=none"
+# (Focus mode given up on this page: the ghost stays, with the setting as it is.)
+page writing-hidden paper true false "40px !important"; run writing-hidden "min=true chrome=block veil=true button=true gray=false state=focus scroller=0px/300 grid=none"
 # Docs' home page: the ghost is there too (it sets whether documents open in focus mode).
 page docs-home paper true false 600px /document/u/0/;   run docs-home "min=false chrome=block veil=true button=true gray=false state=focus scroller=0px/300 grid=none"
-page docs-home-bars paper true true 600px /document/u/0/; run docs-home-bars "min=false chrome=block veil=true button=true gray=false state=toolbar scroller=0px/300 grid=none"
-page docs-home-off paper false false 600px /document/u/0/; run docs-home-off "min=false chrome=block veil=true button=false gray=false state=none scroller=0px/300 grid=none"
+page docs-home-off paper false false 600px /document/u/0/; run docs-home-off "min=false chrome=block veil=true button=true gray=false state=off scroller=0px/300 grid=none"
 # Docs' focus mode is colours only: on a long document (50 pages, scrolled to page 30) with the
 # outline and comments open, in suggesting mode, zoomed to 125%, every box is where it is
 # without the add-on, the page still scrolls, and a click on a line lands on that line (1.66
@@ -79,9 +78,8 @@ layout_page() {   # name, with the add-on (true/false)
 <meta http-equiv="Content-Security-Policy" content="require-trusted-types-for 'script'">
 <script>
 window.__haintHost = "docs.google.com"; window.__haintPath = "/document/d/test/view";
-try { sessionStorage.setItem("haintToolbar", ""); } catch (e) {}
 window.chrome = { runtime: { lastError: null, getURL: (p) => p,
-  sendMessage: (m, cb) => cb(m.q === "look" ? { look: "paper", focus: true, toolbar: false } : { ok: true }) } };
+  sendMessage: (m, cb) => cb(m.q === "look" ? { look: "paper", focus: true } : { ok: true }) } };
 </script>$addon
 <style>body { margin: 0; } #docs-editor-container { display: flex; }
 .navigation-widget { width: 220px; flex: none; } .docos-stream-view { width: 260px; flex: none; }
@@ -114,7 +112,8 @@ want=$(layout layout-plain); got=$(layout layout-focus)
 if [[ -n $want && $got == "$want" && $got == *"scrolled=true hit=l30-5" ]]; then
   echo "ok    focus mode on a long document with the outline and comments, suggesting, 125%: layout unchanged, scrolls, clicks land"
 else echo "FAIL  focus mode changed Docs' layout: without the add-on '$want', with it '$got'"; fail=1; fi
-# Focus mode toggled six times in a row (the ghost button, a second or so apart): every toggle
+# Focus mode toggled six times in a row (the ghost button, a second or so apart; it writes the
+# panel's setting, played here by sessionStorage's testFocus: AQ): every toggle
 # opens the document the asked way (Docs' minimal editor, then its usual page, and so on); the
 # loop guard counts only hops that don't land where they were meant to. And when Docs refuses
 # the minimal editor (sends it back to /edit), the add-on stops after a few tries and leaves
@@ -130,7 +129,8 @@ window.__haintHost = "docs.google.com"; window.__haintPath = minimal ? "/documen
 const log = JSON.parse(sessionStorage.getItem("testLog") || "[]"); log.push(minimal ? "M" : "E");
 sessionStorage.setItem("testLog", JSON.stringify(log));
 window.chrome = { runtime: { lastError: null, getURL: (p) => p,
-  sendMessage: (m, cb) => cb(m.q === "look" ? { look: "paper", focus: sessionStorage.getItem("testFocus") !== "0", toolbar: false } : { ok: true }) } };
+  sendMessage: (m, cb) => { if (m.q === "focus") sessionStorage.setItem("testFocus", m.on ? "1" : "0");
+    cb(m.q === "look" || m.q === "focus" ? { ok: true, look: "paper", focus: sessionStorage.getItem("testFocus") !== "0" } : { ok: true }); } } };
 </script><script src="$PWD/assets/paper-ext/look.js"></script></head>
 <body><div id="docs-chrome" style="height:120px">menus</div>
 <div id="docs-editor-container"><div id="docs-editor" style="height:600px"><div class="kix-appview-editor" style="height:300px">the page</div></div></div>
@@ -142,7 +142,7 @@ function report() {   // (also when a toggle left the page where it was: it wasn
 }
 setTimeout(() => {
   const n = +(sessionStorage.getItem("testClicks") || 0), b = document.querySelector("button.haint-ghost");
-  if (!$2 && n < 6 && (b || "$3" === "panel")) {   // (with focus off there's no ghost: the panel turns it on)
+  if (!$2 && n < 6 && (b || "$3" === "panel")) {
     sessionStorage.setItem("testClicks", n + 1);
     if ("$3" === "panel") sessionStorage.setItem("testFocus", sessionStorage.getItem("testFocus") === "0" ? "1" : "0");
     else { b.click(); document.querySelector(".haint-menu [data-item=focus]").click(); }   // the ghost's menu: Focus mode
@@ -160,7 +160,7 @@ toggles() {   # name, expected
 }
 toggle_page toggled-6x false ghost; toggles toggled-6x "EMEMEMEM state=focus"
 toggle_page panel-6x false panel;   toggles panel-6x "EMEMEMEM state=focus"
-toggle_page docs-refuses true ghost; toggles docs-refuses "EMEMEME state=none"
+toggle_page docs-refuses true ghost; toggles docs-refuses "EMEMEME state=focus"
 # The ghost's menu: Focus mode (a switch, on), all documents (Docs' home, this account's),
 # the other writing apps; switching asks the panel; Escape closes it; the hover label says
 # what's in it. On Docs' home page: no "All documents". Keys: the arrows move through it.
@@ -173,7 +173,7 @@ window.__haintHost = "docs.google.com"; window.__haintPath = "$2";
 window.__sent = [];
 window.chrome = { runtime: { lastError: null, getURL: (p) => p,
   sendMessage: (m, cb) => { window.__sent.push(m.q + (m.app ? ":" + m.app : ""));
-    cb(m.q === "look" ? { look: "paper", focus: true, toolbar: false }
+    cb(m.q === "look" ? { look: "paper", focus: true }
       : m.q === "apps" ? { apps: [{ id: "docs", label: "Docs" }, { id: "word", label: "Word" }, { id: "writer", label: "Writer" }] } : { ok: true }); } } };
 </script><script src="$PWD/assets/paper-ext/look.js"></script></head>
 <body><div id="docs-editor-container"><div id="docs-editor" style="height:600px"><div class="kix-appview-editor" style="height:300px">the page</div></div></div>
@@ -214,6 +214,50 @@ menu_run menu-authuser "items=focus,home,switch-word,switch-writer checked=true 
 menu_page menu-home /document/u/0/
 menu_run menu-home "items=focus,switch-word,switch-writer checked=true expanded=true home=none second=switch-word sent=switch:word closed=true esc=true says=Focus_mode_and_apps"
 
+# One focus mode everywhere (Austin, AQ on 1.81.29): a ghost's Focus mode writes the panel's setting
+# (bg.js: {q: "focus"}), never a state of the page's own; the ghost shows on and off; its open
+# menu's row follows the setting when the panel (or another app) changes it. Docs' home page and
+# Word's (no hop on either; Docs documents: docs-open-test.py). 2.25 kept it per tab (sessionStorage
+# haintToolbar on Docs, bg.js's toolbarShown on Word): no {q: "focus"} was sent.
+one_page() {   # name, host, path
+  cat > "$T/$1.html" <<HTML
+<!doctype html><html><head>
+<meta http-equiv="Content-Security-Policy" content="require-trusted-types-for 'script'">
+<script>
+window.__haintHost = "$2"; window.__haintPath = "$3";
+let focus = true, heard = null; const sent = [];
+window.chrome = { runtime: { lastError: null, getURL: (p) => p, onMessage: { addListener: (f) => { heard = f; } },
+  sendMessage: (m, cb) => { if (m.q === "focus") { sent.push("focus:" + m.on); focus = m.on; }
+    cb && cb(m.q === "look" || m.q === "focus" ? { ok: true, look: "paper", focus } : m.q === "apps" ? { apps: [] } : { ok: true }); } } };
+</script><script src="${LOOKJS:-$PWD/assets/paper-ext/look.js}"></script></head>
+<body><div id="docs-editor-container"><div id="docs-editor" style="height:600px"><div class="kix-appview-editor" style="height:300px">the page</div></div></div>
+<pre id="out"></pre>
+<script>setTimeout(() => {
+  const g = document.querySelector("button.haint-ghost"), row = () => document.querySelector(".haint-menu [data-item=focus]");
+  g.click(); const before = row().getAttribute("aria-checked");
+  row().click();
+  setTimeout(() => {
+    const off = g.dataset.state; g.click(); const offRow = row().getAttribute("aria-checked");
+    focus = true; if (heard) heard({ q: "look-changed" });      // the panel turns it on again
+    setTimeout(() => {
+      document.getElementById("out").textContent = "ONE sent=" + sent.join("+") + " before=" + before + " ghost=" + off
+        + " row=" + offRow + " follows=" + row().getAttribute("aria-checked") + " ghost=" + g.dataset.state;
+    }, 500);
+  }, 500);
+}, 2500);</script></body></html>
+HTML
+}
+one_run() {   # name, expected
+  local got
+  got=$("$CHROME" --headless=new --no-sandbox --disable-gpu --allow-file-access-from-files \
+    --virtual-time-budget=6000 --dump-dom "file://$T/$1.html" 2>/dev/null | grep -oE 'ONE sent=[^<]*' | head -n 1 || true)
+  if [[ $got == "ONE $2" ]]; then echo "ok    $1: $2"; else echo "FAIL  $1: wanted '$2', got '$got'"; fail=1; fi
+}
+one_page one-docs-home docs.google.com /document/u/0/
+one_run one-docs-home "sent=focus:false before=true ghost=off row=false follows=true ghost=focus"
+one_page one-word word.cloud.microsoft /
+one_run one-word "sent=focus:false before=true ghost=off row=false follows=true ghost=focus"
+
 # The first-run tour: the first time focus mode is on in a document, three cards over the
 # ghost (the second rings it), then the panel is told it was seen (it says "tour": "seen"
 # after that, for every app); not at all once seen, or when an app's own storage says an
@@ -227,7 +271,7 @@ window.__haintHost = "docs.google.com"; window.__haintPath = "/document/d/test/v
 window.__sent = [];
 const store = "$3" === "done" ? { haintTour: "done" } : {};
 window.chrome = { runtime: { lastError: null, getURL: (p) => p,
-  sendMessage: (m, cb) => { window.__sent.push(m.q); cb && cb(m.q === "look" ? { look: "paper", focus: true, toolbar: false, tour: "$2" } : { ok: true }); } },
+  sendMessage: (m, cb) => { window.__sent.push(m.q); cb && cb(m.q === "look" ? { look: "paper", focus: true, tour: "$2" } : { ok: true }); } },
   storage: { local: { get: (k, cb) => cb({ [k]: store[k] }), set: (o) => Object.assign(store, o) } } };
 </script><script src="$PWD/assets/paper-ext/look.js"></script></head>
 <body><div id="docs-editor-container"><div id="docs-editor" style="height:600px"><div class="kix-appview-editor" style="height:300px">the page</div></div></div>
@@ -265,7 +309,7 @@ frame_page() {   # name, look
 <!doctype html><html><head><script>
 window.__haintHost = "word.cloud.microsoft"; window.__haintPath = "/";
 window.chrome = { runtime: { lastError: null, getURL: (p) => p,
-  sendMessage: (m, cb) => cb(m.q === "look" ? { look: "$2", focus: false, toolbar: false } : { ok: true }) } };
+  sendMessage: (m, cb) => cb(m.q === "look" ? { look: "$2", focus: false } : { ok: true }) } };
 </script><script src="$PWD/assets/paper-ext/look.js"></script></head>
 <body style="margin:0;background:#fff"><div id="bar" style="height:40px">Word</div>
 <div id="holder" style="background:#fff;height:700px"><iframe id="app" src="about:blank" style="width:800px;height:500px;border:0"></iframe></div>
@@ -293,7 +337,7 @@ noai_page() {   # name, host, path, look
 <!doctype html><html><head><script>
 window.__haintHost = "$2"; window.__haintPath = "$3";
 window.chrome = { runtime: { lastError: null, getURL: (p) => p,
-  sendMessage: (m, cb) => cb(m.q === "look" ? { look: "$4", focus: false, toolbar: false } : { ok: true }) } };
+  sendMessage: (m, cb) => cb(m.q === "look" ? { look: "$4", focus: false } : { ok: true }) } };
 </script><script src="$PWD/assets/paper-ext/look.js"></script></head>
 <body><div id="docs-editor-container"><div id="docs-editor" style="height:600px"><div class="kix-appview-editor" style="height:300px">the page</div></div></div>
 <div id="docs-sidekick-button-container">Gemini</div><div role="toolbar"><button aria-label="Ask Gemini">sparkle</button></div>
@@ -341,10 +385,9 @@ parts_page() {   # name, look, focus[, late: the writing area empty at first, fi
 <script>
 window.__haintHost = "docs.google.com";
 window.__haintPath = new URLSearchParams(location.search).get("rm") === "minimal" ? "/document/d/test/view" : "/document/d/test/edit";
-try { sessionStorage.setItem("haintToolbar", "$3" === "true" ? "" : "1"); } catch (e) {}
 window.__sent = [];
 window.chrome = { runtime: { lastError: null, getURL: (p) => p,
-  sendMessage: (m, cb) => { window.__sent.push(m); cb(m.q === "look" ? { look: "$2", focus: $3, toolbar: false } : { ok: true }); } } };
+  sendMessage: (m, cb) => { window.__sent.push(m); cb(m.q === "look" ? { look: "$2", focus: $3 } : { ok: true }); } } };
 </script><script src="${LOOKJS:-$PWD/assets/paper-ext/look.js}"></script></head>
 <body style="margin:0"><div id="docs-chrome" style="height:60px;background:#fff">menus <div role="toolbar" style="display:inline-block;width:600px;height:30px">tools</div>
   <div id="bubble" style="position:absolute;top:50px;left:100px;width:200px;height:120px;z-index:991;background:#fff">bubble</div></div>
@@ -403,9 +446,8 @@ nested_page() {   # name, delay in ms before the writing area fills (-1: there a
 <meta http-equiv="Content-Security-Policy" content="require-trusted-types-for 'script'">
 <script>
 window.__haintHost = "docs.google.com"; window.__haintPath = "/document/d/test/edit";
-try { sessionStorage.setItem("haintToolbar", "1"); } catch (e) {}
 window.chrome = { runtime: { lastError: null, getURL: (p) => p,
-  sendMessage: (m, cb) => cb(m.q === "look" ? { look: "dark", focus: false, toolbar: false } : { ok: true }) } };
+  sendMessage: (m, cb) => cb(m.q === "look" ? { look: "dark", focus: false } : { ok: true }) } };
 </script><script src="${LOOKJS:-$PWD/assets/paper-ext/look.js}"></script></head>
 <body style="margin:0"><div id="docs-chrome" style="height:60px;background:#fff">menus</div>
 <div id="docs-editor-container"><div id="docs-editor"></div></div>
@@ -450,9 +492,8 @@ busy_page() {   # name
 <meta http-equiv="Content-Security-Policy" content="require-trusted-types-for 'script'">
 <script>
 window.__haintHost = "docs.google.com"; window.__haintPath = "/document/d/test/edit";
-try { sessionStorage.setItem("haintToolbar", "1"); } catch (e) {}
 window.chrome = { runtime: { lastError: null, getURL: (p) => p,
-  sendMessage: (m, cb) => cb(m.q === "look" ? { look: "dark", focus: false, toolbar: false } : { ok: true }) } };
+  sendMessage: (m, cb) => cb(m.q === "look" ? { look: "dark", focus: false } : { ok: true }) } };
 let layouts = 0, counting = false;
 const gbcr = Element.prototype.getBoundingClientRect;
 Element.prototype.getBoundingClientRect = function () { if (counting) layouts++; return gbcr.call(this); };
@@ -498,7 +539,7 @@ window.__haintPath = new URLSearchParams(location.search).get("rm") === "minimal
 addEventListener("pagehide", () => { try { sessionStorage.setItem("left", getComputedStyle(document.documentElement).backgroundColor
   + "/" + document.documentElement.getAttribute("data-haint-look")); } catch (e) {} });
 window.chrome = { runtime: { lastError: null, getURL: (p) => p,
-  sendMessage: (m, cb) => setTimeout(() => cb(m.q === "look" ? { look: "dark", focus: $4, toolbar: false } : { ok: true }), 1000) } };
+  sendMessage: (m, cb) => setTimeout(() => cb(m.q === "look" ? { look: "dark", focus: $4 } : { ok: true }), 1000) } };
 </script><script src="${LOOKJS:-$PWD/assets/paper-ext/look.js}"></script></head>
 <body style="margin:0;background:#ffffff"><div id="docs-editor" style="height:300px"></div><pre id="out" style="position:absolute;top:700px"></pre>
 <script>
@@ -533,9 +574,10 @@ pre_run pre-hop "before=rgb(255,255,255),rgb(255,255,255) left=rgb(52,52,52)/dar
 # desk: the minimal editor went desk → white → desk. html's colour is sampled every frame (steps:
 # each change) and at 300 ms, just after the look's answer (1 s), and after #docs-editor appears.
 # The page left behind by a hop keeps its look, in the colour the next page starts in: QA's U (the
-# minimal editor with the toolbar wanted hopped to /edit with no look in: Docs drew unfiltered),
-# and the hop in from a drawn /edit page (2.18's hold() swapped the look for the colour alone).
-desk_page() {   # name, look, toolbar at the start ("1" or ""), ms before #docs-editor appears, ms to the ghost's press (0: none)
+# minimal editor hopped to /edit with no look in: Docs drew unfiltered; focus off now, since the
+# toolbar per tab went in AQ), and the hop in from a drawn /edit page (2.18's hold() swapped the
+# look for the colour alone). The panel's focus setting is played by sessionStorage's testFocus.
+desk_page() {   # name, look, focus at the start ("1" or "0"), ms before #docs-editor appears, ms to the ghost's press (0: none)
   cat > "$T/$1.html" <<HTML
 <!doctype html><html style="background:#ffffff"><head>
 <meta http-equiv="Content-Security-Policy" content="require-trusted-types-for 'script'">
@@ -544,7 +586,8 @@ desk_page() {   # name, look, toolbar at the start ("1" or ""), ms before #docs-
 window.__haintHost = "docs.google.com";
 const minimal = new URLSearchParams(location.search).get("rm") === "minimal";
 window.__haintPath = minimal ? "/document/d/test/view" : "/document/d/test/edit";
-try { if (!sessionStorage.getItem("init")) { sessionStorage.setItem("init", "1"); sessionStorage.setItem("haintToolbar", "$3"); } } catch (e) {}
+try { if (!sessionStorage.getItem("init")) { sessionStorage.setItem("init", "1"); sessionStorage.setItem("testFocus", "$3"); } } catch (e) {}
+const focus = () => sessionStorage.getItem("testFocus") !== "0";
 const bg = () => getComputedStyle(document.documentElement).backgroundColor.replace(/ /g, "");
 // (Each frame, and every 5 ms too: under virtual time a page reached by a hop gets no frames.)
 const steps = [], step = () => { const c = bg(); if (steps[steps.length - 1] !== c) steps.push(c); };
@@ -553,7 +596,8 @@ addEventListener("pagehide", () => { try { const c = document.getElementById("do
   sessionStorage.setItem("left", (minimal ? "M:" : "E:") + bg() + "/" + document.documentElement.getAttribute("data-haint-look")
     + "/" + (c && getComputedStyle(c).filter.startsWith("url") ? "look" : "none")); } catch (e) {} });
 window.chrome = { runtime: { lastError: null, getURL: (p) => p,
-  sendMessage: (m, cb) => setTimeout(() => cb(m.q === "look" ? { look: "$2", focus: true, toolbar: false } : { ok: true }), 1000) } };
+  sendMessage: (m, cb) => { if (m.q === "focus") { sessionStorage.setItem("testFocus", m.on ? "1" : "0"); return cb({ ok: true, look: "$2", focus: focus() }); }
+    setTimeout(() => cb(m.q === "look" ? { look: "$2", focus: focus() } : { ok: true }), 1000); } } };
 </script><script src="${LOOKJS:-$PWD/assets/paper-ext/look.js}"></script></head>
 <body style="margin:0;background:#ffffff"><div id="docs-editor-container"></div><pre id="out" style="position:absolute;top:700px"></pre>
 <script>
@@ -581,16 +625,17 @@ desk_run() {   # name, query, expected
   if [[ $got == "DESK $3" ]]; then echo "ok    $1: $3"; else echo "FAIL  $1: wanted '$3', got '$got'"; fail=1; fi
 }
 D=rgb\(52,52,52\) P=rgb\(227,227,227\) K=rgb\(227,224,218\)
-desk_page desk-dark dark "" 1500 0
+desk_page desk-dark dark 1 1500 0
 desk_run desk-dark "?rm=minimal" "M s300=$D answer=$D editor=$D kix=$K steps=$D left=none"
-desk_page desk-paper paper "" 1500 0
+desk_page desk-paper paper 1 1500 0
 desk_run desk-paper "?rm=minimal" "M s300=$P answer=$P editor=$P kix=$K steps=$P left=none"
-# U: the minimal editor with the toolbar wanted in this tab goes to /edit with the look in (the
-# desk: the next page's pre-paint file while focus is on), then /edit takes the look's white.
-desk_page desk-hop-out dark 1 0 0
-desk_run desk-hop-out "?rm=minimal" "E s300=$D answer=rgb(31,31,31) editor=rgb(31,31,31) kix=$D steps=$D>rgb(31,31,31) left=M:$D/dark/look"
-# The ghost on a drawn /edit page (toolbar shown, Dark): the page left behind keeps its look.
-desk_page desk-hop-in dark 1 0 2000
+# U: the minimal editor with focus off goes to /edit with the look in (in the look's white: the next
+# page's pre-paint file with focus off), then /edit keeps the look's white. (This stand-in gives
+# every page the desk's pre-paint file: bg.js gives /edit the white one with focus off.)
+desk_page desk-hop-out dark 0 0 0
+desk_run desk-hop-out "?rm=minimal" "E s300=$D answer=rgb(31,31,31) editor=rgb(31,31,31) kix=$D steps=$D>rgb(31,31,31) left=M:rgb(31,31,31)/dark/look"
+# The ghost on a drawn /edit page (focus off, Dark) turns it on: the page left behind keeps its look.
+desk_page desk-hop-in dark 0 0 2000
 desk_run desk-hop-in "" "M s300=$D answer=$D editor=$D kix=$D steps=$D left=E:$D/dark/look"
 
 # A new document (QA, AP on 1.81.29): Docs' home page -> /document/u/0/create, the same editor,
@@ -608,7 +653,7 @@ const minimal = new URLSearchParams(location.search).get("rm") === "minimal";
 window.__haintPath = minimal ? "/document/d/new/view" : "/document/u/0/create";
 let heard = null;
 window.chrome = { runtime: { lastError: null, getURL: (p) => p, onMessage: { addListener: (f) => { heard = f; } },
-  sendMessage: (m, cb) => cb && cb(m.q === "look" ? { look: "$2", focus: $3, toolbar: false } : { ok: true }) } };
+  sendMessage: (m, cb) => cb && cb(m.q === "look" ? { look: "$2", focus: $3 } : { ok: true }) } };
 </script><script src="${LOOKJS:-$PWD/assets/paper-ext/look.js}"></script></head>
 <body style="margin:0"><div id="docs-chrome" style="height:60px;background:#fff">menus</div>
 <div id="docs-editor-container"><div id="docs-editor" style="height:500px"><div class="kix-appview-editor" style="height:300px;background:#fff">the page</div></div></div>
@@ -676,7 +721,7 @@ let lines = [];
 ${4:-}
 window.chrome = { runtime: { lastError: null, getURL: (p) => p,
   sendMessage: (m, cb) => { if (m.q === "probe") lines.push(m.line);
-    setTimeout(() => cb && cb(m.q === "look" ? { look: "dark", focus: true, toolbar: false } : m.q === "probe-window" ? { on: true } : { ok: true }), m.q === "look" ? 1000 : 0); } } };
+    setTimeout(() => cb && cb(m.q === "look" ? { look: "dark", focus: true } : m.q === "probe-window" ? { on: true } : { ok: true }), m.q === "look" ? 1000 : 0); } } };
 </script><script src="${LOOKJS:-$PWD/assets/paper-ext/look.js}"></script>$late</head>
 <body style="margin:0">$part
 <div id="docs-editor-container"><div id="docs-editor" style="height:300px"></div></div><pre id="out" style="position:absolute;top:780px"></pre>
@@ -716,9 +761,8 @@ probe_page() {   # name, probe (true/false)
 <meta http-equiv="Content-Security-Policy" content="require-trusted-types-for 'script'">
 <script>
 window.__haintHost = "docs.google.com"; window.__haintPath = "/document/d/test/edit";
-try { sessionStorage.setItem("haintToolbar", "1"); } catch (e) {}
 window.chrome = { runtime: { lastError: null, getURL: (p) => p,
-  sendMessage: (m, cb) => cb(m.q === "look" ? { look: "paper", focus: false, toolbar: false, probe: $2 } : { ok: true }) } };
+  sendMessage: (m, cb) => cb(m.q === "look" ? { look: "paper", focus: false, probe: $2 } : { ok: true }) } };
 </script><script src="${LOOKJS:-$PWD/assets/paper-ext/look.js}"></script></head>
 <body style="margin:0"><div id="docs-chrome" style="height:60px"><button id="zoom" style="margin:10px">100%</button></div>
 <div id="docs-editor-container"><div id="docs-editor" style="height:500px"></div></div><pre id="out"></pre>

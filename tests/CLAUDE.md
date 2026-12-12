@@ -17,7 +17,9 @@
   in `look-real.yml`.
 - `docs-open-test.py` (CI: `look-real.yml`; Xvfb, Playwright, ffmpeg): Docs' home page -> a
   document, Dark, focus on, on a stand-in Docs over local HTTPS (`--host-resolver-rules`; no Google),
-  filmed: no /edit request, no white frame, the ghost and focus off reach /edit and stay. Its
+  filmed: no /edit request, no white frame, the ghost and focus off reach /edit and stay; a new
+  document through `/create` and Docs' history swap (AP); one focus setting across the home page's
+  and a document's ghosts and the panel (AQ). Its
   document pages hold their body back (no body, nothing contentful: Blink holds the first frame, as
   on the 11"); with a body at once the ghost draws and the white never shows. 2.24 is the control.
   Locally the browser needs `--no-proxy-server` (in the test) to reach the stand-in.

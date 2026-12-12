@@ -7,23 +7,42 @@ const PAGES = ["https://docs.google.com/*", "https://word.cloud.microsoft/*", "h
                "https://login.live.com/*", "https://login.microsoftonline.com/*", "https://login.microsoft.com/*",
                "https://account.live.com/*", "https://accounts.google.com/*"];
 
-// Tabs where the writer brought the toolbar back (the ghost button), until the page reloads.
-const toolbarShown = new Set();
+// The panel's look and focus setting as this worker last heard it, the freshest answer winning
+// (QA, AQ on 1.81.29: one focus mode everywhere, so a ghost writes the panel's setting, and an
+// answer to an ask sent before that write mustn't undo it here: the rule or a page's hop). An ask
+// that returns at once counts from when it was sent; a write's answer, and an ask the panel held
+// until the setting changed, from when they came back (the state then).
+let panelSeq = 0, nowSeq = -1, now = null;
+function settled(d, seq) {
+  if (!d || typeof d.look !== "string" || !("focus" in d)) return d;    // (no look known: as it is)
+  if (seq > nowSeq) { now = d; nowSeq = seq; }
+  return now;
+}
+const lookReply = (d) => ({ look: d.look, focus: !!d.focus, tour: d.tour, probe: !!d.probe });
 
-// The look and focus mode, from the Haint Blue panel service; and the ghost button's choice.
+// The look and focus mode, from the Haint Blue panel service; and the ghosts' focus switch.
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   const tab = sender.tab ? sender.tab.id : -1;
-  // The ghost's choice. On Docs the page waits for this answer before it goes to /edit, so the
-  // redirect below has let this tab out first (else it would send /edit back to focus mode).
-  if (msg && msg.q === "toolbar") {
-    if (msg.show) toolbarShown.add(tab); else toolbarShown.delete(tab);
-    if (tab >= 0) {
-      if (msg.show) docOut.add(tab); else docOut.delete(tab);
-      docRule().then(() => reply({ ok: true }));
-      return true;
-    }
-    reply({ ok: true });
-    return false;
+  // A ghost's Focus mode switch (Docs' home page, a document, Word): the panel's one setting, for
+  // every app (Austin, AQ). The redirect follows (docFocus) before the page hears back, so it never
+  // hops on the old state; the other pages are told at once (and by the watch below).
+  if (msg && msg.q === "focus" && typeof msg.on === "boolean") {
+    fetch(PANEL + "/api/look", { method: "POST", headers: HEADERS, body: JSON.stringify({ focus: msg.on }) })
+      .then((r) => r.json())
+      .then((d0) => {
+        const d = settled(d0, ++panelSeq);
+        if (!d || d.ok === false || typeof d.look !== "string") throw new Error("not saved");
+        prepaint(d);
+        return docFocus(d).then(() => d);
+      })
+      .then((d) => {
+        reply(Object.assign({ ok: true }, lookReply(d)));
+        chrome.tabs.query({ url: PAGES }).then((tabs) => {
+          for (const t of tabs) if (t.id !== tab) chrome.tabs.sendMessage(t.id, { q: "look-changed" }).catch(() => {});
+        }).catch(() => {});
+      })
+      .catch(() => reply({ ok: false }));
+    return true;
   }
   // The focus-mode tour was shown: the panel remembers it for every app.
   if (msg && msg.q === "tour-seen") {
@@ -62,16 +81,17 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   }
   if (!(msg && msg.q === "look") && msg !== "paper?") return false;
   setTimeout(watchLook, 1000);
+  const seq = ++panelSeq;
   fetch(PANEL + "/api/look", { headers: HEADERS, cache: "no-store" })
     .then((r) => r.json())
-    .then((d) => { freshen(d && d.addon); prepaint(d); return docFocus(d).then(() => d); })
+    .then((d0) => { const d = settled(d0, seq); freshen(d && d.addon); prepaint(d); return docFocus(d).then(() => d); })
     .then((d) => {
       if (msg === "paper?") return reply(d.look === "paper");   // a page still running 1.2's script
-      reply({ look: d.look, focus: !!d.focus, toolbar: toolbarShown.has(tab), tour: d.tour, probe: !!d.probe });
+      reply(lookReply(d));
     })
     // (No answer from the panel: no look, so the page keeps the one it has and asks again,
     // never a look of its own; look.js. Focus left off, as before.)
-    .catch(() => reply(msg === "paper?" ? false : { look: null, focus: false, toolbar: false }));
+    .catch(() => reply(msg === "paper?" ? false : { look: null, focus: false }));
   return true; // reply comes later
 });
 
@@ -91,7 +111,7 @@ async function watchLook() {
       let d = null;
       try {
         const r = await fetch(PANEL + "/api/look" + (stamp ? "?wait=" + encodeURIComponent(stamp) : ""), { headers: HEADERS, cache: "no-store" });
-        d = await r.json();
+        d = settled(await r.json(), ++panelSeq);          // (held until it changed: the state now)
       } catch (e) { /* the panel restarting */ }
       if (!d) { await new Promise((ok) => setTimeout(ok, 2000)); continue; }
       prepaint(d);
@@ -189,51 +209,42 @@ async function prepaintFromStore() {
 // itself (an internal 307 at onBeforeRequest: /edit never commits) to the same /view?…&rm=minimal
 // address docsGo hops to; docsGo stays for anything the rule misses (the rule not in yet).
 // One owner for which address a document opens at: this rule before commit, docsGo after, both by
-// focus && !toolbar(tab). Focus: the rule changes before bg.js answers a look ask or tells pages the
-// look changed (docFocus), so no page hops on a focus state the rule hasn't caught up with. The
-// toolbar (look.js's sessionStorage, per tab): tabs with it shown are left out (excludedTabIds, session
-// rules only), and look.js waits for this before any hop to /edit with the toolbar shown. Session
-// rules: Chrome clears them at a browser restart and an add-on update; this worker adds them again
-// from preLook as it starts. Any failure takes the rule out (docsGo alone, as before).
+// the panel's one focus setting (no tab or app of its own since AQ). The rule changes before bg.js
+// answers a look ask, a ghost's switch, or tells pages the look changed (docFocus), so no page hops
+// on a focus state the rule hasn't caught up with. Session rules: Chrome clears them at a browser
+// restart and an add-on update; this worker adds them again from preLook as it starts. Any failure
+// takes the rule out (docsGo alone, as before).
 const DOC_RULES = [1001, 1002, 1003];
 const DOC_RE = "^https://docs\\.google\\.com/document/((?:u/[0-9]+/)?d/[^/?#]+)/edit";
-function docRules(out) {
-  const cond = (re, x) => Object.assign({ regexFilter: re, isUrlFilterCaseSensitive: true, resourceTypes: ["main_frame"] },
-    x && out.length ? { excludedTabIds: out } : {});
+function docRules() {
+  const cond = (re) => ({ regexFilter: re, isUrlFilterCaseSensitive: true, resourceTypes: ["main_frame"] });
   return [
     // A link that already names a mode (rm=) is left as it is.
-    { id: 1001, priority: 2, action: { type: "allow" }, condition: cond(DOC_RE + "\\?(?:[^#]*&)?rm=", false) },
+    { id: 1001, priority: 2, action: { type: "allow" }, condition: cond(DOC_RE + "\\?(?:[^#]*&)?rm=") },
     { id: 1002, priority: 1, action: { type: "redirect", redirect: { regexSubstitution: "https://docs.google.com/document/\\1/view?rm=minimal\\2" } },
-      condition: cond(DOC_RE + "(#.*)?$", true) },
+      condition: cond(DOC_RE + "(#.*)?$") },
     { id: 1003, priority: 1, action: { type: "redirect", redirect: { regexSubstitution: "https://docs.google.com/document/\\1/view?\\2&rm=minimal\\3" } },
-      condition: cond(DOC_RE + "\\?([^#]*)(#.*)?$", true) },
+      condition: cond(DOC_RE + "\\?([^#]*)(#.*)?$") },
   ];
 }
 let docWant = null, docDone = null;                // focus as last known; the rules last put in
-const docOut = new Set();                          // tabs with the toolbar shown (look.js says)
-let docChain = (async () => {                      // the tabs left out, as this session's rule has them
-  try {
-    const r = (await chrome.declarativeNetRequest.getSessionRules()).find((x) => x.id === 1002);
-    for (const t of (r && r.condition.excludedTabIds) || []) docOut.add(t);
-  } catch (e) { /* none yet */ }
-})();
+let docChain = Promise.resolve();
 function docFocus(d) {
   if (!d || typeof d !== "object" || !("focus" in d)) return docChain;
   docWant = !!d.focus;
   return docRule();
 }
-// Puts the rules in line with focus and the tabs left out; resolves once Chrome has them.
+// Puts the rules in line with focus; resolves once Chrome has them.
 function docRule() {
   docChain = docChain.then(async () => {
     if (docWant === null) return;
-    const add = docWant ? docRules([...docOut].sort((a, b) => a - b)) : [];
+    const add = docWant ? docRules() : [];
     const key = JSON.stringify(add);
     if (key === docDone) return;
     try {
       await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: DOC_RULES, addRules: add });
-      const first = docDone === null;
       docDone = key;
-      if (first || !add.length || !docOut.size) diag("docs redirect: " + (add.length ? "on" + (docOut.size ? ", " + docOut.size + " tab(s) with the toolbar left out" : "") : "off"));
+      diag("docs redirect: " + (add.length ? "on" : "off"));
     } catch (e) {
       docDone = null;
       try { await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: DOC_RULES }); } catch (e2) { /* */ }
@@ -244,13 +255,7 @@ function docRule() {
 }
 prepaintFromStore();
 
-chrome.webNavigation.onCommitted.addListener((d) => {
-  if (d.frameId === 0) toolbarShown.delete(d.tabId);
-});
-chrome.tabs.onRemoved.addListener((tab) => {
-  toolbarShown.delete(tab); navs.delete(tab);
-  if (docOut.delete(tab)) docRule();
-});
+chrome.tabs.onRemoved.addListener((tab) => { navs.delete(tab); });
 
 // This add-on's first start in a browser session (session storage is new at a browser's start,
 // and after an add-on update or reload). Not onStartup's word alone: QA, AD.

@@ -10,8 +10,9 @@
 // app has to be restyled. ("haint", the old default, is the paper look now.)
 // Focus mode: just the page, on a quiet gray desk. In Google Docs that's Docs' own minimal
 // editor (see docsGo); in Word the app's menus, toolbars and side panels are hidden. A small
-// ghost button at the bottom right opens a menu: focus mode on or off (the toolbar back), all
-// your documents (Docs' or Word's home), and the other writing apps. The first time focus
+// ghost button at the bottom right opens a menu: focus mode on or off (the panel's one setting,
+// for every app: Austin, AQ), all your documents (Docs' or Word's home), and the other writing
+// apps. The first time focus
 // mode is on, a three-step tour shows the way around (once). It only hides what it finds; if
 // the writing area would end up hidden, it leaves the app as it is.
 // Nothing here is built from HTML text: Google's signed-in pages only accept elements made
@@ -30,7 +31,7 @@
   // its address swapped by history once Docs has made it: AP).
   const DOCS = HOST === "docs.google.com" && /^\/document\/(u\/\d+\/)?(d\/|create$)/.test(PATH);
   // Docs' home page (the list of documents): the ghost is there too, as on Word's home page;
-  // it sets whether documents open in focus mode (for this tab, as on a document's page).
+  // it sets whether documents open in focus mode (the panel's setting, as everywhere: AQ).
   const DOCS_HOME = HOST === "docs.google.com" && /^\/document\/(u\/\d+\/)?$/.test(PATH);
   const WORD_TOP = HOST === "word.cloud.microsoft" || HOST === "onedrive.live.com" || HOST.endsWith(".sharepoint.com");
   const WORD_FRAME = HOST.endsWith(".officeapps.live.com");
@@ -370,17 +371,17 @@
     }
     if (!on && button.isConnected) { closeMenu(false); button.remove(); }
   }
-  // Focus mode for this tab on or off (the toolbar back, or away again).
-  function toggleToolbar() {
-    toolbarShown = !toolbarShown;              // at once; the background part remembers it
-    asked();
-    hopWhy = "the ghost";
-    const go = () => apply(Object.assign({}, last, { toolbar: toolbarShown }));
-    if (!(DOCS || DOCS_HOME)) { go(); send({ q: "toolbar", show: toolbarShown }); return; }
-    try { sessionStorage.setItem("haintToolbar", toolbarShown ? "1" : ""); } catch (err) { /* */ }
-    // Docs: the background part first, so its redirect lets this tab's /edit through (bg.js, AD).
-    const shown = toolbarShown;
-    send({ q: "toolbar", show: shown }, () => { if (shown) toolbarOk = true; go(); }, go);
+  // Focus mode on or off: the panel's one setting, for every app and page (Austin, AQ on 1.81.29:
+  // "I should never turn off focus mode somewhere and see it function as the opposite choice
+  // anywhere else"). bg.js saves it and has the redirect follow before it answers; this page then
+  // goes by the answer like any other (no state of its own), and the others are told.
+  let ghostAsked = false;
+  function toggleFocus() {
+    ghostAsked = true;
+    send({ q: "focus", on: !last.focus }, (r) => {
+      if (r && r.ok && KNOWN.includes(r.look)) apply(Object.assign({ fromBackground: true }, r));
+      else { ghostAsked = false; check(); }
+    }, () => { ghostAsked = false; check(); });
   }
 
   // The menu: a small ink card above the ghost.
@@ -427,6 +428,14 @@
     sw.appendChild(knob);
     return sw;
   }
+  // The menu's Focus mode row, as the one setting has it now (also when it changes elsewhere).
+  function focusRow(row, on) {
+    row.setAttribute("aria-checked", String(on));
+    const hint = row.querySelector(".haint-menu-hint");
+    if (hint) hint.textContent = DOCS_HOME ? "Just the page, no menus" : on ? "Just the page" : DOCS ? "Menus and toolbar showing" : "Ribbon showing";
+    const old = row.querySelector(".haint-switch");
+    if (old) old.replaceWith(focusSwitch(on)); else row.appendChild(focusSwitch(on));
+  }
   function buildMenu() {
     menu = document.createElement("div");
     menu.className = "haint-menu";
@@ -437,13 +446,10 @@
       border-radius:12px;border:1px solid rgba(255,255,255,.12);background:${INK};color:#f4f1ea;
       box-shadow:0 8px 28px rgba(0,0,0,.28);z-index:2147483647;color-scheme:normal;overflow:visible;
       opacity:0;transform:translateY(4px);transition:opacity .12s,transform .12s;`;
-    const on = !toolbarShown;
     const focus = menuItem(DOCS_HOME ? "Open documents in focus mode" : "Focus mode", "menuitemcheckbox",
-      () => { closeMenu(false); toggleToolbar(); },
-      DOCS_HOME ? "Just the page, no menus" : on ? "Just the page" : DOCS ? "Menus and toolbar showing" : "Ribbon showing");
-    focus.setAttribute("aria-checked", String(on));
+      () => { closeMenu(false); toggleFocus(); }, " ");
     focus.dataset.item = "focus";
-    focus.appendChild(focusSwitch(on));
+    focusRow(focus, !!last.focus);
     menu.appendChild(focus);
     const atHome = DOCS_HOME || (WORD_TOP && HOST === "word.cloud.microsoft" && /^\/?$/.test(PATH));
     if (!atHome) {
@@ -548,8 +554,8 @@
     const where = DOCS ? "Docs'" : "Word's";
     const STEPS = [
       ["Just your page", `Focus mode puts ${where} menus and toolbar away while you write. Everything still works: type, select, and use the shortcuts you know.`],
-      ["The ghost is your way back", `Click the ghost to bring the toolbar back, see all your documents, or switch to another app.`],
-      ["Turn it off any time", "Focus mode is a setting in the panel: click the ghost at the top left of the screen, then Focus mode."],
+      ["The ghost is your way back", `Click the ghost to turn focus mode off, see all your documents, or switch to another app.`],
+      ["Turn it off any time", "Focus mode is one setting for every app: switch it here with the ghost, or in the panel (the ghost at the top left of the screen)."],
     ];
     tour = document.createElement("div");
     tour.className = "haint-tour";
@@ -666,12 +672,12 @@
   }
 
   // Google Docs has a focused editor of its own: the document's /view?rm=minimal address,
-  // no title, menus or toolbar, still fully editable. Focus mode opens documents that way,
-  // and the ghost button reopens the document's usual /edit page (for this tab, until the
-  // button is pressed again). If Docs ever refuses the address, focus mode stays off for the
-  // tab instead of going round in circles: three hops in 30 seconds that nobody asked for. A
-  // press of the ghost button, or focus mode turned on or off, is someone asking, and starts
-  // the count again (1.67 counted those too: a fourth toggle within 30 seconds was refused).
+  // no title, menus or toolbar, still fully editable. Focus mode opens documents that way, and
+  // focus mode off (the panel, or any ghost: one setting) reopens the document's usual /edit page.
+  // If Docs ever refuses the address, focus mode stays off for the page instead of going round in
+  // circles: three hops in 30 seconds that nobody asked for. Focus mode turned on or off (the panel
+  // or a ghost) is someone asking, and starts the count again (1.67 counted those too: a fourth
+  // toggle within 30 seconds was refused).
   // A document's /edit or minimal editor address, now (not only at the page's start: AP).
   const DOC_ADDRESS = /^\/document\/(u\/\d+\/)?d\/[^/]+\/(edit|view)$/;
   const docsPage = () => DOCS && TOP && DOC_ADDRESS.test(curPath());
@@ -697,13 +703,7 @@
     location.replace(u.href);
   }
   function asked() { try { sessionStorage.removeItem("haintHops"); } catch (err) { /* */ } }
-  function docsToolbarWanted() {
-    try { return sessionStorage.getItem("haintToolbar") === "1"; } catch (err) { return false; }
-  }
-
-  let toolbarShown = false, focusOn = false, broken = false, last = {};
-  // bg.js has this tab out of its Docs redirect (toolbar shown); a hop to /edit waiting on that.
-  let toolbarOk = false, hopAsked = false;
+  let focusOn = false, broken = false, last = {};
   // For the keyholder's testing only (QA, 1.81.14: a toolbar that took no clicks on a Mac, where
   // CI can't sign in): with /var/lib/carrel/look-probe present (the panel says probe), Alt+click
   // shows, by the pointer, what the page has there, the click itself held back: the element and
@@ -761,7 +761,7 @@
   // Html and body's colour on a Docs document page: the desk while the page is, or is going to
   // be, Docs' minimal editor (focus wanted here), else the look's white.
   function pageBg(look, s) {
-    return DOCS_PARTS && FOCUS_APP && s.focus && !toolbarShown && !broken ? LOOK_DESK[look] : LOOK_WHITE[look] || "#ffffff";
+    return DOCS_PARTS && FOCUS_APP && s.focus && !broken ? LOOK_DESK[look] : LOOK_WHITE[look] || "#ffffff";
   }
   // Before a hop between /edit and the minimal editor: the page left behind keeps its look
   // (2.18's hold() replaced it with the colour alone, so a drawn /edit page showed Docs
@@ -775,41 +775,27 @@
   function apply(s) {
     if (!["paper", "dark", "color"].includes(s.look)) return;   // no look known yet (check)
     probeOn = !!s.probe;
-    if (last.focus !== undefined && !!s.focus !== !!last.focus) { asked(); broken = false; hopWhy = "the panel"; }
+    if (last.focus !== undefined && !!s.focus !== !!last.focus) { asked(); broken = false; hopWhy = ghostAsked ? "the ghost" : "the panel"; }
+    ghostAsked = false;
     last = s;
-    if (DOCS_HOME) toolbarShown = docsToolbarWanted();
     // A docs.google.com page set up for another kind of page whose address became a document's by
     // history (AP: Docs' templates, or any way in other than /d/ and /create, not seen yet): one
     // replace to the document, so it's set up as one (the minimal editor with focus on, else /edit).
     if (TOP && HOST === "docs.google.com" && !DOCS && DOC_ADDRESS.test(curPath()) && !broken) {
       hold(s.look, LOOK_WHITE[s.look] || "#ffffff");
-      docsGo(!!s.focus && !docsToolbarWanted(), true);
+      docsGo(!!s.focus, true);
       if (!broken) return;
     }
     if (docsPage() && !broken) {
-      toolbarShown = docsToolbarWanted();
-      const minimal = !!s.focus && !toolbarShown;
+      const minimal = !!s.focus;
       // (A plain /view page, someone's read-only link, is left alone when focus is off.)
       const onEdit = /\/edit$/.test(curPath());
       // The page left behind for the minimal editor takes the desk's colour first: it was left
       // white, the flash between Docs' home page and a document (QA, 1.81.20). (bg.js's
       // pre-paint file usually has it so from the first frame; this, when it hasn't.)
       if (minimal && onEdit) { hold(s.look, LOOK_DESK[s.look]); docsGo(true); if (!broken) return; }
-      if (!minimal && docsMinimal()) {
-        hold(s.look, s.focus ? LOOK_DESK[s.look] : LOOK_WHITE[s.look]);
-        // With focus on, the toolbar shown here: bg.js lets this tab's /edit through first (its
-        // redirect would send it back), then the hop. (A tab whose sessionStorage outlived bg.js's
-        // note of it: a browser restart.) Focus off: bg.js took the redirect out before answering.
-        if (s.focus && toolbarShown && !toolbarOk) {
-          if (!hopAsked) {
-            hopAsked = true;
-            const go = () => { toolbarOk = true; docsGo(false); if (broken) apply(last); };
-            send({ q: "toolbar", show: true }, go, go);
-          }
-          return;
-        }
-        docsGo(false); if (!broken) return;
-      }
+      // Focus off: bg.js took its redirect out before any page heard of it (docFocus), so /edit stays.
+      if (!minimal && docsMinimal()) { hold(s.look, LOOK_WHITE[s.look]); docsGo(false); if (!broken) return; }
     }
     const look = s.look;
     // A snapshot a second after each look change on a Docs document page (QA, 1.81.18).
@@ -820,8 +806,7 @@
     if (TOP && (DOCS || DOCS_HOME)) put(tidyStyle, true);
     if (NO_AI.length) put(noAiStyle, true);
     // Focus mode: only on the apps' own pages, only once the page has drawn itself.
-    if (s.toolbar !== undefined && s.fromBackground && !DOCS && !DOCS_HOME) toolbarShown = !!s.toolbar;
-    const wantFocus = FOCUS_APP && s.focus && !toolbarShown && !broken;
+    const wantFocus = FOCUS_APP && s.focus && !broken;
     const ready = !!writingEl();
     if (wantFocus && ready && !focusOn) {
       put(focusStyle, true);
@@ -843,22 +828,26 @@
       focusOn = false;
       window.dispatchEvent(new Event("resize"));
     }
-    // The button, on the writing app's own page (not sign-in), when focus mode is chosen.
+    // The button, on the writing app's own page (not sign-in), always: the one focus setting is
+    // switched from any ghost or the panel, so each shows it, on or off (AQ).
     if (TOP && (DOCS || DOCS_HOME || WORD_TOP)) {
       if (!button) makeButton();
-      const show = !!(s.focus && !broken && document.body);
+      const show = !!document.body;
       if (show) {
         if (label.textContent !== GHOST_SAYS) label.textContent = GHOST_SAYS;
-        // (The toolbar showing means focus mode is off for now, in this tab.)
-        const state = toolbarShown ? "toolbar" : "focus";
+        const state = s.focus ? "focus" : "off";
         if (button.dataset.state !== state) {
           button.dataset.state = state;
-          button.setAttribute("aria-label", `Haint Blue: ${toolbarShown ? "focus mode off here" : "focus mode"}. ${GHOST_SAYS}`);
+          button.setAttribute("aria-label", `Haint Blue: focus mode ${s.focus ? "on" : "off"}. ${GHOST_SAYS}`);
         }
+        // The open menu's row follows the setting when it changes elsewhere (the panel, another app).
+        const row = menu && menu.querySelector("[data-item=focus]");
+        if (row && row.getAttribute("aria-checked") !== String(!!s.focus)) focusRow(row, !!s.focus);
       }
       showButton(show);
       if (show && focusOn) maybeTour();
-      if (!show && tour) { tour.remove(); tour = null; tourState = "unknown"; tourTimer = 0; }
+      // (The tour is about focus mode: it goes when focus mode does.)
+      if ((!show || !focusOn) && tour) { tour.remove(); tour = null; tourState = "unknown"; tourTimer = 0; }
     }
   }
 

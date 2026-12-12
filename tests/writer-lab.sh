@@ -231,21 +231,34 @@ read -r o_right o_bottom <<<"$out_w"
 if [[ $g_ws == writer && $g_type == floating_con && $g_focused == False && $g_right == $((o_right - 18)) && $g_bottom == $((o_bottom - 18)) ]]; then
   ok "Writer's ghost: bottom right on Writer's screen (18 px in, as in Docs and Word), the page keeps the focus"
 else bad "Writer's ghost isn't where Docs and Word have it (ghost.txt: $ghost)"; fi
-toggled=$(su writer -c "HOME=$H XDG_RUNTIME_DIR=$XR python3 -I - $SRC/package/usr/lib/carrel/bin/carrel-writer-ghost" 2>/dev/null <<'PY'
-import importlib.machinery, importlib.util, sys, time
-loader = importlib.machinery.SourceFileLoader("ghost", sys.argv[1])
-g = importlib.util.module_from_spec(importlib.util.spec_from_loader("ghost", loader)); loader.exec_module(g)
-before = g.toolbars_showing(); g.show_toolbars(True); time.sleep(1); shown = g.toolbars_showing()
-g.show_toolbars(False); time.sleep(1); print(before, shown, g.toolbars_showing())
+# Whether Writer's toolbars show (LibreOffice, through its pipe).
+bars() { su writer -c "HOME=$H XDG_RUNTIME_DIR=$XR python3 -I -" 2>/dev/null <<'PY'
+import uno
+local = uno.getComponentContext()
+ctx = local.ServiceManager.createInstanceWithContext("com.sun.star.bridge.UnoUrlResolver", local).resolve(
+    "uno:pipe,name=carrel-writer;urp;StarOffice.ComponentContext")
+d = ctx.ServiceManager.createInstanceWithContext("com.sun.star.frame.Desktop", ctx)
+f = d.getCurrentFrame() or d.getFrames().getByIndex(0)
+print(bool(f.LayoutManager.isElementVisible("private:resource/toolbar/standardbar")))
 PY
-)
-[[ $toggled == "False True False" ]] && ok "Its Focus mode switch: the toolbars back, then away again, at once" \
-  || bad "The ghost's Focus mode switch didn't change the toolbars (before, shown, hidden: $toggled)"
+}
+# One focus mode everywhere (QA, AQ on 1.81.29): the panel's setting, followed live (carrel-writer
+# owns Writer's bars); the ghost stays with focus off (the way to turn it back on), lifted clear of
+# the status bar while it shows.
+before=$(bars); echo off > /var/lib/carrel/focus; sleep 2; off_bars=$(bars)
+ghosts=$(pgrep -fc 'python3 -I /usr/lib/carrel/bin/carrel-writer-ghost' || true)
+shot writer-ghost-focus-off
+echo on > /var/lib/carrel/focus; sleep 2; on_bars=$(bars)
+echo "toolbars: $before, panel off $off_bars, panel on $on_bars; ghosts with focus off: $ghosts" > "$OUT/focus-follow.txt"
+[[ "$before $off_bars $on_bars" == "False True False" ]] && ok "The panel's focus setting, live in Writer: the toolbars back, then away again" \
+  || bad "Writer didn't follow the panel's focus setting (focus-follow.txt)"
+[[ $ghosts == 1 ]] && ok "Writer's ghost stays with focus mode off (one ghost)" || bad "Writer's ghost with focus off: $ghosts running (focus-follow.txt)"
 shot writer-ghost
 
 # The ghost by hand, as on a Mac (QA, 1.81.6: it must match the Docs/Word ghost): hovered, the
 # label beside it at once; clicked, the card above it (with the other apps, from a stand-in for
-# the panel's /api/apps); a second click closes it; its Focus mode row brings the toolbars back.
+# the panel's /api/apps); a second click closes it; its Focus mode row writes the panel's setting
+# (the stand-in's POST /api/look saves it as the panel does), and Writer follows.
 # Headless sway gives windows no pointer until a pointer device exists: wlrctl makes a virtual
 # one, kept alive past its exit (a library whose destructor waits), then sway's own seat
 # commands move it and click.
@@ -254,6 +267,14 @@ gcc -shared -fPIC -o /tmp/hold.so /tmp/hold.c && chmod a+r /tmp/hold.so
 python3 - >/dev/null 2>&1 <<'PY' &
 import http.server, json
 class H(http.server.BaseHTTPRequestHandler):
+    def do_POST(self):
+        d = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+        ok = self.path == "/api/look" and "focus" in d and self.headers.get("X-Writerdeck") == "1"
+        if ok:
+            with open("/var/lib/carrel/focus", "w") as f: f.write("on" if d["focus"] else "off")
+            with open("/tmp/panel-posts.txt", "a") as f: f.write(json.dumps(d) + "\n")
+        b = json.dumps({"ok": ok, "look": "paper", "focus": bool(d.get("focus"))}).encode()
+        self.send_response(200); self.send_header("Content-Type", "application/json"); self.end_headers(); self.wfile.write(b)
     def do_GET(self):
         b = json.dumps({"apps": [{"id": "docs", "label": "Google Docs"}, {"id": "word", "label": "Microsoft Word"},
                                  {"id": "writer", "label": "LibreOffice Writer", "local": True}]}).encode()
@@ -288,14 +309,9 @@ if [[ -n ${gx:-} ]]; then
   # The card's first row is Focus mode (its switch is on: the toolbars are away).
   click; sleep 1.5; asw "swaymsg seat seat0 cursor set $((gx - 90)) $((gy - 195))" >/dev/null; sleep 0.5; shot ghost-4-row
   click; sleep 3; shot ghost-5-focus-off
-  back=$(su writer -c "HOME=$H XDG_RUNTIME_DIR=$XR python3 -I - /usr/lib/carrel/bin/carrel-writer-ghost" 2>/dev/null <<'PY'
-import importlib.machinery, importlib.util, sys
-loader = importlib.machinery.SourceFileLoader("ghost", sys.argv[1])
-g = importlib.util.module_from_spec(importlib.util.spec_from_loader("ghost", loader)); loader.exec_module(g)
-print(g.toolbars_showing())
-PY
-)
-  [[ $back == True ]] && ok "Its Focus mode row, clicked: the toolbars back" || bad "Clicking the Focus mode row didn't bring the toolbars back ($back; ghost-4-row.png)"
+  back=$(bars); setting=$(cat /var/lib/carrel/focus); cp /tmp/panel-posts.txt "$OUT/" 2>/dev/null
+  [[ $setting == off && $back == True ]] && ok "Its Focus mode row, clicked: the panel's setting off (as the web ghosts), and Writer's toolbars back" \
+    || bad "Clicking the Focus mode row: the panel's setting $setting, toolbars $back (panel-posts.txt, ghost-4-row.png)"
   # "Switch to…" from its card, then back on Writer's screen: the keys are the document's (QA,
   # 1.81.12: the click gave the ghost sway's focus, the screen got it back on return, and
   # typing went nowhere). Read from sway's focus (a virtual keyboard types nothing into GTK
@@ -384,17 +400,8 @@ pkill -u writer -f carrel-writer-ghost; sleep 1
 
 # The panel's look and focus mode, followed by the open Writer (Austin, 1.81.8: Dark to Paper
 # changed Docs and Word, and Writer only at its next start). The page in the middle of the
-# screen: dark in Dark, light again in Paper; focus mode off brings the toolbars and takes the
-# ghost away, on hides them and brings it back.
-helper_says() {   # a function of the ghost's, run against the open Writer
-  su writer -c "HOME=$H XDG_RUNTIME_DIR=$XR python3 -I - /usr/lib/carrel/bin/carrel-writer-ghost $1" 2>/dev/null <<'PY'
-import importlib.machinery, importlib.util, sys
-loader = importlib.machinery.SourceFileLoader("ghost", sys.argv[1])
-g = importlib.util.module_from_spec(importlib.util.spec_from_loader("ghost", loader)); loader.exec_module(g)
-print(getattr(g, sys.argv[2])())
-PY
-}
-has_ghost() { asw "swaymsg -t get_tree" | grep -q '"app_id": "io.carrel.writer-ghost"' && echo yes || echo no; }
+# screen: dark in Dark, light again in Paper; focus mode off brings the toolbars, on hides them.
+# (The ghost no longer comes and goes with focus mode: AQ, checked above.)
 page="240x160+563+340"
 echo paper > /var/lib/carrel/look; sleep 3; shot live-0-paper
 echo dark > /var/lib/carrel/look; sleep 5; shot live-1-dark
@@ -413,12 +420,12 @@ echo paper > /var/lib/carrel/look; sleep 5
 (( p5 < 40 )) && ok "Dark chosen while Docs' screen showed: Writer's page dark when its screen shows ($p5% bright)" \
   || bad "Dark chosen while Docs' screen showed: Writer's page isn't dark ($p5% bright; live-5-dark-while-hidden.png)"
 echo off > /var/lib/carrel/focus; sleep 4
-off_bars=$(helper_says toolbars_showing); off_ghost=$(has_ghost); shot live-3-focus-off
+off_bars=$(bars); shot live-3-focus-off
 echo on > /var/lib/carrel/focus; sleep 5
-on_bars=$(helper_says toolbars_showing); on_ghost=$(has_ghost); shot live-4-focus-on
-if [[ $off_bars == True && $off_ghost == no && $on_bars == False && $on_ghost == yes ]]; then
-  ok "Writer follows the panel's focus mode while open (off: the toolbars and no ghost; on: no toolbars, the ghost back)"
-else bad "Writer didn't follow the panel's focus mode (off: toolbars $off_bars, ghost $off_ghost; on: toolbars $on_bars, ghost $on_ghost)"; fi
+on_bars=$(bars); shot live-4-focus-on
+if [[ $off_bars == True && $on_bars == False ]]; then
+  ok "Writer follows the panel's focus mode while open, its look changed too (off: the toolbars; on: none)"
+else bad "Writer didn't follow the panel's focus mode (off: toolbars $off_bars; on: toolbars $on_bars)"; fi
 
 # After a crash, with another screen showing (as on the 11" Air: LibreOffice's recovery window,
 # "soffice", opened behind Docs, and Writer never came up; 1.80 then moved it, and it

@@ -15,8 +15,8 @@ so /edit (in the control) is gone before it can draw and the minimal editor draw
      same /view?...&rm=minimal address docsGo hops to (query and #heading kept);
   2. filmed (the screen, 60 fps, ffmpeg x11grab): no frame with more than 20% of the page near white
      from the click until the document shows;
-  3. the ghost's "Focus mode" off: the tab goes to /edit and stays (the rule leaves it out);
-     on again: back in the minimal editor;
+  3. the ghost's "Focus mode" off: the panel's one setting is off (POST /api/look), the tab goes to
+     /edit and stays (the rule is out); on again: the setting on, back in the minimal editor;
   4. focus mode off from the panel, in the minimal editor: /edit, and it stays.
   5. a new document (QA, AP on 1.81.29): the home page's "Blank" link opens /document/u/0/create,
      whose page draws, then calls replaceState to /document/d/NEW/edit?tab=t.0 (as Docs does; no
@@ -24,6 +24,10 @@ so /edit (in the control) is gone before it can draw and the minimal editor draw
      html. Focus on: the create page is a document page (parts, focus mode) and lands in the minimal
      editor with no near-white frame; back goes to the home page, forward and a reload stay in the
      minimal editor. (Fails on 2.25: one filter on html, no hop.)
+  6. one focus mode everywhere (Austin, QA's AQ): the ghost on Docs' home page turns the panel's
+     setting off, and a document opened then has its menus (/edit); the ghost in that document turns
+     it on: the minimal editor, and the home page's ghost says on; the panel off: the document to
+     /edit, the home page's ghost off; the panel on: no page left in /edit. (Fails on 2.25: per tab.)
   The control (an older add-on, given as a folder) is filmed the same way first and only reported:
   whether this browser shows the white at all without the fix.
 Needs Playwright, Pillow, ffmpeg (x11grab) and openssl, under Xvfb:
@@ -43,7 +47,7 @@ DOC = "/document/d/1HaintBlueTestDocument0000000000000/"
 NEW = "/document/d/1HaintBlueNewDocument00000000000000/"
 CREATE = "/document/u/0/create?usp=docs_home&ths=true"
 state = {"look": "dark", "focus": True, "tour": "seen"}
-requests, worker_lines = [], []
+requests, worker_lines, posted = [], [], []
 fails = []
 
 
@@ -69,7 +73,10 @@ class Panel(http.server.BaseHTTPRequestHandler):
         try:
             d = json.loads(body or b"{}")
             if d.get("event") == "worker": worker_lines.append(d.get("line"))
-        except ValueError: pass
+        except ValueError: d = {}
+        if urllib.parse.urlparse(self.path).path == "/api/look":   # a ghost's Focus mode: the one setting (AQ)
+            if "focus" in d: state["focus"] = bool(d["focus"]); posted.append(d)
+            return self.answer({**state, "stamp": stamp(), "addon": "0", "ok": True})
         self.answer({"ok": True})
 
     def answer(self, d):
@@ -238,6 +245,40 @@ def new_document(page, box, name):
           f"   back: the home page ({back}); forward ({fwd}) and a reload ({page.url}): the minimal editor")
 
 
+def one_setting(ctx, page):
+    """6. One focus mode everywhere (QA, AQ)."""
+    ghost = lambda p: p.evaluate("(document.querySelector('button.haint-ghost') || {dataset: {}}).dataset.state || 'none'")
+    def flip(p):
+        p.click("button.haint-ghost"); p.wait_for_timeout(300)
+        p.click(".haint-menu [data-item=focus]")
+    state["focus"] = True
+    page.goto(HOME); page.wait_for_timeout(2500)
+    flip(page); page.wait_for_timeout(1500)
+    check(state["focus"] is False and ghost(page) == "off", f"6. the ghost on Docs' home page turns the panel's setting off ({state['focus']}, ghost {ghost(page)})")
+    doc = ctx.new_page()
+    doc.goto(f"https://docs.google.com{DOC}edit?usp=drive_web"); doc.wait_for_timeout(3500)
+    check(urllib.parse.urlparse(doc.url).path.endswith("/edit") and ghost(doc) == "off", f"   a document opened then has its menus: /edit, its ghost off ({doc.url}, {ghost(doc)})")
+    flip(doc)
+    try: doc.wait_for_url("**rm=minimal**", timeout=10000)
+    except Exception: pass
+    doc.wait_for_timeout(1500)
+    check(state["focus"] is True and "rm=minimal" in doc.url and ghost(page) == "focus",
+          f"   its ghost on: the setting on, the minimal editor, the home page's ghost on ({state['focus']}, {doc.url}, {ghost(page)})")
+    state["focus"] = False
+    try: doc.wait_for_url("**/edit**", timeout=10000)
+    except Exception: pass
+    doc.wait_for_timeout(2000)
+    check(urllib.parse.urlparse(doc.url).path.endswith("/edit") and ghost(page) == "off" and ghost(doc) == "off",
+          f"   the panel off: the document to /edit, every ghost off ({doc.url}, {ghost(page)}, {ghost(doc)})")
+    state["focus"] = True
+    try: doc.wait_for_url("**rm=minimal**", timeout=10000)
+    except Exception: pass
+    doc.wait_for_timeout(2000)
+    check("rm=minimal" in doc.url and ghost(page) == "focus" and ghost(doc) == "focus",
+          f"   the panel on: no page left in /edit, every ghost on ({doc.url}, {ghost(page)}, {ghost(doc)})")
+    doc.close()
+
+
 def run(name, ext_src, tmp, port, full):
     print(f"--- {name}", flush=True)
     state.update(look="dark", focus=True)
@@ -286,20 +327,21 @@ def run(name, ext_src, tmp, port, full):
             check(page.url == f"https://docs.google.com{DOC}view?usp=drive_web&rm=minimal#heading=h.test",
                   f"   and lands where docsGo goes, query and #heading kept ({page.url})")
             check(not white, f"2. no near-white frame from the click until the document shows ({len(white)})")
-            # 3. The ghost: focus mode off here (the toolbar back), then on again.
+            # 3. The ghost: focus mode off (the panel's one setting), then on again.
             page.click("button.haint-ghost"); page.wait_for_timeout(300)
             page.click(".haint-menu [data-item=focus]")
             try: page.wait_for_url("**/edit**", timeout=10000)
             except Exception: pass
             page.wait_for_timeout(3000)
-            check(urllib.parse.urlparse(page.url).path.endswith("/edit"), f"3. the ghost's focus mode off: /edit, and it stays ({page.url})")
+            check(urllib.parse.urlparse(page.url).path.endswith("/edit") and state["focus"] is False,
+                  f"3. the ghost's focus mode off: the panel's setting off ({state['focus']}), /edit, and it stays ({page.url})")
             page.wait_for_selector("button.haint-ghost", timeout=10000)
             page.click("button.haint-ghost"); page.wait_for_timeout(300)
             page.click(".haint-menu [data-item=focus]")
             try: page.wait_for_url("**rm=minimal**", timeout=10000)
             except Exception: pass
             page.wait_for_timeout(1500)
-            check("rm=minimal" in page.url, f"   on again: the minimal editor ({page.url})")
+            check("rm=minimal" in page.url and state["focus"] is True, f"   on again: the setting on ({state['focus']}), the minimal editor ({page.url})")
             # 4. Focus mode off from the panel.
             state["focus"] = False
             try: page.wait_for_url("**/edit**", timeout=10000)
@@ -307,6 +349,7 @@ def run(name, ext_src, tmp, port, full):
             page.wait_for_timeout(3000)
             check(urllib.parse.urlparse(page.url).path.endswith("/edit"), f"4. focus off from the panel: /edit, and it stays ({page.url})")
             new_document(page, box, name)
+            one_setting(ctx, page)
             print("  worker lines:", *[l for l in worker_lines if l and l.startswith(("docs redirect", "nav ", "probe"))][:16], sep="\n    ")
         ctx.close()
     return result

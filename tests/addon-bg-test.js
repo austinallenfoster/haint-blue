@@ -132,8 +132,8 @@ function ask(msg) {
 
 (async () => {
   const reply = await ask({ q: "look" });
-  check(reply && reply.look === "paper" && reply.focus === true && reply.toolbar === false,
-    `the look reply: look, focus and toolbar (${JSON.stringify(reply)})`);
+  check(reply && reply.look === "paper" && reply.focus === true && !("toolbar" in reply),
+    `the look reply: look and focus, no toolbar of a tab's own (one focus setting: AQ) (${JSON.stringify(reply)})`);
   check(reply && reply.tour === "new", "the look reply carries the panel's tour state (2.3 dropped it)");
   check(reply && reply.probe === true, "the look reply carries the keyholder's probe setting");
   // Every field look.js reads off the panel's settings (`last.<field>`) is in the reply.
@@ -326,24 +326,33 @@ function ask(msg) {
   }
 
   // Docs documents straight into the minimal editor while focus mode is on (QA, AD on 1.81.28): a
-  // session rule redirects /edit before it commits, to the address docsGo hops to; tabs with the
-  // toolbar shown are left out; the rule is in before a look answer or a look-changed note goes out.
+  // session rule redirects /edit before it commits, to the address docsGo hops to; the rule is in
+  // before a look answer or a look-changed note goes out. One focus setting (AQ): no tab left out;
+  // a ghost's switch writes the panel's setting and the rule follows before the page hears back.
   {
     const d5 = dnr(), sent5 = [], told5 = [], mine = [], local5 = store();
-    let panel = { look: "dark", focus: true, stamp: "dark/on" }, wait5 = [];
+    let panel = { look: "dark", focus: true, stamp: "dark/on" }, wait5 = [], slow = null;
     const fetch5 = (url, opts = {}) => {
       const u = new URL(url);
       if (opts.body) sent5.push(JSON.parse(opts.body));
+      if (u.pathname === "/api/look" && opts.method === "POST") {         // set_look: the setting, then its state
+        const b = JSON.parse(opts.body);
+        if ("focus" in b) panel = { ...panel, focus: !!b.focus, stamp: panel.look + "/" + (b.focus ? "on" : "off") };
+        const w = wait5; wait5 = []; for (const f of w) f();
+        return Promise.resolve({ json: () => Promise.resolve({ ...panel, ok: true }) });
+      }
       if (u.pathname !== "/api/look") return Promise.resolve({ ok: true, json: () => Promise.resolve({ ok: true }) });
-      const answer = () => ({ json: () => Promise.resolve({ ...panel }) });
+      const then = { ...panel }, answer = () => ({ json: () => Promise.resolve({ ...panel }) });
       if (u.searchParams.get("wait") === panel.stamp) return new Promise((ok) => wait5.push(() => ok(answer())));
+      // (slow: an ask answered later with the state as it was when it was sent)
+      if (slow) return new Promise((ok) => slow.push(() => ok({ json: () => Promise.resolve(then) })));
       return Promise.resolve(answer());
     };
     const on5 = {};
     const chrome5 = { ...chrome, declarativeNetRequest: d5, storage: { session: store(), local: local5 },
       scripting: { executeScript: async () => [], ...registry() },
       runtime: { ...chrome.runtime, onMessage: { addListener: (f) => mine.push(f) } },
-      tabs: { ...chrome.tabs, query: async () => [{ id: 7 }], onRemoved: { addListener: (f) => { on5.removed = f; } },
+      tabs: { ...chrome.tabs, query: async () => [{ id: 7 }, { id: 8 }], onRemoved: { addListener: (f) => { on5.removed = f; } },
               sendMessage: async (id, m) => { told5.push([id, m && m.q, d5.rules.size]); } } };
     vm.runInNewContext(src, { chrome: chrome5, fetch: fetch5, console, setTimeout, clearTimeout, URL, Date, JSON, Promise });
     const ask5 = (m, tab) => new Promise((ok) => { for (const f of mine) f(m, { tab: { id: tab } }, (v) => ok([v, d5.rules.size, [...d5.rules.values()]])); setTimeout(() => ok([undefined]), 500); });
@@ -363,19 +372,36 @@ function ask(msg) {
                        D + "d/1AbC-x_9/view?rm=minimal", D + "d/1AbC-x_9/view", "https://docs.google.com/spreadsheets/d/1AbC/edit", D + "d/1AbC-x_9/EDIT",
                        "https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fdocs.google.com%2Fdocument%2Fd%2Fx%2Fedit"])
       check(d5.route(url, 8) === null, `left alone: ${url.replace("https://", "")}`);
-    // The ghost: the toolbar back in tab 7. The page hears back only once tab 7 is out of the rule.
-    const [t5, , rulesAt] = await ask5({ q: "toolbar", show: true }, 7);
-    check(t5 && t5.ok && rulesAt.filter((r) => r.action.type === "redirect").every((r) => r.condition.excludedTabIds.join() === "7"),
-          `toolbar shown in tab 7: the page's answer comes after the rule leaves tab 7 out (${JSON.stringify(rulesAt.map((r) => r.condition.excludedTabIds))})`);
-    check(d5.route(D + "d/1AbC-x_9/edit", 7) === null && d5.route(D + "d/1AbC-x_9/edit", 8) !== null, "tab 7's /edit goes through; other tabs' still redirected");
-    await ask5({ q: "toolbar", show: true }, 8);
-    on5.removed(8);
+    check([...d5.rules.values()].every((r) => !r.condition.excludedTabIds && !r.condition.tabIds), "no tab of its own in the rules (one setting: AQ)");
+    // A ghost's Focus mode off in tab 7 (a Docs document): the panel's setting is written, the rule is
+    // out before tab 7 hears back, and the other app pages are told at once (QA, AQ).
+    told5.length = 0;
+    const [g5, gsize] = await ask5({ q: "focus", on: false }, 7);
     await new Promise((ok) => setTimeout(ok, 50));
-    check([...d5.rules.values()].filter((r) => r.action.type === "redirect").every((r) => r.condition.excludedTabIds.join() === "7"), "a closed tab is let go");
-    await ask5({ q: "toolbar", show: false }, 7);
-    check([...d5.rules.values()].every((r) => !r.condition.excludedTabIds) && d5.route(D + "d/1AbC-x_9/edit", 7) !== null, "focus mode back in tab 7: redirected again");
+    check(sent5.some((b) => JSON.stringify(b) === '{"focus":false}') && panel.focus === false,
+          `the ghost's switch writes the panel's setting: POST /api/look {focus: false} (${JSON.stringify(sent5.filter((b) => "focus" in b))})`);
+    check(g5 && g5.ok && g5.focus === false && gsize === 0, `and the page hears back only once the redirect is out (${JSON.stringify(g5)}, ${gsize} rules)`);
+    check(told5.some(([id, q, n]) => id === 8 && q === "look-changed" && n === 0) && !told5.some(([id]) => id === 7),
+          `the other pages are told at once, after the rule left (${JSON.stringify(told5)})`);
+    // An ask sent before that write, answered after it with the old state (focus on), mustn't put the
+    // redirect back or tell a page focus is on (QA, AQ: no page hops on an old state).
+    const [on5r, onSize] = await ask5({ q: "focus", on: true }, 7);
+    check(on5r && on5r.focus === true && onSize === 3, "the ghost's switch on: the redirect back in before the page hears back");
+    const queue = [];
+    slow = queue;
+    const late = ask5({ q: "look" }, 8);                                // sent with focus on
+    await new Promise((ok) => setTimeout(ok, 20));
+    slow = null;
+    await ask5({ q: "focus", on: false }, 7);                          // then written off
+    for (const f of queue) f();                                        // the old answer comes back now
+    const [lr, lsize] = await late;
+    await new Promise((ok) => setTimeout(ok, 20));
+    check(lr && lr.focus === false && lsize === 0 && d5.rules.size === 0,
+          `an answer sent before the write, back after it, changes nothing (${JSON.stringify(lr)}, ${lsize} rules)`);
     // Focus off from the panel: the rule leaves before any page is told the look changed.
+    await ask5({ q: "focus", on: true }, 7);                           // (on first, from a ghost)
     await new Promise((ok) => setTimeout(ok, 1200));                    // (the watch starts after a second)
+    told5.length = 0;
     panel = { look: "dark", focus: false, stamp: "dark/off" };
     const w = wait5; wait5 = []; for (const f of w) f();
     await new Promise((ok) => setTimeout(ok, 100));
@@ -391,14 +417,6 @@ function ask(msg) {
     d5.fail = null;
     const [, size8] = await ask5({ q: "look" }, 7);
     check(size8 === 3, "and in again at the next answer once Chrome takes it");
-    // A new worker (the old one stopped; session rules last): the tabs left out are kept.
-    await ask5({ q: "toolbar", show: true }, 4);
-    const mine2 = [];
-    vm.runInNewContext(src, { chrome: { ...chrome5, runtime: { ...chrome.runtime, onMessage: { addListener: (f) => mine2.push(f) } } },
-      fetch: fetch5, console, setTimeout, clearTimeout, URL, Date, JSON, Promise });
-    await new Promise((ok) => { for (const f of mine2) f({ q: "toolbar", show: true }, { tab: { id: 6 } }, ok); });
-    check([...d5.rules.values()].filter((r) => r.action.type === "redirect").every((r) => r.condition.excludedTabIds.join() === "4,6"),
-          `a new worker keeps the tabs the rule left out (${JSON.stringify([...d5.rules.values()].map((r) => r.condition.excludedTabIds))})`);
     // A browser restart or an add-on update (session rules gone): in from the last look at the start.
     const d6 = dnr(), local6 = store();
     await local6.set({ preLook: "dark/on" });

@@ -531,11 +531,6 @@ def follow_panel(proc, look, focus, helpers):
                 log(f"couldn't change focus mode: {e}")
                 time.sleep(2)
                 continue
-            ghost = helpers.get("ghost")
-            if focus and (ghost is None or ghost.poll() is not None):
-                helpers["ghost"] = start_ghost()
-            elif not focus and ghost is not None and ghost.poll() is None:
-                ghost.terminate()
 
 
 GTK_CSS = """/* Haint Blue: selections in Haint Blue (LibreOffice Writer, file dialogs). */
@@ -594,7 +589,8 @@ def main():
                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except OSError as e:
         log(f"no tab bar: {e}")
-    # Its ghost, bottom right, as in Docs and Word (in focus mode).
+    # Its ghost, bottom right, as in Docs and Word: always (it switches the panel's one focus
+    # setting, on or off: AQ); this follows the setting for Writer's bars, the ghost for itself.
     helpers = {"ghost": start_ghost()}
     # The panel's look and focus mode, followed while Writer runs (as Docs and Word do).
     threading.Thread(target=follow_panel, args=(proc, look, focus, helpers), daemon=True).start()
