@@ -15,8 +15,12 @@ move what stops being current there.
 ## Versions
 
 - `main`: **1.66** (official, on R2 `latest/`). Customers update from 1.7.
-- `test/next`: **1.81.30** (add-on 2.26), QA on 1.81.29 and Austin's 11" test (reports #12, #13; Dec 11).
-  CI: see "Next". **AP:** a new blank document commits at `/document/u/N/create` and Docs swaps in
+- `test/next`: **1.81.30** (add-on 2.26, **green**), QA on 1.81.29 and Austin's 11" test (reports
+  #12, #13; Dec 11). Haint Blue CI 48933248447 (every job, macapp too) and Look on the real apps
+  48933248486 on bce9c44, released as a test release; Writer lab 48935392377 green on e690c02 (a
+  test-only fix after bce9c44's run 48933248380: its row case left focus off, so the next case's ghost
+  was lifted, as it should be; run by hand, `[skip ci]` push). In CI, `docs-open-test.py` 1-6 all
+  passed (control 2.24 shows the white). **AP:** a new blank document commits at `/document/u/N/create` and Docs swaps in
   `/d/ID/edit` by history: look.js read the address once (one filter on html: report #1's bright
   blocks; no focus mode). Now `/create` is a Docs document page from its start (parts, the desk,
   `pre-doc`), bg.js tells the page when Docs swaps the address, and docsGo takes it to the minimal
@@ -66,8 +70,7 @@ Current facts only; each version's checks are in `docs/history.md`.
    8fd32d84: its own Mac app run 48625453995 never got a runner, but 1.81.26's CI macapp job ran
    that code green, screen `9-out-of-date`). `ops/r2-prune` reruns it (only with Austin's yes).
    Next time a shipped file changes, raise the version.
-1. **Next: 1.81.30's CI** (Haint Blue CI, Look on the real apps, Writer lab: Writer's ghost changed).
-   Then **Austin on the 11" with 1.81.30** (QA's checks):
+1. **Next: Austin on the 11" with 1.81.30** (CI green, ready to test; QA's checks):
    1. Dark + focus on: a new blank document from Docs' home page shows the dark desk, then the focus
       page (no menus, no bright blocks). Focus off: a new blank document has menus, all dark, no
       bright blocks.
