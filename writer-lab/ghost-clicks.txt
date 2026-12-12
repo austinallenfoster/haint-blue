@@ -1,0 +1,1 @@
+label beside: 96% at rest, 26% hovered; card: 14% open, 96% after a second click

@@ -1,0 +1,72 @@
+LibreOffice 26.8.3.1 680(Build:1)
+
+      (log: 
+(soffice:7816): dbind-WARNING **: 05:18:18.413: AT-SPI: Error retrieving accessibility bus address: org.freedesktop.DBus.Error.ServiceUnknown: The name org.a11y.Bus was not provided by any .service files
+
+(soffice:7826): dbind-WARNING **: 05:18:18.672: AT-SPI: Error retrieving accessibility bus add)
+      (log: 
+(soffice:7883): dbind-WARNING **: 05:18:52.821: AT-SPI: Error retrieving accessibility bus address: org.freedesktop.DBus.Error.ServiceUnknown: The name org.a11y.Bus was not provided by any .service files)
+      (log: 
+(soffice:7965): dbind-WARNING **: 05:19:27.542: AT-SPI: Error retrieving accessibility bus address: org.freedesktop.DBus.Error.ServiceUnknown: The name org.a11y.Bus was not provided by any .service files)
+ok    Scripting/MacroSecurityLevel = 3
+ok    Document/CreateBackup = True
+ok    AutoSave/Enabled = True
+ok    AutoSave/TimeIntervall = 2
+ok    AutoSave/UserAutoSaveEnabled = True
+ok    ExtensionSecurity/DisableExtensionInstallation = True
+ok    org.openoffice.Setup:Factory['com.sun.star.text.TextDocument']/ooSetupFactoryDefaultFilter = 'MS Word 2007 XML'
+ok    Misc/ShowTipOfTheDay = False
+ok    Misc/UseDocumentOOoLockFile = False
+ok    Misc/SymbolStyle = 'sifr_dark'
+ok    Appearance/ApplicationAppearance = 2
+ok    Appearance/UseOnlyWhiteDocBackground = False
+ok    Accessibility/IsAutomaticFontColor = True
+ok    Window/HorizontalRuler = True
+ok    org.openoffice.Office.Paths:NamedPath['Work']/WritePath = 'file:///home/writer/Writing'
+ok    org.openoffice.Office.Paths:NamedPath['Backup']/WritePath = 'file:///home/writer/Writing/Backups'
+ok    Writer's settings hold
+ok    focus-paper: Writer drew a window (254 colors)
+ok    regular-color: Writer drew a window (1651 colors)
+ok    regular-dark: Writer drew a window (723 colors)
+ok    Dark: the page is dark (10% bright)
+ok    Color: the page is light (100% bright; the check can tell)
+ok    Dark: text set in black shows light (33 per thousand lit in its line, 0 below)
+ok    sway running headless
+ok    The bar takes the top 22 px
+Backups
+Chapter One.odt
+Notes & Ideas.odt
+ok    One document: no tab bar
+ok    Two documents: Haint Blue's tab bar, across the top
+ok    Two documents: below the tab bar
+ok    Clicking a tab shows that document (Chapter One -> Notes & Ideas)
+ok    A tab's ✕ closes its document
+ok    Back to one document: tab bar gone
+ok    No start screen showed
+ok    Writer's ghost: bottom right on Writer's screen (18 px in, as in Docs and Word), the page keeps the focus
+ok    The panel's focus setting, live in Writer: the toolbars back, then away again
+ok    Writer's ghost stays with focus mode off (one ghost)
+ok    Hovering Writer's ghost: its label beside it at once (96% -> 26% bright)
+ok    Clicking it: the ink card above it; a second click closes it (14% / 96% bright)
+ok    Its Focus mode row, clicked: the panel's setting off (as the web ghosts), and Writer's toolbars back
+ok    Switch to… from the ghost, then back on Writer's screen: the keys are the document's (libreoffice-writer; with the card open: io.carrel.writer-ghost)
+ok    Writer's ghost starts in its corner: never in the middle (50 frames filmed)
+ok    Writer's ghost started while Docs showed stays on Writer's screen, in its corner there; a stray one goes back
+ok    Writer follows the panel's look while open: Paper 100%, Dark 10%, Paper again 100% bright
+ok    Dark chosen while Docs' screen showed: Writer's page dark when its screen shows (10% bright)
+ok    Writer follows the panel's focus mode while open, its look changed too (off: the toolbars; on: none)
+ok    After a crash, another screen showing: the recovery window opens on Writer's screen and stays (writer:22 soffice)
+ok    And the screen showing stays as it was
+ok    After a power cut (empty lock files): the document opens, editable, with no question
+ok    After a crash, Writer behind Docs: the shutdown leaves its recovery alone (0 s), offered again next start
+ok    Before a shutdown: the named document is saved with what was typed
+ok    Before a shutdown: the untitled document is saved into Writing (Untitled 2026-12-12 05.24.docx)
+ok    LibreOffice closed itself (status 0), before any SIGTERM
+ok    After a clean close: no document listed for recovery (the VM test's pattern)
+ok    After a clean close: no recovery window at the next start
+ok    Format-Character open at the shutdown: saved, and LibreOffice closed itself in 2 s (terminate True)
+ok    Save-As open at the shutdown: saved, and LibreOffice closed itself in 1 s (terminate True)
+ok    Control: after SIGTERM alone, the VM test's pattern finds the document listed for recovery
+ok    Control: SIGTERM alone still brings the recovery window (the check can tell)
+
+ALL WRITER CHECKS PASSED

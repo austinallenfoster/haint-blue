@@ -1,0 +1,1 @@
+frames 50, in the middle in 0, corner differs by 1280 px at the end

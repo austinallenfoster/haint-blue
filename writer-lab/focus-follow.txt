@@ -1,0 +1,1 @@
+toolbars: False, panel off True, panel on False; ghosts with focus off: 1

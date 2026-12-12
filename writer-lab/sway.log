@@ -1,0 +1,26 @@
+00:00:00.012 [ERROR] [wlr] [xwayland/server.c:455] Cannot find Xwayland binary "/usr/bin/Xwayland"
+00:00:00.012 [ERROR] [sway/server.c:466] Failed to start Xwayland
+2026-12-12 05:20:15 - [main.c:282] Found config * for output HEADLESS-1 ((null))
+00:01:50.920 [ERROR] [sway/ipc-server.c:205] IPC Client socket error, removing client
+00:01:50.922 [ERROR] [sway/ipc-server.c:205] IPC Client socket error, removing client
+00:02:20.286 [ERROR] [sway/ipc-server.c:205] IPC Client socket error, removing client
+00:02:53.610 [ERROR] [sway/ipc-server.c:205] IPC Client socket error, removing client
+00:02:53.896 [ERROR] [sway/ipc-server.c:205] IPC Client socket error, removing client
+00:03:15.256 [ERROR] [sway/ipc-server.c:205] IPC Client socket error, removing client
+00:03:40.356 [ERROR] [sway/ipc-server.c:205] IPC Client socket error, removing client
+00:03:42.354 [ERROR] [sway/ipc-server.c:205] IPC Client socket error, removing client
+00:03:42.354 [ERROR] [sway/ipc-server.c:205] IPC Client socket error, removing client
+00:03:42.354 [ERROR] [sway/ipc-server.c:205] IPC Client socket error, removing client
+00:03:46.521 [ERROR] [sway/ipc-server.c:205] IPC Client socket error, removing client
+00:03:50.780 [ERROR] [sway/ipc-server.c:205] IPC Client socket error, removing client
+00:04:08.050 [ERROR] [sway/ipc-server.c:205] IPC Client socket error, removing client
+00:04:09.643 [ERROR] [sway/ipc-server.c:205] IPC Client socket error, removing client
+00:04:14.049 [ERROR] [sway/ipc-server.c:205] IPC Client socket error, removing client
+00:04:51.108 [ERROR] [sway/ipc-server.c:205] IPC Client socket error, removing client
+00:04:54.552 [ERROR] [sway/ipc-server.c:205] IPC Client socket error, removing client
+00:05:15.402 [ERROR] [sway/ipc-server.c:205] IPC Client socket error, removing client
+00:05:19.081 [ERROR] [sway/ipc-server.c:205] IPC Client socket error, removing client
+00:05:34.281 [ERROR] [sway/ipc-server.c:205] IPC Client socket error, removing client
+00:05:38.567 [ERROR] [sway/ipc-server.c:205] IPC Client socket error, removing client
+00:05:39.408 [ERROR] [sway/ipc-server.c:205] IPC Client socket error, removing client
+00:05:39.408 [ERROR] [sway/ipc-server.c:205] IPC Client socket error, removing client

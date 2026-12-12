@@ -1,0 +1,61 @@
+05:20:22 no network space for Writer: unshare: unshare failed: Operation not permitted
+05:20:22 no network space for Writer: unshare: unshare failed: Operation not permitted
+05:20:22 starting Writer (look paper, focus on, NOT isolated)
+05:21:33 focus off (from the panel)
+05:21:36 focus on (from the panel)
+05:21:45 ghost: focus mode off (the ghost; the panel's setting)
+05:21:45 focus off (from the panel)
+05:21:48 focus on (from the panel)
+05:22:26 look dark (from the panel)
+05:22:31 look paper (from the panel)
+05:22:37 look dark (from the panel)
+05:22:45 look paper (from the panel)
+05:22:50 focus off (from the panel)
+05:22:54 focus on (from the panel)
+05:23:07 Writer ended (status 137)
+05:23:09 no network space for Writer: unshare: unshare failed: Operation not permitted
+05:23:09 no network space for Writer: unshare: unshare failed: Operation not permitted
+05:23:09 starting Writer (look paper, focus on, NOT isolated)
+05:23:26 no network space for Writer: unshare: unshare failed: Operation not permitted
+05:23:26 no network space for Writer: unshare: unshare failed: Operation not permitted
+05:23:26 starting Writer (look paper, focus on, NOT isolated)
+05:23:28 ghost: An older ghost (9572) was still here: it goes
+05:23:32 no network space for Writer: unshare: unshare failed: Operation not permitted
+05:23:32 no network space for Writer: unshare: unshare failed: Operation not permitted
+05:23:32 starting Writer (look paper, focus on, NOT isolated)
+05:23:33 ghost: An older ghost (9925) was still here: it goes
+05:23:56 Writer ended (status 137)
+05:23:58 no network space for Writer: unshare: unshare failed: Operation not permitted
+05:23:58 no network space for Writer: unshare: unshare failed: Operation not permitted
+05:23:58 starting Writer (look paper, focus on, NOT isolated)
+05:24:02 LibreOffice's document recovery is waiting (Writer reopened after a crash, nothing written since): left as it is for the next start
+05:24:02 Writer ended (status 255)
+05:24:06 no network space for Writer: unshare: unshare failed: Operation not permitted
+05:24:06 no network space for Writer: unshare: unshare failed: Operation not permitted
+05:24:06 starting Writer (look paper, focus on, NOT isolated)
+05:24:08 no network space for Writer: unshare: unshare failed: Operation not permitted
+05:24:08 no network space for Writer: unshare: unshare failed: Operation not permitted
+05:24:08 starting Writer (look paper, focus on, NOT isolated)
+05:24:09 ghost: An older ghost (10548) was still here: it goes
+05:24:25 closing for the shutdown: saved 1 document, 1 new one into Writing
+05:24:25 Writer ended (status 0)
+05:24:25 Writer closed for the shutdown: terminate True, exited after 0.7 s
+05:24:29 no network space for Writer: unshare: unshare failed: Operation not permitted
+05:24:29 no network space for Writer: unshare: unshare failed: Operation not permitted
+05:24:29 starting Writer (look paper, focus on, NOT isolated)
+05:25:06 closing for the shutdown: saved 1 document, 1 new one into Writing
+05:25:06 Writer ended (status 0)
+05:25:07 Writer closed for the shutdown: terminate True, after closing its dialogs, exited after 1.2 s
+05:25:10 no network space for Writer: unshare: unshare failed: Operation not permitted
+05:25:10 no network space for Writer: unshare: unshare failed: Operation not permitted
+05:25:10 starting Writer (look paper, focus on, NOT isolated)
+05:25:31 closing for the shutdown: saved 1 document, 1 new one into Writing
+05:25:31 Writer ended (status 0)
+05:25:31 Writer closed for the shutdown: terminate True, after closing its dialogs, exited after 0.9 s
+05:25:34 no network space for Writer: unshare: unshare failed: Operation not permitted
+05:25:34 no network space for Writer: unshare: unshare failed: Operation not permitted
+05:25:34 starting Writer (look paper, focus on, NOT isolated)
+05:25:50 Writer ended (status 255)
+05:25:54 no network space for Writer: unshare: unshare failed: Operation not permitted
+05:25:54 no network space for Writer: unshare: unshare failed: Operation not permitted
+05:25:54 starting Writer (look paper, focus on, NOT isolated)

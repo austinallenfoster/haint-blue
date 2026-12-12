@@ -1,0 +1,1 @@
+focus with the card open: io.carrel.writer-ghost; Switch to… went to: word; focus back on Writer's screen: libreoffice-writer

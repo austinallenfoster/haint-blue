@@ -1,0 +1,5 @@
+05:23:56 Writer ended (status 137)
+05:24:02 Writer ended (status 255)
+05:24:25 closing for the shutdown: saved 1 document, 1 new one into Writing
+05:24:25 Writer ended (status 0)
+05:24:25 Writer closed for the shutdown: terminate True, exited after 0.7 s

@@ -1,0 +1,3 @@
+soffice	LibreOffice 26.8 Document Recovery
+05:24:02 LibreOffice's document recovery is waiting (Writer reopened after a crash, nothing written since): left as it is for the next start
+close took 0 s, recovery windows left: 1, offered again next start: yes
