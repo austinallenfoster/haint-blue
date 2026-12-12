@@ -1,0 +1,36 @@
+Haint Blue 1.81.30 · Ubuntu 24.04 PC v2 (i440FX + PIIX, arch_caps fix, 1996) · kernel 6.12.121+deb13-amd64 · virtio-pci
+Sway and the screen (recorded start):
+  67.80 sway began
+  67.90 00:00:00.099 [DEBUG] Current CRTC: 36
+  67.90 00:00:00.100 [INFO] 1280x800 @ 74.994 Hz (preferred)
+  67.90 00:00:00.101 [DEBUG] Connector Virtual-1 (connected, needs CRTC): CRTC 36 (no change)
+  67.90 00:00:00.101 [INFO] connector Virtual-1: Requesting modeset
+  67.91 00:00:00.101 [DEBUG] mode: 1280x800@74994mHz (preferred)
+  67.91 00:00:00.109 [INFO] Startup background: /boot/grub/carrel/menu.png
+  67.91 00:00:00.109 [INFO] Startup cover: up to 90 seconds
+  67.91 00:00:00.109 [INFO] Startup picture: its first frame on Virtual-1 will be the cue (/run/user/1001/carrel-startup-shown)
+  67.95 00:00:00.154 [INFO] Startup picture on screen (presented): /run/user/1001/carrel-startup-shown
+  71.41 00:00:03.609 [INFO] Startup cover lifted (startup_cover off)
+The graphics driver (recorded start):
+Taking over the firmware's screen (recorded start):
+  2.27 kernel: Command line: BOOT_IMAGE=/boot/vmlinuz-6.12.121+deb13-amd64 root=UUID=c39db4e3-3517-446f-b292-f7237a0d9a3b ro console=tty0 console=ttyS0,
+  2.27 kernel: BIOS-provided physical RAM map:
+  2.27 kernel: BIOS-e820: [mem 0x0000000000000000-0x000000000009fbff] usable
+  2.27 kernel: BIOS-e820: [mem 0x000000000009fc00-0x000000000009ffff] reserved
+  2.27 kernel: BIOS-e820: [mem 0x00000000000f0000-0x00000000000fffff] reserved
+  2.27 kernel: BIOS-e820: [mem 0x0000000000100000-0x00000000bffd8fff] usable
+  2.27 kernel: BIOS-e820: [mem 0x00000000bffd9000-0x00000000bfffffff] reserved
+  2.27 kernel: BIOS-e820: [mem 0x00000000feffc000-0x00000000feffffff] reserved
+What the Haint Blue screen waited for (this start):
+  The time when unit became active or started is printed after the "@" character.
+  The time the unit took to start is printed after the "+" character.
+  greetd.service +22ms
+  └─plymouth-quit.service @2.458s +149ms
+    └─systemd-user-sessions.service @2.410s +29ms
+      └─network.target @2.339s
+        └─NetworkManager.service @2.099s +233ms
+          └─dbus.service @2.042s +47ms
+            └─basic.target @2.001s
+              └─sockets.target @2.001s
+                └─uuidd.socket @2.000s
+                  └─sysinit.target @1.996s

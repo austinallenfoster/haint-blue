@@ -1,0 +1,14 @@
+Dec 12 05:07:40 haintblue kernel: RETBleed: WARNING: Spectre v2 mitigation leaves CPU vulnerable to RETBleed attacks, data leaks possible!
+Dec 12 05:07:40 haintblue kernel: ata1.00: Model 'QEMU HARDDISK', rev '2.5+', applying quirks: bridgeok
+Dec 12 05:07:40 haintblue kernel: ata1.00: LPM support broken, forcing max_power
+Dec 12 05:07:40 haintblue kernel: ata1.00: LPM support broken, forcing max_power
+Dec 12 05:07:53 haintblue kernel: kauditd_printk_skb: 96 callbacks suppressed
+Dec 12 05:07:54 haintblue systemd[1]: mbpfan.service: Failed with result 'exit-code'.
+Dec 12 05:07:55 haintblue systemd[1]: mbpfan.service: Failed with result 'exit-code'.
+Dec 12 05:07:55 haintblue kernel: device-mapper: core: CONFIG_IMA_DISABLE_HTABLE is disabled. Duplicate IMA measurements will not be recorded in the IMA log.
+Dec 12 05:07:56 haintblue systemd[1]: mbpfan.service: Failed with result 'exit-code'.
+Dec 12 05:07:57 haintblue systemd[1]: mbpfan.service: Failed with result 'exit-code'.
+Dec 12 05:07:58 haintblue systemd[1]: mbpfan.service: Failed with result 'exit-code'.
+Dec 12 05:07:59 haintblue systemd[1]: mbpfan.service: Start request repeated too quickly.
+Dec 12 05:07:59 haintblue systemd[1]: mbpfan.service: Failed with result 'exit-code'.
+Dec 12 05:07:59 haintblue systemd[1]: Failed to start mbpfan.service - A fan manager daemon for MacBook Pro.
