@@ -4,6 +4,29 @@ What `STATUS.md` no longer carries, kept for when a detail matters: each version
 every check that verified it, and the research behind "Later" items. Newest first; `git log`
 has the rest. `STATUS.md` stays short and current; move lines here when they stop being.
 
+## 1.81.30 (2026-12-12), as STATUS.md had it
+
+- `test/next`: **1.81.30** (add-on 2.26, **green**), QA on 1.81.29 and Austin's 11" test (reports
+  #12, #13; Dec 11). Haint Blue CI 48933248447 (every job, macapp too) and Look on the real apps
+  48933248486 on bce9c44, released as a test release; Writer lab 48935392377 green on e690c02 (a
+  test-only fix after bce9c44's run 48933248380: its row case left focus off, so the next case's ghost
+  was lifted, as it should be; run by hand, `[skip ci]` push). In CI, `docs-open-test.py` 1-6 all
+  passed (control 2.24 shows the white). **AP:** a new blank document commits at `/document/u/N/create` and Docs swaps in
+  `/d/ID/edit` by history: look.js read the address once (one filter on html: report #1's bright
+  blocks; no focus mode). Now `/create` is a Docs document page from its start (parts, the desk,
+  `pre-doc`), bg.js tells the page when Docs swaps the address, and docsGo takes it to the minimal
+  editor with focus on (with focus off it is already right, no reload). **AQ (Austin's decision):
+  one focus mode everywhere:** every ghost (Docs' home page, documents, Word, Writer) always shows
+  and switches the panel's setting (POST /api/look); bg.js has the redirect follow before the page
+  hears back, tells the other pages, and the freshest panel answer wins; no `haintToolbar`,
+  `toolbarShown`, `excludedTabIds`; Writer's ghost writes the setting and carrel-writer (the one
+  owner of Writer's bars) follows; removes AM and AO. **H:** the keyholder's
+  `/var/lib/carrel/hover-test` (off/none/a) and `hover <docs|word> <mode>: …` journal lines.
+  Tests run here: `addon-bg-test.js`, `look-test.sh` (create-*, one-*, hover-*, updated cases; all
+  pass but the sign-in hop, which needs Google: this workspace's proxy blocks it, 2.25 the same),
+  `docs-open-test.py` 1-6 (5 and 6 fail on 2.25), `panel-look-test.py`, the Writer ghost's POST
+  against a stand-in panel. The Writer lab (`writer-lab.sh`) runs in CI only.
+
 ## 1.81.29 (2026-12-11), as STATUS.md had it
 
 - 1.81.29 (add-on 2.25, **green**), QA on 1.81.27/28 and the 11" probe (Dec 11). **AD's cause:**

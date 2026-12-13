@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-11 (1.81.30). Short and current: what's released, verified, open, waiting. A new
+Updated 2026-12-13 (1.81.31). Short and current: what's released, verified, open, waiting. A new
 session starts here (with `CLAUDE.md`, and `docs/ARCHITECTURE.md` for structural work). Older
 version notes, past checks and research: `docs/history.md`. Keep this file about 100 lines:
 move what stops being current there.
@@ -15,26 +15,27 @@ move what stops being current there.
 ## Versions
 
 - `main`: **1.66** (official, on R2 `latest/`). Customers update from 1.7.
-- `test/next`: **1.81.30** (add-on 2.26, **green**), QA on 1.81.29 and Austin's 11" test (reports
-  #12, #13; Dec 11). Haint Blue CI 48933248447 (every job, macapp too) and Look on the real apps
-  48933248486 on bce9c44, released as a test release; Writer lab 48935392377 green on e690c02 (a
-  test-only fix after bce9c44's run 48933248380: its row case left focus off, so the next case's ghost
-  was lifted, as it should be; run by hand, `[skip ci]` push). In CI, `docs-open-test.py` 1-6 all
-  passed (control 2.24 shows the white). **AP:** a new blank document commits at `/document/u/N/create` and Docs swaps in
-  `/d/ID/edit` by history: look.js read the address once (one filter on html: report #1's bright
-  blocks; no focus mode). Now `/create` is a Docs document page from its start (parts, the desk,
-  `pre-doc`), bg.js tells the page when Docs swaps the address, and docsGo takes it to the minimal
-  editor with focus on (with focus off it is already right, no reload). **AQ (Austin's decision):
-  one focus mode everywhere:** every ghost (Docs' home page, documents, Word, Writer) always shows
-  and switches the panel's setting (POST /api/look); bg.js has the redirect follow before the page
-  hears back, tells the other pages, and the freshest panel answer wins; no `haintToolbar`,
-  `toolbarShown`, `excludedTabIds`; Writer's ghost writes the setting and carrel-writer (the one
-  owner of Writer's bars) follows; removes AM and AO. **H:** the keyholder's
-  `/var/lib/carrel/hover-test` (off/none/a) and `hover <docs|word> <mode>: …` journal lines.
-  Tests run here: `addon-bg-test.js`, `look-test.sh` (create-*, one-*, hover-*, updated cases; all
-  pass but the sign-in hop, which needs Google: this workspace's proxy blocks it, 2.25 the same),
-  `docs-open-test.py` 1-6 (5 and 6 fail on 2.25), `panel-look-test.py`, the Writer ghost's POST
-  against a stand-in panel. The Writer lab (`writer-lab.sh`) runs in CI only.
+- `test/next`: **1.81.31** (add-on 2.27), pushed Dec 13: **out, still being tested** until CI is
+  green. QA's review of 1.81.30 and Austin's 11" run (Dec 13), one commit each:
+  **H** (71b1757): the hover mode follows the file. The panel's stamp ends `/hover-<mode>` while
+  the file sets it (`hoverSet`), so a change wakes bg.js's held ask; a home page in another mode
+  reloads once into it (sessionStorage guard: not again into the same mode within 30 s); an "off"
+  page still asks every 2 s for the mode only (QA's spec said nothing about this; without it a
+  sleeping worker could miss the change); a tag "Hover test: <mode>" top left while the file sets
+  it; one `hover <page> <mode>: page start | look …` line per page. **AS** (d427f70): a new
+  document the writer has typed/clicked in before Docs' swap stays at /edit in focus style (no hop)
+  until the setting changes; Docs types into its own same-origin frame, watched from the window's
+  blur (no focusin reaches the top page: tested); a `create tab N: swap <ms> ms after start,
+  hop|stayed (…)` worker line per new document. **AU** (2464170): carrel-writer restarts Writer's
+  ghost if it exited, once per 10 s, logged. **AX** (c7be6f3): home page row off says "Documents open
+  with menus". **AY** (b764aaa): docsGo ignores a second hop to the address it's already going to
+  (10 s), counted once. **AT**: not done (only if Austin sees the ghost covering something with
+  focus off).
+  Tests run here: `look-test.sh` (all but the sign-in hop: proxy), `docs-open-test.py` 1-7 (7 and
+  5's new lines fail on 2.26), `addon-bg-test.js`, `panel-look-test.py`, `writer-start-test.py`;
+  each new case checked failing on the old code. Writer lab runs in CI (carrel-writer changed).
+- 1.81.30 (add-on 2.26): AP, AQ, H's switch. Green (Haint Blue CI 48933248447, Look on the real
+  apps 48933248486, bce9c44; Writer lab 48935392377 on e690c02). Details: `docs/history.md`.
 - 1.81.29 (add-on 2.25): AD's redirect. Green (Haint Blue CI 48889386695, Look on the real apps
   48889386919, 8f5d248). **AD fixed on the 11"** (QA, Dec 11: one navigation per open, `light:
   none`, no white seen). Details: `docs/history.md`.
@@ -53,7 +54,8 @@ Current facts only; each version's checks are in `docs/history.md`.
   Writer's look and focus switches, no lag in Dark, Restart in Dark without a white flash.
   Seen, not yet checked on a Mac after its fix: one white frame opening a document from Docs'
   home page (R, 1.81.21); apps show their old look for a moment after a look change or a restart in Dark (J).
-  Older: hover lag on Docs' home page (H: the measuring is in 1.81.30).
+  Older: hover lag on Docs' home page (H: measuring since 1.81.30; the first run measured "a" only,
+  the page never changed mode: fixed in 1.81.31).
 - CI on every push to `test/next`: static, both VMs (fresh; update from 1.4), both installer
   routes, real Docs and Word signed out (`look-real.py`, `look-tabs.py` on Austin's test
   document, `look-film.py`: the look's first frames at 60 fps), the add-on across an update, the Writer lab
@@ -70,21 +72,22 @@ Current facts only; each version's checks are in `docs/history.md`.
    8fd32d84: its own Mac app run 48625453995 never got a runner, but 1.81.26's CI macapp job ran
    that code green, screen `9-out-of-date`). `ops/r2-prune` reruns it (only with Austin's yes).
    Next time a shipped file changes, raise the version.
-1. **Next: Austin on the 11" with 1.81.30** (CI green, ready to test; QA's checks):
-   1. Dark + focus on: a new blank document from Docs' home page shows the dark desk, then the focus
-      page (no menus, no bright blocks). Focus off: a new blank document has menus, all dark, no
-      bright blocks.
-   2. Ghost off in a document -> the panel says off, Word and Writer show menus. Panel on -> every
-      ghost says on. The same from the ghost on Docs' home page and from Word's and Writer's ghosts.
-   3. Hover test (terminal, keyholder): `echo off | sudo tee /var/lib/carrel/hover-test` (then
-      `none`, then `a`; `sudo rm` it after). On Docs' home page, reload after each change, hover down
-      the list at the same pace; then Word's home page. Which feel smooth, and a journal photo:
-      `sudo journalctl -b -u carrel-panel -o cat | grep 'hover '`. Reading (QA): off lags -> Docs/
-      Chromium (then Debian's changelog for 156.0.8078.79 -> .149, compositor/Skia/filter items
-      only); off and none smooth, a lags -> the filter (then D behind the same switch); none lags,
-      off smooth -> our other home-page CSS/script. Each line ends with the page's look (`html`,
-      `parts`, `none`): Word's home page is one filter on html unless a frame over 300x300 is there.
-   4. Within 3 min of the restart: `sudo journalctl -b -u carrel-panel -o cat | grep 'look add-on'` photo.
+1. **Next: CI on 1.81.31, then Austin on the 11"** (QA's checks):
+   1. Hover test (terminal, keyholder): `echo off | sudo tee /var/lib/carrel/hover-test`, then `none`,
+      then `a`; no reload needed now: Docs' home page reloads itself within ~2 s and the tag at the top
+      left says the mode (photo it with each run). Hover down the list at the same pace each time;
+      then Word's home page. `sudo rm` the file after (the tag goes). Journal photo:
+      `sudo journalctl -b -u carrel-panel -o cat | grep 'hover '`: each page's `page start` line names
+      the mode it ran. QA's reading: off lags -> Docs/Chromium; off and none smooth, a lags -> the
+      filter (then D); none lags, off smooth -> our other home-page CSS/script. Mode-a data so far (Dec
+      13): Docs home p50 ~260-550 ms pointerover->paint, raf p95 up to 250 ms, little LoAF (paint/
+      raster/compositing); Word home p50 40-72 ms, also `look html`: the filter alone doesn't explain H.
+   2. A new document from Docs' home page with focus on: start typing at once; it should stay (menus
+      hidden, no reload). Without typing: the minimal editor as before. Journal: `grep 'create tab'`.
+   3. Focus on with a document open: one hop (`grep 'nav tab'`: no ERR_ABORTED before it).
+   4. Docs' home page ghost, focus off: the row says "Documents open with menus".
+   5. Still from 1.81.30's list: Dark + focus on/off new blank documents (no bright blocks); every
+      ghost and the panel agree on focus.
    Not verified anywhere yet: Docs' templates (do they go through /create?). A docs.google.com page
    that turns into a document's address by history is replaced into one either way.
 2. **The white from another origin into a document (V): answered by 1.81.23's film, for QA.**
