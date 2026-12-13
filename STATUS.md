@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-13 (1.81.31). What's released, verified, open, waiting: current facts only.
+Updated 2026-12-13 (1.81.32). What's released, verified, open, waiting: current facts only.
 **Hard cap: 80 lines.** A version gets 3 lines here (what, CI run ids, what's left for Austin);
 the per-item detail lives in its commits, and the previous version's block moves to
 `docs/history.md` when the next one lands. Lasting lessons go in the right `CLAUDE.md`.
@@ -8,10 +8,10 @@ the per-item detail lives in its commits, and the previous version's block moves
 ## Versions
 
 - `main`: **1.66** (official, on R2 `latest/`). Customers update from 1.7.
-- `test/next`: **1.81.31** (add-on 2.27, **green**): QA on 1.81.30: H (hover mode follows the file),
-  AS, AU, AX, AY, one commit each; AT not done (only if Austin sees the ghost covering something
-  with focus off). CI: Haint Blue 49123196693, Look 49123196709 (f245cc2); Writer lab 49125384466 (a80d388).
-- 1.81.30 (AP, AQ, H's switch) and 1.81.29 (AD fixed on the 11"): `docs/history.md`.
+- `test/next`: **1.81.32** (add-on 2.28, **CI pending**): QA on 1.81.31: H-D (hover mode "b": Docs'
+  home page's look in small parts), AZ (no ghost restarts without sway's rules), BA (report journal order).
+  CI: (pending).
+- 1.81.31 (H's readings settled: the filter on html), 1.81.30, 1.81.29: `docs/history.md`.
 - Stay on 1.81.x until 2.0; Austin decides when `main` gets it.
 
 ## Verified (current facts; per-version checks in `docs/history.md`)
@@ -29,18 +29,16 @@ the per-item detail lives in its commits, and the previous version's block moves
 
 0. **R2 stays free (10 GB):** `tools/r2-prune.sh` keeps this build, newest final (1.66), `latest/`.
    Older .dmgs say "out of date". `ops/r2-prune` reruns it only with Austin's yes.
-1. **Next: QA's review of 1.81.31 + Austin on the 11"** (update from the panel, restart):
-   1. Hover test (keyholder terminal): `echo off | sudo tee /var/lib/carrel/hover-test`, then
-      `none`, then `a`; Docs' home page reloads itself (~2 s), tag top left names the mode (photo
-      each). Same hover pace each time; then Word's home. `sudo rm` the file after. Journal:
-      `sudo journalctl -b -u carrel-panel -o cat | grep 'hover '`. Reading: off lags → Docs/Chromium;
-      off+none smooth, a lags → the filter (then D); none lags, off smooth → our home-page CSS/JS.
-      Mode-a so far: Docs home p50 ~260–550 ms, Word 40–72 ms: the filter alone doesn't explain H.
-   2. New document from Docs' home, focus on, type at once: stays, no reload (`grep 'create tab'`).
-   3. Focus on with a document open: one hop (`grep 'nav tab'`, no ERR_ABORTED before it).
-   4. Docs home ghost, focus off: row says "Documents open with menus".
-   5. From 1.81.30: Dark + focus on/off new blank documents (no bright blocks); ghosts and panel agree.
-   Unverified anywhere: do Docs' templates go through /create?
+1. **Next: QA's review of 1.81.32 + Austin on the 11"** (update from the panel, restart):
+   1. Hover test "b" (keyholder terminal): `echo a | sudo tee /var/lib/carrel/hover-test`, hover Docs'
+      home page's rows, then `echo b | …`, same pace (tag names the mode; photo each, Paper and Dark:
+      the look must match "a"). Journal: `sudo journalctl -b -u carrel-panel -o cat | grep 'hover '`;
+      "b" lines end `look fine N parts F fills K bare | passes P p50 x max y` (bare > 0: parts of the
+      page shown without the look; passes: our own cost). Austin picks a or b; `sudo rm` the file after.
+   2. AZ: after an update, before restarting, Writer's log says "no ghost until the restart" once.
+   3. BA: a report's journal lines in time order.
+   Verified in CI only (stand-in home page, software GL): b's pixels = a's (0.000% at rest; 0.019% where
+   rows overlap the stand-in's own sticky header). Real Docs' home DOM never seen by a test.
 2. **V (white from another origin into a document): QA's call, nothing built.** Real clicks show
    no white; Google's post-sign-in redirects (no user activation) remain. Evidence: `docs/history.md`
    (1.81.31 block) and `assets/paper-ext/CLAUDE.md`.
@@ -49,9 +47,13 @@ the per-item detail lives in its commits, and the previous version's block moves
    on switch. Plan: patch Haint Blue's sway (`tools/sway/`) to cover uncommitted views in the
    look's colour until each commits (≤~300 ms), same after a start; film in CI, then the 11".
    Source references: `docs/history.md` (1.81.31 block).
-5. **Plans only (tell Austin first):** D (on hold until H's readings); Control-click as right-click (#6).
+5. **Plans only (tell Austin first):** D (on hold: H was our filter, "b" is the answer to try first);
+   Control-click as right-click (#6). Finding for QA (1.81.32): the look's filter on a transparent part
+   thins edges (blue's alpha doesn't follow the source's, then cut by it again): document pages' and
+   Word's parts may draw text edges lighter than one filter would; b's part filters don't.
 6. **Cleanup version before 2.0 (not now):** remove the keyholder's probe and H's hover switch
-   (panel `hover_mode`, `HOVER_LINES`; look.js `startHover`, `leaveAlone`); decide on nav lines and
+   (panel `hover_mode`, `HOVER_LINES`; look.js `startHover`, `leaveAlone`; "b"'s `fine*` unless it
+   becomes the home page's look); decide on nav lines and
    the start-of-page probe; trim notes; no renames; keep why-comments. Then QA, then Austin's okay
    to merge 2.0 to `main` (full CI green on that commit).
 7. **Watch:** Writer pipe stall (fixed 1.81.17); Docs error banners from the Gemini block; first-run

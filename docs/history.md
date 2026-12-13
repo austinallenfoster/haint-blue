@@ -4,6 +4,17 @@ What `STATUS.md` no longer carries, kept for when a detail matters: each version
 every check that verified it, and the research behind "Later" items. Newest first; `git log`
 has the rest. `STATUS.md` stays short and current; move lines here when they stop being.
 
+## 1.81.31 (2026-12-13): QA on 1.81.31 (Austin's 11", reports #17–20)
+
+- 1.81.31 (add-on 2.27, green: Haint Blue 49123196693, Look 49123196709, f245cc2; Writer lab
+  49125384466, a80d388): H (hover mode follows the file), AS, AU, AX, AY. QA: AS, AY, AU, AT pass on the
+  11"; AX, AQ no report, taken as passed.
+- H settled on the 11": Docs' home page p50 40–64 ms (p95 ≤ 96) in "off" and "none", 240–480 (p95 up
+  to 544, rAF p95 167) in "a": our url() filter on html. Word's home page, same filter, stays smooth.
+  Mechanism verified in Chromium's source (1.81.32): every url() filter moves pixels
+  (FilterOperations::HasFilterThatMovesPixels: REFERENCE), so viz redraws the whole filtered pass for
+  any change in it (SurfaceAggregator in_pixel_moving_filter_pass, DirectRenderer::ExpandDamageForPixelMovingFilters).
+
 ## 1.81.31 (2026-12-13), as STATUS.md had it (full text, before the Dec 13 trim)
 
 ### Versions
