@@ -8,9 +8,9 @@ the per-item detail lives in its commits, and the previous version's block moves
 ## Versions
 
 - `main`: **1.66** (official, on R2 `latest/`). Customers update from 1.7.
-- `test/next`: **1.81.33** (add-on 2.29, CI pending): QA on 1.81.32: item 1 (split lines), BE (rows
+- `test/next`: **1.81.33** (add-on 2.29, **green**): QA on 1.81.32: item 1 (split lines), BE (rows
   tried whole; split boxes' hover/selected colours read live; ::before/::after filtered alone), BB
-  (attribute changes), BF (subtree passes, idle 10 s fallback, BC). CI: (filled in after the run).
+  (attribute changes), BF (subtree passes, idle 10 s fallback, BC). CI: Haint Blue 49157498137, Look 49157498103 (703dd06; Writer lab not triggered).
 - 1.81.32 (H-D: "b" first cut), 1.81.31, 1.81.30: `docs/history.md`.
 - Stay on 1.81.x until 2.0; Austin decides when `main` gets it.
 
