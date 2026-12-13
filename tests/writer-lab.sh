@@ -353,9 +353,11 @@ kill "$STUB" 2>/dev/null; pkill -f "wlrctl pointer"
 # Since 1.81.31 carrel-writer starts it again itself when it exits (QA, AU): carrel-writer is held
 # (SIGSTOP) while the ghost is ended and the frame before is taken, then let go on film, so what's
 # filmed is that restart, the way a ghost comes back on a Mac.
-CW=$(pgrep -u writer -f "carrel-writer$" | head -n 1)
+# (carrel-writer itself: python3's own line; sh -c's and dbus-launch's end the same way.)
+CW=$(pgrep -u writer -f "^python3 -I .*/carrel-writer$" | head -n 1)
 kill -STOP "$CW"
 pkill -u writer -f carrel-writer-ghost; sleep 2
+pgrep -u writer -f carrel-writer-ghost >/dev/null && bad "A ghost still runs with carrel-writer held (pid ${CW:-none}): the first frames can't be filmed"
 read -r wx wy ww wh < <(asw "swaymsg -t get_workspaces" | python3 -c '
 import json, sys
 r = next(w["rect"] for w in json.load(sys.stdin) if w["focused"]); print(r["x"], r["y"], r["width"], r["height"])')
