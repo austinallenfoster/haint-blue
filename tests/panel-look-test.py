@@ -125,14 +125,14 @@ s = p.look_status()
 check(s["hover"] == "a" and s["hoverSet"] is False, "no hover-test file: a, not set")
 base = s["stamp"]
 stamps = {base}
-for text, want, is_set in (("off\n", "off", True), ("None", "none", True), ("a", "a", True), ("loud", "a", False)):
+for text, want, is_set in (("off\n", "off", True), ("None", "none", True), ("a", "a", True), ("b", "b", True), ("loud", "a", False)):
     hf.write_text(text)
     s = p.look_status()
     check(s["hover"] == want and s["hoverSet"] is is_set, f"hover-test {text.strip()!r}: {want}, set {is_set}")
     stamps.add(s["stamp"])
 # The stamp names the mode while the file sets it (QA on 1.81.30: the pages heard of a change only
-# at a reload that may not have happened): off, none and a set apart, junk the same as no file.
-check(len(stamps) == 4 and s["stamp"] == base, f"the stamp changes with the hover-test file ({sorted(stamps)})")
+# at a reload that may not have happened): off, none, a and b set apart, junk the same as no file.
+check(len(stamps) == 5 and s["stamp"] == base, f"the stamp changes with the hover-test file ({sorted(stamps)})")
 hf.write_text("off")
 st = p.look_stamp()
 t0 = time.monotonic()
@@ -154,6 +154,9 @@ with contextlib.redirect_stderr(err):
     c = p.addon_note({"event": "hover", "version": "2.26", "line": "nav tab 1: something else"})
 check(a == {"ok": True} and b == c == {"ok": False} and err.getvalue().strip() == "carrel-panel: look add-on 2.26 " + line,
       f"a hover line in the journal as look.js sends it; anything else refused ({err.getvalue().strip()})")
+with contextlib.redirect_stderr(io.StringIO()):
+    a = p.addon_note({"event": "hover", "version": "2.28", "line": "hover docs b: page start | look fine 40 parts 3 fills 0 bare | passes 1 p50 6 max 6"})
+check(a == {"ok": True}, "a hover line from mode b (QA, H-D)")
 p.HOVER_LINES = 599
 with contextlib.redirect_stderr(io.StringIO()):
     a = p.addon_note({"event": "hover", "version": "2.26", "line": line})

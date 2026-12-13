@@ -23,6 +23,10 @@
   document pages hold their body back (no body, nothing contentful: Blink holds the first frame, as
   on the 11"); with a body at once the ghost draws and the white never shows. 2.24 is the control.
   Locally the browser needs `--no-proxy-server` (in the test) to reach the stand-in.
+- `home-look-test.py` (CI: `look-real.yml`; Xvfb, Playwright): Docs' home page in the hover test's "b"
+  (QA, H-D) on a stand-in like Docs' own (fixed bar, grey band, sticky header, rows, pop-up): the same
+  pixels as "a" (Paper, Dark; still, scrolled, hovered), small parts, the hover lines. Locally:
+  `HAINT_CHROME=/usr/bin/google-chrome xvfb-run -a -s "-screen 0 1280x900x24" python3 tests/home-look-test.py OUT`.
 - `addon-bg-test.js` (node): the add-on's real `bg.js` with a stand-in browser API: what it
   hands the page. `look-test.sh` fakes those replies, so a field `bg.js` drops passes it.
 - `writer-lab.sh` (CI, Debian 13 container, sway headless): crashes Writer with another

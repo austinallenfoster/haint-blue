@@ -76,19 +76,21 @@
   // invert(0.88) then hue-rotate(180deg) (Filter Effects' own formulas, worked out once): the
   // gray ramp becomes light ink (#d1d1d1) on a dark page (#1f1f1f), and Haint Blue stays Haint
   // Blue with its lightness turned over (links a soft Haint Blue, a selection a deep one).
+  // The looks' matrices (feColorMatrix rows), shared by the filters below and the colours worked
+  // out from them (the hover test's "b", the probe).
+  const M_GRAY = [0.1959, 0.6591, 0.0665, 0, 0.0784, 0.1959, 0.6591, 0.0665, 0, 0.0784, 0.1959, 0.6591, 0.0665, 0, 0.0784, 0, 0, 0, 1, 0];
+  const M_BLUE = [0.1351, 0.4544, 0.0459, 0, 0.0745, 0.1251, 0.4207, 0.0425, 0, 0.2902, 0.1167, 0.3927, 0.0396, 0, 0.3686, -2, -2, 4, 0, 0];
+  const M_DARK = [0.4362, -1.0868, -0.1094, 0, 0.88, -0.3238, -0.3268, -0.1094, 0, 0.88, -0.3238, -1.0868, 0.6506, 0, 0.88, 0, 0, 0, 1, 0];
   const filters = svgEl("svg", { "aria-hidden": "true", style: "position:absolute;width:0;height:0;overflow:hidden" });
   for (const id of ["haint-paper", "haint-dark"]) {
     const flt = svgEl("filter", { id, "color-interpolation-filters": "sRGB", filterUnits: "userSpaceOnUse",
                                   x: "-100", y: "-100", width: "8000", height: "6000" }, filters);
-    svgEl("feColorMatrix", { in: "SourceGraphic", type: "matrix", result: "gray", values:
-      "0.1959 0.6591 0.0665 0 0.0784  0.1959 0.6591 0.0665 0 0.0784  0.1959 0.6591 0.0665 0 0.0784  0 0 0 1 0" }, flt);
-    svgEl("feColorMatrix", { in: "SourceGraphic", type: "matrix", result: "blue", values:
-      "0.1351 0.4544 0.0459 0 0.0745  0.1251 0.4207 0.0425 0 0.2902  0.1167 0.3927 0.0396 0 0.3686  -2 -2 4 0 0" }, flt);
+    svgEl("feColorMatrix", { in: "SourceGraphic", type: "matrix", result: "gray", values: M_GRAY.join(" ") }, flt);
+    svgEl("feColorMatrix", { in: "SourceGraphic", type: "matrix", result: "blue", values: M_BLUE.join(" ") }, flt);
     svgEl("feComposite", { in: "blue", in2: "gray", operator: "over", result: "both" }, flt);
     svgEl("feComposite", { in: "both", in2: "SourceGraphic", operator: "in", result: "paper" }, flt);
     if (id === "haint-dark") {
-      svgEl("feColorMatrix", { in: "paper", type: "matrix", values:
-        "0.4362 -1.0868 -0.1094 0 0.88  -0.3238 -0.3268 -0.1094 0 0.88  -0.3238 -1.0868 0.6506 0 0.88  0 0 0 1 0" }, flt);
+      svgEl("feColorMatrix", { in: "paper", type: "matrix", values: M_DARK.join(" ") }, flt);
     }
   }
 
@@ -224,6 +226,266 @@
   // next check): Docs drew its own grey there first, the margin went desk → Docs' grey → desk
   // (1.81.23's film: 49 frames of #242424 in Dark). Same value in both: no order to win.
   const DOCS_DESK_CSS = `.kix-appview-editor, #docs-editor, #docs-editor-container { background: ${DESK} !important; }`;
+  // H-D, the hover test's "b" on Docs' home page (QA on 1.81.31; temporary, out with the test):
+  // the same look as "a" without one filter over the window. Chromium counts every url() filter as
+  // moving pixels (cc FilterOperations::HasFilterThatMovesPixels: REFERENCE, crbug.com/523538), and
+  // viz then redraws the whole filtered pass for any change inside it (SurfaceAggregator's
+  // in_pixel_moving_filter_pass, DirectRenderer::ExpandDamageForPixelMovingFilters): with the
+  // filter on html, a row's hover re-filtered the whole window (QA, H: p50 240–480 ms on the 11",
+  // 40–64 without it). CSS's filter functions don't count as moving pixels but can't draw this
+  // look: its blue is mixed in by how blue a colour is (alpha 4B − 2R − 2G), a product of two
+  // linear terms, and chained CSS functions only ever give piecewise-linear colours.
+  // So "b" filters small parts. From body down, an element takes the filter when its box is small
+  // (FINE_AREA of the window) or its own paint can't be parted from its children's (text, a
+  // picture, a border...), and filtering it moves nothing: nothing inside is placed against
+  // something outside (fixed, or absolute with its containing block outside: a filter becomes
+  // their containing block) or stacked against something outside (a z-index with no stacking
+  // context between: a filter is one). Anything else is split: its own background colour is given
+  // as the look shows it (fineColour: the filters' maths), and its children are looked at the same
+  // way. A row's hover then re-filters about that row. A fixed or sticky bar with no z-index is
+  // lifted when a part that was in the page's flow comes after it (filtered, that part now stacks in
+  // the bar's layer, after it: it would scroll over the bar).
+  // A part is filtered on its own, then put over what's behind it, where "a" filters everything at
+  // once: the same only where the part is opaque. So each part's filter first puts it over the
+  // colour behind it (the backgrounds around it, as the page gave them: feFlood), then the look's
+  // maths, then cuts it back to its shape: what's painted at all, for a part in the page's flow
+  // (text edges, a translucent hover then come out exactly as "a" draws them over that colour), or
+  // its own alpha, for one placed over other things (fixed, absolute, sticky: its edges and shadow
+  // over whatever is there: the maths on its own colours, at its own alpha). (The look's own filter on a transparent part thins every edge: its
+  // blue's alpha doesn't follow the source's, and the last step cuts by the source's alpha again,
+  // so a half-covered pixel comes out a quarter covered: the 1.81.31 test, text edges 184 for 135.)
+  // Marks: data-haint-fine ("<colour>s" or "<colour>a": filtered; only the outermost: a mark
+  // inside one would filter twice), data-haint-fill (a background given directly), both indexes into
+  // fineColours, and data-haint-flift. Their filters and colours sit in fineStyle and the filters'
+  // svg, one per look, so a look change needs no pass. One owner: finePass writes all of them.
+  const FINE_AREA = 1 / 8;
+  const FINE_SKIP = /^(SCRIPT|STYLE|LINK|META|NOSCRIPT|TEMPLATE|TITLE|BASE)$/i;
+  const FINE_LEAF = /^(IMG|CANVAS|VIDEO|IFRAME|EMBED|OBJECT|INPUT|TEXTAREA|SELECT|HR|PROGRESS|METER|svg)$/i;
+  const fineStyle = document.createElement("style");
+  const fineColours = [], fineIndex = new Map(), fineOrig = new WeakMap();
+  let fineMarks = { fine: new Map(), fill: new Map(), lift: new Set() };
+  let fineWatch = null, fineFrame = 0, fineDue = false, fineDirty = true, fineLast = -1e9;
+  let fineStats = "", fineTimes = [];
+  // A computed colour as [r, g, b, a] (0..255, alpha 0..1); null for one in another form (a colour
+  // space): not given directly, its element is filtered whole when it can be.
+  function rgbaOf(c) {
+    const m = /^rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?\)$/.exec(c || "");
+    if (m) return [+m[1], +m[2], +m[3], m[4] === undefined ? 1 : +m[4]];
+    return c === "transparent" ? [0, 0, 0, 0] : null;
+  }
+  const over = (c, u) => [0, 1, 2].map((i) => c[i] * c[3] + u[i] * (1 - c[3])).concat(1);
+  // An opaque colour as the look's filter shows it (feColorMatrix on sRGB 0..1, clamped; the blue
+  // over the gray; Dark's step after): the same maths as the filters above.
+  function fineColour(rgb, look) {
+    const mat = (m, v) => [0, 1, 2, 3].map((r) => m[r * 5] * v[0] + m[r * 5 + 1] * v[1] + m[r * 5 + 2] * v[2] + m[r * 5 + 3] * v[3] + m[r * 5 + 4]);
+    const cl = (x) => Math.min(1, Math.max(0, x));
+    let v = [rgb[0] / 255, rgb[1] / 255, rgb[2] / 255, 1];
+    const g = mat(M_GRAY, v).map(cl), b = mat(M_BLUE, v).map(cl), a = b[3];
+    v = [0, 1, 2].map((i) => b[i] * a + g[i] * (1 - a)).concat(1);
+    if (look === "dark") v = mat(M_DARK, v).map(cl);
+    return "#" + v.slice(0, 3).map((x) => Math.round(x * 255).toString(16).padStart(2, "0")).join("");
+  }
+  // An element's own paint: "none", "bg" (a background colour alone: given directly when split) or
+  // "other" (what only the filter shows). Its pseudo-elements only when deep (about to be split).
+  function fineOwn(e, cs, bg, deep) {
+    if (FINE_LEAF.test(e.tagName) || cs.display === "list-item") return "other";
+    for (const n of e.childNodes) if (n.nodeType === 3 && /\S/.test(n.data)) return "other";
+    if (!bg || cs.backgroundImage !== "none" || cs.boxShadow !== "none") return "other";
+    for (const s of ["Top", "Right", "Bottom", "Left"]) {
+      const st = cs["border" + s + "Style"], col = rgbaOf(cs["border" + s + "Color"]);
+      if (parseFloat(cs["border" + s + "Width"]) > 0 && st !== "none" && st !== "hidden" && (!col || col[3] > 0)) return "other";
+    }
+    if (cs.outlineStyle !== "none" && parseFloat(cs.outlineWidth) > 0) return "other";
+    if ((/auto|scroll/.test(cs.overflowY) && e.scrollHeight > e.clientHeight) || (/auto|scroll/.test(cs.overflowX) && e.scrollWidth > e.clientWidth)) return "other";
+    if (deep) for (const p of ["::before", "::after"]) {
+      const k = getComputedStyle(e, p).content;
+      if (k && k !== "none" && k !== "normal") return "other";
+    }
+    return bg[3] > 0 ? "bg" : "none";
+  }
+  // Its own background colour, as the page gave it: a split element shows ours, so the colour read
+  // before ours is kept while its class and style stay the same (else ours comes off to read it).
+  function fineBg(e, cs) {
+    const sig = (e.getAttribute("class") || "") + "\n" + (e.getAttribute("style") || "");
+    let o = fineOrig.get(e);
+    if (o && o.sig === sig && e.hasAttribute("data-haint-fill")) return o.bg;
+    if (e.hasAttribute("data-haint-fill")) e.removeAttribute("data-haint-fill");   // (put back by fineApply)
+    o = { sig, bg: rgbaOf(cs.backgroundColor) };
+    fineOrig.set(e, o);
+    return o.bg;
+  }
+  const ours = (f) => /haint-(paper|dark|f-)/.test(f);
+  // Flags up from an element: 1 an absolute box, 2 a fixed one, 4 a z-index, each not yet held by a
+  // containing block or stacking context inside it.
+  function fineVisit(e, under, out, vw, flexParent) {
+    if (FINE_SKIP.test(e.tagName)) return 0;
+    const cs = getComputedStyle(e);
+    if (cs.display === "none") return 0;
+    const pos = cs.position, isBox = cs.display !== "contents";
+    const z = e.hasAttribute("data-haint-flift") ? "auto" : cs.zIndex;           // (not our lift)
+    const filt = cs.filter !== "none" && !ours(cs.filter);                     // (not our look)
+    const cbFix = cs.transform !== "none" || cs.perspective !== "none" || filt || cs.backdropFilter !== "none"
+      || /paint|layout|strict|content/.test(cs.contain) || /transform|perspective|filter/.test(cs.willChange);
+    const cbAbs = pos !== "static" || cbFix;
+    const zSet = z !== "auto" && (pos !== "static" || flexParent);
+    const ctx = cbFix || (zSet) || pos === "fixed" || pos === "sticky" || parseFloat(cs.opacity) < 1
+      || cs.isolation === "isolate" || cs.mixBlendMode !== "normal" || cs.clipPath !== "none" || cs.maskImage !== "none"
+      || /opacity/.test(cs.willChange);
+    const bg = isBox ? fineBg(e, cs) : [0, 0, 0, 0];
+    const kidUnder = bg && bg[3] > 0 ? over(bg, under) : under;
+    const start = [out.fine.length, out.fill.length, out.lift.length];   // (out.flow follows out.fine)
+    const flexKids = /flex|grid/.test(cs.display);
+    let flags = 0;
+    if (!FINE_LEAF.test(e.tagName)) for (const c of e.children) flags |= fineVisit(c, kidUnder, out, vw, flexKids);
+    const unsafe = ((flags & 1) && !cbAbs) || ((flags & 2) && !cbFix) || ((flags & 4) && !ctx);
+    if (isBox) {
+      const r = e.getBoundingClientRect(), area = r.width * r.height;
+      let own = fineOwn(e, cs, bg, false);
+      let whole = area > 0 && !unsafe && (area <= FINE_AREA * vw || own === "other" || !e.firstElementChild);
+      if (!whole && area > 0 && !unsafe && fineOwn(e, cs, bg, true) === "other") whole = true;
+      if (whole) {
+        out.fine.length = out.flow.length = start[0]; out.fill.length = start[1]; out.lift.length = start[2];
+        out.fine.push([e, under, /fixed|absolute|sticky/.test(pos) ? "a" : "s"]);
+        out.flow.push(pos === "static" && !ctx);
+      } else {
+        if (own === "other" && area > 0) out.bare++;        // (shown without the look: logged)
+        if (bg && bg[3] > 0) out.fill.push([e, over(bg, under)]);
+      }
+      if ((pos === "fixed" || pos === "sticky") && z === "auto") out.lift.push([e, out.fine.length]);
+    }
+    let up = 0;
+    if (pos === "absolute" || ((flags & 1) && !cbAbs)) up |= 1;
+    if (pos === "fixed" || ((flags & 2) && !cbFix)) up |= 2;
+    if ((zSet && z !== "0") || ((flags & 4) && !ctx)) up |= 4;
+    return up;
+  }
+  // A colour's index; a new one gets its rules and its parts' filters (each look, each cut).
+  function fineIdx(c) {
+    const key = c.slice(0, 3).map(Math.round).join(",");
+    if (!fineIndex.has(key)) {
+      const i = fineColours.length, col = c.slice(0, 3).map(Math.round);
+      fineIndex.set(key, i);
+      fineColours.push(col);
+      for (const look of ["paper", "dark"]) for (const cut of ["s", "a"]) fineFilter(look, i, col, cut);
+      fineStyle.textContent = fineColours.map((cc, j) => ["paper", "dark"].map((look) => {
+        const h = `html[data-haint-look="${look}"]`;
+        return `${h}[data-haint-fill="${j}"], ${h} [data-haint-fill="${j}"]:not([data-haint-fine] *) { background-color: ${fineColour(cc, look)} !important; }`
+          + ["s", "a"].map((cut) => `\n${h} [data-haint-fine="${j}${cut}"]:not([data-haint-fine] *) { filter: url(#haint-f-${look}-${j}${cut}) !important; }`).join("");
+      }).join("\n")).join("\n");
+    }
+    return String(fineIndex.get(key));
+  }
+  // A part's filter (in the look's svg). "s", a part in the page's flow: over the colour behind it,
+  // the look's maths, cut to what's painted (any alpha at all: a step). "a", one placed over other
+  // things: the look's maths on its own colours, at its own alpha (exact over any backdrop wherever
+  // the look is linear, all but the blue's edge: its shadow over rows, say).
+  function fineFilter(look, i, col, cut) {
+    const flt = svgEl("filter", { id: `haint-f-${look}-${i}${cut}`, "color-interpolation-filters": "sRGB", filterUnits: "userSpaceOnUse",
+                                  x: "-100", y: "-100", width: "8000", height: "6000" }, filters);
+    if (cut === "s") {
+      svgEl("feFlood", { "flood-color": `rgb(${col.join(",")})`, result: "back" }, flt);
+      svgEl("feComposite", { in: "SourceGraphic", in2: "back", operator: "over", result: "src" }, flt);
+    }
+    const src = cut === "s" ? "src" : "SourceGraphic";
+    // (The gray opaque, so the blue's mix comes out whole and the cut alone sets the alpha.)
+    svgEl("feColorMatrix", { in: src, type: "matrix", result: "gray", values: M_GRAY.slice(0, 15).concat([0, 0, 0, 0, 1]).join(" ") }, flt);
+    svgEl("feColorMatrix", { in: src, type: "matrix", result: "blue", values: M_BLUE.join(" ") }, flt);
+    svgEl("feComposite", { in: "blue", in2: "gray", operator: "over", result: "look" }, flt);
+    if (look === "dark") svgEl("feColorMatrix", { in: "look", type: "matrix", result: "look", values: M_DARK.join(" ") }, flt);
+    if (cut === "s") {
+      const ct = svgEl("feComponentTransfer", { in: "SourceGraphic", result: "shape" }, flt);
+      svgEl("feFuncA", { type: "discrete", tableValues: "0" + " 1".repeat(255) }, ct);
+    }
+    svgEl("feComposite", { in: "look", in2: cut === "s" ? "shape" : "SourceGraphic", operator: "in" }, flt);
+  }
+  function finePass() {
+    const body = document.body, html = document.documentElement;
+    if (!body) return;
+    const t0 = performance.now();
+    const out = { fine: [], flow: [], fill: [], lift: [], bare: 0 };
+    // The window's colour: html's background, else body's (which then fills the window), else white.
+    const hb = fineBg(html, getComputedStyle(html)) || [255, 255, 255, 1];
+    const bcs = getComputedStyle(body), bb = fineBg(body, bcs) || [255, 255, 255, 1];
+    const white = [255, 255, 255, 1];
+    const canvas = hb[3] > 0 ? over(hb, white) : bb[3] > 0 ? over(bb, white) : white;
+    out.fill.push([html, canvas]);
+    const bodyCol = hb[3] > 0 && bb[3] > 0 ? over(bb, canvas) : canvas;
+    out.fill.push([body, bodyCol]);
+    const flexKids = /flex|grid/.test(bcs.display);
+    for (const c of body.children) fineVisit(c, bodyCol, out, innerWidth * innerHeight, flexKids);
+    fineApply(out);
+    fineDirty = false; fineLast = performance.now();
+    fineStats = out.fine.length + " parts " + out.fill.length + " fills " + out.bare + " bare";
+    if (fineTimes.length < 500) fineTimes.push(fineLast - t0);
+  }
+  function fineApply(out) {
+    const fine = new Map(), fill = new Map();
+    // A bar is lifted only when a part from the page's flow comes after it.
+    const lift = new Set(out.lift.filter(([e, k]) => out.flow.indexOf(true, k) >= 0).map(([e]) => e));
+    for (const [e, c] of out.fill) fill.set(e, fineIdx(c));
+    for (const [e, u, cut] of out.fine) fine.set(e, fineIdx(u) + cut);
+    for (const e of fineMarks.fine.keys()) if (!fine.has(e)) e.removeAttribute("data-haint-fine");
+    for (const [e, v] of fine) if (e.getAttribute("data-haint-fine") !== v) e.setAttribute("data-haint-fine", v);
+    for (const e of fineMarks.fill.keys()) if (!fill.has(e)) e.removeAttribute("data-haint-fill");
+    for (const [e, i] of fill) if (e.getAttribute("data-haint-fill") !== i) e.setAttribute("data-haint-fill", i);
+    for (const e of fineMarks.lift) if (!lift.has(e)) e.removeAttribute("data-haint-flift");
+    for (const e of lift) if (!e.hasAttribute("data-haint-flift")) e.setAttribute("data-haint-flift", "");
+    fineMarks = { fine, fill, lift };
+  }
+  // A change inside a filtered part is that part's own (its filter covers it), unless something
+  // placed against the window or a box outside came in: then, and for any change elsewhere, a pass
+  // before the next frame (an observer runs before it), at most one a frame (as watchParts).
+  function fineNeeds(recs) {
+    for (const r of recs) {
+      const t = r.target.nodeType === 1 ? r.target : r.target.parentElement;
+      if (!t || !t.closest("[data-haint-fine]")) return true;
+      for (const n of r.addedNodes) {
+        if (n.nodeType !== 1) continue;
+        for (const x of [n, ...n.querySelectorAll("*")].slice(0, 64)) {
+          if (/fixed|absolute/.test(getComputedStyle(x).position)) return true;
+        }
+      }
+    }
+    return false;
+  }
+  function fineWatchOn() {
+    if (fineWatch || !document.body) return;
+    fineWatch = new MutationObserver((recs) => {
+      if (!fineNeeds(recs)) return;
+      if (fineFrame) { fineDue = true; return; }
+      finePass();
+      fineFrame = requestAnimationFrame(fineFrameDone);
+    });
+    fineWatch.observe(document.body, { childList: true, subtree: true });
+    window.addEventListener("resize", () => { fineDirty = true; });
+  }
+  function fineFrameDone() {
+    fineFrame = 0;
+    if (!fineDue) return;
+    fineDue = false;
+    finePass();
+    fineFrame = requestAnimationFrame(fineFrameDone);
+  }
+  // The look's style for "b" (paint, each answer: a pass when something changed, else every 10 s,
+  // for sizes that changed with nothing added: pictures loading, a class).
+  function fineCss(look) {
+    if (document.body) {
+      put(fineStyle, true);
+      fineWatchOn();
+      // (The pre-paint file steps aside first: html and body read in its colour were given the
+      // look twice, Dark's grey turned light. The same task as the style: no frame between.)
+      mark(look);
+      if (fineDirty || performance.now() - fineLast > 10000) finePass();
+    }
+    // (The parts' filters are in fineStyle: data-haint-fine names lookKind's "fine".)
+    return `[data-haint-flift] { z-index: 1 !important; } /* data-haint-fine */`;
+  }
+  // For the hover lines: the parts and the passes' times since the last line.
+  function fineInfo() {
+    const t = fineTimes.slice().sort((x, y) => x - y);
+    fineTimes = [];
+    return fineStats + " | passes " + t.length + (t.length ? " p50 " + Math.round(t[Math.floor(t.length / 2)]) + " max " + Math.round(t[t.length - 1]) : "");
+  }
   // Docs' document page: html and body's colour, from look.js's mark on, has one owner, this
   // style (bg: the desk when the page is or is going to the minimal editor, else the look's
   // white); focus mode's style takes it from --haint-page. 2.18 set the look's white here and
@@ -243,6 +505,8 @@
     // the page's own and takes no filter, so in Dark it showed white under the page.)
     // (The hover test's "none" on Docs' home page: as now, without the look's filter there: QA, H.)
     if (DOCS_HOME && hoverMode === "none") return "";
+    // (Its "b": small parts, no filter over the window: QA, H-D.)
+    if (DOCS_HOME && hoverMode === "b") return fineCss(look);
     const whole = `html { filter: ${v} !important; }` + (LOOK_WHITE[look] ? ` html { min-height: 100vh !important; }` : "");
     // Never Word's frame handling on a Docs page: a big frame there (Share, a file picker) made
     // the part holding it go unfiltered, bright in Dark (QA, 1.81.14; since add-on 2.7).
@@ -957,7 +1221,7 @@
   // H, the hover-lag baseline on Docs' home page (QA on 1.81.29; the keyholder's
   // /var/lib/carrel/hover-test, read by the panel; temporary: out in the cleanup version before
   // 2.0). "off": this page left alone (no look, no no-AI or tidy style, no ghost or tour; it asks
-  // only for the test's mode), only the measuring; "none": as now without the look's filter; "a": as now. On Docs'
+  // only for the test's mode), only the measuring; "none": as now without the look's filter; "a": as now; "b": the look in small parts (fineCss). On Docs'
   // home page and Word's, while the pointer moved in the last 5 s, one line per 5 s (30 a page at
   // most), numbers only: frame intervals (rAF), pointerover/mouseover durations from input to the
   // next paint (Event Timing, 16 ms and over), long animation frames (style+layout vs scripts;
@@ -966,7 +1230,7 @@
   const HOVER_PAGE = !TOP ? null : DOCS_HOME ? "docs"
     : WORD_TOP && HOST === "word.cloud.microsoft" && /^\/?$/.test(PATH) ? "word" : null;
   let hoverMode = null, alone = false, hoverTagEl = null;
-  const hoverOf = (s) => (["off", "none", "a"].includes(s.hover) ? s.hover : "a");
+  const hoverOf = (s) => (["off", "none", "a", "b"].includes(s.hover) ? s.hover : "a");
   // "off" on Docs' home page: the look and everything of ours off. The page still asks every 2 s
   // (a message to bg.js, nothing on the page) for the test's mode only, so a change of the file
   // reaches it even if the browser's worker slept (QA on 1.81.30).
@@ -1012,7 +1276,8 @@
       try { hoverTagEl.showPopover && hoverTagEl.showPopover(); } catch (e) { /* a plain fixed tag */ }
     }
   }
-  const lookKind = () => (alone || !lookStyle.isConnected ? "none" : /html \{ filter/.test(lookStyle.textContent) ? "html"
+  const lookKind = () => (alone || !lookStyle.isConnected ? "none" : /data-haint-fine/.test(lookStyle.textContent) ? "fine " + fineInfo()
+    : /html \{ filter/.test(lookStyle.textContent) ? "html"
     : /filter:/.test(lookStyle.textContent) ? "parts" : "none");
   // One line as each home page starts, before any pointer movement: which mode it runs, which look.
   function hoverStartLine() {
@@ -1160,9 +1425,7 @@
     // The look's filters as numbers (the feColorMatrix steps above, on sRGB 0..1; opaque colours).
     const mat = (m, v) => [0, 1, 2, 3].map((r) => m[r * 5] * v[0] + m[r * 5 + 1] * v[1] + m[r * 5 + 2] * v[2] + m[r * 5 + 4]);
     const clamp = (x) => Math.min(1, Math.max(0, x));
-    const GRAY = [0.1959, 0.6591, 0.0665, 0, 0.0784, 0.1959, 0.6591, 0.0665, 0, 0.0784, 0.1959, 0.6591, 0.0665, 0, 0.0784, 0, 0, 0, 1, 0];
-    const BLUE = [0.1351, 0.4544, 0.0459, 0, 0.0745, 0.1251, 0.4207, 0.0425, 0, 0.2902, 0.1167, 0.3927, 0.0396, 0, 0.3686, -2, -2, 4, 0, 0];
-    const DARK = [0.4362, -1.0868, -0.1094, 0, 0.88, -0.3238, -0.3268, -0.1094, 0, 0.88, -0.3238, -1.0868, 0.6506, 0, 0.88, 0, 0, 0, 1, 0];
+    const GRAY = M_GRAY, BLUE = M_BLUE, DARK = M_DARK;
     function shown(rgb, filter) {
       let v = rgb.map((x) => x / 255);
       if (filter) {

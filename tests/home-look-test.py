@@ -1,0 +1,277 @@
+"""Docs' home page in the hover test's mode "b" (QA, H-D on 1.81.31): the same look as "a" without
+one filter over the window.
+
+On a stand-in Docs home page over local HTTPS (as docs-open-test.py: `--host-resolver-rules`, no
+Google), built like Docs' own: a fixed bar with a z-index, a grey template band, a sticky list header
+without one, rows with a light blue hover and a translucent one, blue links, pictures, a pop-up menu
+and a round fixed button. For each mode the page loads fresh (the panel stand-in says the mode, the
+tag names it), then:
+  1. still pictures, Paper and Dark, at the top, scrolled (the bars over the rows), and a row hovered:
+     "b" draws the same pixels as "a": at most a twentieth of a percent differ by more than a few
+     levels (where the page draws one part over another: its rows' text over its own sticky header);
+  2. "b" puts no filter on html, every filtered part is small (an eighth of the window at most), the
+     band's grey is given directly, and the sticky header without a z-index is lifted;
+  3. the hover lines reach the panel: "hover docs b: … look fine …".
+Fails before H-D ("b" was taken as "a": one filter on html). How long a hover takes here (software
+GL) is printed for each mode, for reading only. The 11" is the real check.
+Needs Playwright and Pillow, under Xvfb:
+    xvfb-run -a -s "-screen 0 1280x900x24" python3 tests/home-look-test.py OUTDIR
+(HAINT_CHROME=/path/to/chrome to use another browser than Playwright's.)
+"""
+import http.server, json, os, shutil, ssl, subprocess, sys, tempfile, threading, time, urllib.parse
+from pathlib import Path
+from PIL import Image, ImageChops
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parent.parent
+OUT = Path(sys.argv[1] if len(sys.argv) > 1 else "home-look"); OUT.mkdir(parents=True, exist_ok=True)
+PANEL_PORT, W, H = 8099, 1100, 800
+HOME = "https://docs.google.com/document/u/0/"
+LEVEL, SHARE = 8, 0.0005                # at most SHARE of the pixels differ by more than LEVEL
+state = {"look": "paper", "focus": False, "tour": "seen", "hover": "a", "hoverSet": True}
+hover_lines = []
+fails = []
+
+
+def check(ok, what):
+    print(("ok    " if ok else "FAIL  ") + what, flush=True)
+    if not ok: fails.append(what)
+
+
+def stamp():
+    return f"{state['look']}/{state['focus']}/hover-{state['hover']}"
+
+
+class Panel(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+        if "wait" in q:
+            end = time.monotonic() + 25
+            while stamp() == q["wait"][0] and time.monotonic() < end: time.sleep(0.05)
+        self.answer({**state, "stamp": stamp(), "addon": "0"})
+
+    def do_POST(self):
+        body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        try:
+            d = json.loads(body or b"{}")
+            if d.get("event") == "hover": hover_lines.append(d.get("line"))
+        except ValueError: pass
+        self.answer({"ok": True})
+
+    def answer(self, d):
+        b = json.dumps(d).encode()
+        self.send_response(200); self.send_header("Content-Type", "application/json")
+        try:
+            self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
+        except OSError: pass
+
+    def log_message(self, *a): pass
+
+
+PIC = ("data:image/svg+xml," + urllib.parse.quote(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="52"><rect width="40" height="52" fill="#fff"/>'
+    '<rect x="6" y="8" width="28" height="4" fill="#4285f4"/><rect x="6" y="16" width="20" height="3" fill="#9aa0a6"/>'
+    '<rect x="6" y="24" width="24" height="12" fill="#e8f0fe"/><circle cx="30" cy="44" r="5" fill="#ea4335"/></svg>'))
+def rows(more):
+  return "\n".join(
+    f'<div class="row{" sel" if i == 3 else " soft" if i == 5 else ""}"><img class="pic" src="{PIC}" alt="">'
+    f'<span class="title">{"Chapter " + str(i + 1) + " notes" if i % 3 else "A letter to the editor, " + str(i)}</span>'
+    f'<span class="owner">{"me" if i % 2 else "<a href=#>Lauren</a>"}</span><span class="date">Dec {i % 28 + 1}, 2026</span>'
+    + ('<button class="more" aria-label="More">⋮</button>' if more else '') + '</div>' for i in range(40))
+TILES = "\n".join(f'<div class="tile"><div class="paper"><div class="line" style="background:{c}"></div></div><div class="name">{n}</div></div>'
+                  for n, c in (("Blank", "#4285f4"), ("Letter", "#34a853"), ("Résumé", "#fbbc04"), ("Project", "#ea4335"), ("Notes", "#1a73e8")))
+def home_page(plain):
+  # (plain: rows in the page's flow, no button placed in them: the sticky header is then lifted.)
+  ROWS = rows(not plain)
+  return f"""<!doctype html><html><head><title>Google Docs</title><style>
+body {{ margin: 0; font: 14px Arial, sans-serif; color: #3c4043; background: #fff; }}
+header {{ position: fixed; top: 0; left: 0; right: 0; height: 64px; background: #fff; display: flex; align-items: center;
+  padding: 0 16px; box-shadow: 0 1px 2px rgba(60,64,67,.3); z-index: 3; }}
+.logo {{ width: 40px; height: 40px; border-radius: 4px; background: #4285f4; }}
+.app {{ margin-left: 8px; font-size: 22px; color: #5f6368; }}
+.search {{ margin-left: 40px; flex: 1; max-width: 640px; height: 46px; border-radius: 8px; background: #f1f3f4;
+  color: #5f6368; display: flex; align-items: center; padding-left: 16px; }}
+.avatar {{ margin-left: auto; width: 32px; height: 32px; border-radius: 50%; background: #1a73e8; color: #fff; text-align: center; line-height: 32px; }}
+main {{ padding-top: 64px; }}
+.band {{ background: #f1f3f4; padding: 16px 0 24px; }}
+.band .inner, .list {{ width: 880px; margin: 0 auto; }}
+.band h2 {{ font-size: 16px; font-weight: 400; color: #202124; margin: 0 0 12px; }}
+.tiles {{ display: flex; gap: 16px; }}
+.tile .paper {{ width: 144px; height: 186px; background: #fff; border: 1px solid #dadce0; border-radius: 4px; position: relative; }}
+.tile:hover .paper {{ border-color: #8ab4f8; }}
+.tile .line {{ position: absolute; left: 24px; right: 24px; top: 30px; height: 6px; }}
+.tile .name {{ margin-top: 8px; color: #202124; }}
+.listhead {{ position: sticky; top: 64px; background: #fff; height: 56px; display: flex; align-items: center;
+  border-bottom: 1px solid #dadce0; color: #202124; font-weight: 500; }}
+.row {{ position: {"static" if plain else "relative"}; display: flex; align-items: center; height: 52px; padding: 0 12px; border-radius: 26px; }}
+.row:hover {{ background: #f1f3f4; }}
+.row.sel {{ background: #e8f0fe; }}
+.row.soft {{ background: rgba(26,115,232,.12); }}
+.pic {{ width: 20px; height: 26px; margin-right: 16px; }}
+.title {{ flex: 1; color: #202124; }}
+.owner {{ width: 140px; }} .owner a {{ color: #1a73e8; }}
+.date {{ width: 140px; color: #5f6368; }}
+.more {{ position: absolute; right: 8px; width: 32px; height: 32px; border: 0; border-radius: 50%; background: transparent; color: #5f6368; }}
+.row:hover .more {{ background: #e8eaed; }}
+.menu {{ position: absolute; top: 380px; left: 660px; width: 200px; background: #fff; border-radius: 4px; z-index: 2000;
+  box-shadow: 0 2px 6px rgba(60,64,67,.35); padding: 8px 0; }}
+.menu div {{ padding: 8px 16px; }} .menu .on {{ background: #e8f0fe; color: #174ea6; }}
+.fab {{ position: fixed; right: 96px; bottom: 32px; width: 56px; height: 56px; border-radius: 50%; background: #c2e7ff; z-index: 5; }}
+</style></head><body>
+<header><div class="logo"></div><span class="app">Docs</span><div class="search">Search</div><div class="avatar">A</div></header>
+<main><section class="band"><div class="inner"><h2>Start a new document</h2><div class="tiles">{TILES}</div></div></section>
+<section class="list"><div class="listhead">Recent documents</div>{ROWS}</section></main>
+<div class="menu"><div>Rename</div><div class="on">Remove</div><div>Open in new tab</div></div>
+<div class="fab"></div>
+</body></html>"""
+
+
+class Docs(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        path = urllib.parse.urlparse(self.path).path
+        b = home_page(path.startswith("/document/u/1")).encode() if path.startswith(("/document/u/0", "/document/u/1")) else b""
+        self.send_response(200 if b else 404); self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
+
+    def log_message(self, *a): pass
+
+
+def serve(handler, port, tls=None):
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", port), handler)
+    srv.daemon_threads = True
+    if tls: srv.socket = tls.wrap_socket(srv.socket, server_side=True)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv
+
+
+def addon(dest):
+    shutil.copytree(ROOT / "assets/paper-ext", dest)
+    for f in dest.rglob("*"):
+        if f.suffix in (".js", ".json"): f.write_text(f.read_text().replace("@@PORT@@", str(PANEL_PORT)))
+    (dest / "CLAUDE.md").unlink(missing_ok=True)
+    return dest
+
+
+def settle(page, look):
+    state["look"] = look
+    page.wait_for_function(f"document.documentElement.getAttribute('data-haint-look') === '{look}'", timeout=15000)
+    page.wait_for_timeout(1200)
+
+
+def shoot(page, mode, look, name):
+    f = OUT / f"{mode}-{look}-{name}.png"
+    page.screenshot(path=str(f))
+    return f
+
+
+def diff(fa, fb):
+    a, b = Image.open(fa).convert("RGB"), Image.open(fb).convert("RGB")
+    d = ImageChops.difference(a, b).convert("L")   # (luma of the difference: a few levels at text edges)
+    d.paste(0, (0, 0, 160, 32))                        # (the tag names the mode: "a" or "b")
+    hist = d.histogram()
+    over = sum(hist[LEVEL + 1:]) / (a.width * a.height)
+    worst = max(i for i, n in enumerate(hist) if n) if any(hist) else 0
+    d.point(lambda x: 255 if x > LEVEL else 0).save(OUT / (fa.stem.replace("a-", "diff-", 1) + ".png"))
+    return over, worst
+
+
+STRUCTURE = """() => {
+  const vw = innerWidth * innerHeight, f = (e) => getComputedStyle(e).filter;
+  const parts = [...document.querySelectorAll('body *')].filter((e) => /haint-(paper|dark|f-)/.test(f(e)));
+  const big = parts.map((e) => e.getBoundingClientRect()).map((r) => r.width * r.height / vw);
+  const row = document.querySelectorAll('.row')[8];
+  const rowPart = parts.find((p) => p.contains(row));
+  return { html: f(document.documentElement), parts: parts.length, biggest: Math.max(0, ...big),
+           band: getComputedStyle(document.querySelector('.band')).backgroundColor, bandFilter: f(document.querySelector('.band')),
+           head: getComputedStyle(document.querySelector('.listhead')).zIndex,
+           rowPart: rowPart ? rowPart.getBoundingClientRect().height : 0,
+           tag: (document.querySelector('.haint-hover-tag') || {}).textContent || '' };
+}"""
+
+
+def hover_rows(page, seconds):
+    end = time.monotonic() + seconds
+    y = 0
+    while time.monotonic() < end:
+        page.mouse.move(400, 420 + (y % 6) * 52, steps=4)
+        y += 1
+        page.wait_for_timeout(120)
+
+
+def run_mode(ctx, mode, shots):
+    state.update(hover=mode, look="paper")
+    page = ctx.new_page()
+    page.set_viewport_size({"width": W, "height": H})
+    page.goto(HOME)
+    page.wait_for_function("(document.querySelector('.haint-hover-tag') || {}).textContent === 'Hover test: " + mode + "'", timeout=20000)
+    for look in ("paper", "dark"):
+        settle(page, look)
+        page.mouse.move(W - 5, 140)
+        page.evaluate("scrollTo(0, 0)"); page.wait_for_timeout(400)
+        shots[(mode, look, "top")] = shoot(page, mode, look, "top")
+        page.evaluate("scrollTo(0, 700)"); page.wait_for_timeout(400)
+        shots[(mode, look, "scrolled")] = shoot(page, mode, look, "scrolled")
+        page.mouse.move(400, 420); page.wait_for_timeout(500)
+        shots[(mode, look, "hovered")] = shoot(page, mode, look, "hovered")
+    s = page.evaluate(STRUCTURE)
+    # The page with rows in its flow: its sticky header, scrolled over them.
+    page.goto(HOME.replace("/u/0/", "/u/1/"))
+    page.wait_for_function("(document.querySelector('.haint-hover-tag') || {}).textContent === 'Hover test: " + mode + "'", timeout=20000)
+    page.wait_for_timeout(1500)
+    page.mouse.move(W - 5, 140)
+    page.evaluate("scrollTo(0, 700)"); page.wait_for_timeout(600)
+    shots[(mode, "dark", "flow-scrolled")] = shoot(page, mode, "dark", "flow-scrolled")
+    s["flowHead"] = page.evaluate("getComputedStyle(document.querySelector('.listhead')).zIndex")
+    page.goto(HOME)
+    page.wait_for_timeout(2500)
+    page.evaluate("scrollTo(0, 300)")
+    n = len(hover_lines)
+    hover_rows(page, 6.5)
+    page.mouse.move(W - 5, 140)
+    page.wait_for_timeout(1500)
+    lines = [l for l in hover_lines[n:] if l and l.startswith(f"hover docs {mode}:") and "raf" in l]
+    print(f"  {mode}: " + (lines[0] if lines else "(no hover line)"), flush=True)
+    page.close()
+    return s, lines
+
+
+def main():
+    tmp = Path(tempfile.mkdtemp())
+    subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2", "-subj", "/CN=docs.google.com",
+                    "-addext", "subjectAltName=DNS:docs.google.com", "-keyout", str(tmp / "k.pem"), "-out", str(tmp / "c.pem")],
+                   check=True, capture_output=True)
+    tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); tls.load_cert_chain(tmp / "c.pem", tmp / "k.pem")
+    docs = serve(Docs, 0, tls)
+    serve(Panel, PANEL_PORT)
+    ext = addon(tmp / "ext")
+    shots = {}
+    with sync_playwright() as p:
+        kw = {"executable_path": os.environ["HAINT_CHROME"]} if os.environ.get("HAINT_CHROME") else {}
+        ctx = p.chromium.launch_persistent_context(str(tmp / "prof"), headless=False, ignore_https_errors=True, **kw,
+            viewport={"width": W, "height": H},
+            args=[f"--disable-extensions-except={ext}", f"--load-extension={ext}", "--no-sandbox", "--no-first-run",
+                  f"--host-resolver-rules=MAP docs.google.com 127.0.0.1:{docs.server_address[1]}", "--ignore-certificate-errors",
+                  "--no-proxy-server", "--window-position=0,0", f"--window-size={W},{H + 100}"])
+        sa, la = run_mode(ctx, "a", shots)
+        sb, lb = run_mode(ctx, "b", shots)
+        ctx.close()
+    print("  a:", json.dumps(sa)); print("  b:", json.dumps(sb))
+    check(sa["html"].startswith("url") and sa["parts"] == 0, f"a: one filter on html (control) ({sa['html']}, {sa['parts']} parts)")
+    check(sb["html"] == "none" and sb["parts"] >= 20, f"2. b: no filter on html, the look in parts ({sb['html']}, {sb['parts']} parts)")
+    check(sb["biggest"] <= 0.125 + 1e-3, f"   every part at most an eighth of the window (biggest {sb['biggest']:.3f})")
+    check(0 < sb["rowPart"] <= 60, f"   a row is its own part ({sb['rowPart']:.0f} px tall)")
+    check(sb["bandFilter"] == "none" and sb["band"] != "rgb(241, 243, 244)", f"   the band split, its grey given directly ({sb['band']})")
+    check(sb["head"] == "auto" and sb["flowHead"] == "1",
+          f"   the sticky header lifted only over rows from the page's flow ({sb['head']} over positioned rows, {sb['flowHead']} over the others)")
+    for look in ("paper", "dark"):
+        for name in ("top", "scrolled", "hovered") + (("flow-scrolled",) if look == "dark" else ()):
+            over, worst = diff(shots[("a", look, name)], shots[("b", look, name)])
+            check(over <= SHARE,
+                  f"1. {look}, {name}: b draws a's pixels ({over * 100:.3f}% differ by > {LEVEL} levels, worst {worst})")
+    check(any("look fine" in l and "parts" in l for l in lb), f"3. the hover lines from b reach the panel, naming the parts ({len(lb)})")
+    shutil.rmtree(tmp, ignore_errors=True)
+    print("FAILED: " + "; ".join(fails) if fails else "all passed")
+    sys.exit(1 if fails else 0)
+
+
+main()

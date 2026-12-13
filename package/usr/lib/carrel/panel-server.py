@@ -248,7 +248,7 @@ def addon_note(body):
         # mode only (look.js), one line per 5 s of pointer movement, a cap per run of its own.
         global HOVER_LINES
         line = body.get("line")
-        if HOVER_LINES >= 600 or not isinstance(line, str) or not re.fullmatch(r"hover (docs|word) (off|none|a): [ -~]{1,250}", line):
+        if HOVER_LINES >= 600 or not isinstance(line, str) or not re.fullmatch(r"hover (docs|word) (off|none|a|b): [ -~]{1,250}", line):
             return {"ok": False}
         HOVER_LINES += 1
         print(f"carrel-panel: look add-on {version} {line}", file=sys.stderr, flush=True)
@@ -1119,7 +1119,8 @@ def look_status():
 def hover_state():
     """The keyholder's hover-lag test on Docs' home page (QA, H on 1.81.29; temporary: out in the
     cleanup version before 2.0): "off" (the add-on leaves the home page alone, only measuring),
-    "none" (as now, without the look's filter there) or "a" (as now), and whether the file sets it
+    "none" (as now, without the look's filter there), "a" (as now) or "b" (the look in small parts,
+    no filter over the window: QA's H-D on 1.81.31), and whether the file sets it
     (the home pages then name the mode in a small tag: QA on 1.81.30). Absent, unreadable or
     anything else: "a", not set. Read at each ask, like the probe's flag; it's in the stamp, so a
     change reaches the pages at once, and a home page in another mode reloads into it (look.js)."""
@@ -1128,7 +1129,7 @@ def hover_state():
             mode = fh.read(16).strip().lower()
     except OSError:
         return "a", False
-    return (mode, True) if mode in ("off", "none", "a") else ("a", False)
+    return (mode, True) if mode in ("off", "none", "a", "b") else ("a", False)
 
 
 LOOK_WAIT_S = 25   # under the 30 s a browser add-on's background may wait on one answer
