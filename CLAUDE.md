@@ -52,7 +52,8 @@ VM and installer tests (`tests/vm-test.sh`, `tests/iso-test.sh`) need KVM: CI on
   after static and sway), before the VMs and installer tests: tell Austin "out, still being
   tested" until the run is green. One version per green run: a cancelled run can already have
   published its version.
-- **Never stack versions: one version at a time, green before the next.** Wait for a CI run to
+- **Never stack versions: one version at a time, green before the next.** Call a version ready
+  only with green CI on its exact commit. Wait for a CI run to
   finish before pushing again (a push cancels the run in progress); notes-only pushes
   (`[skip ci]`, or only notes changed) are fine meanwhile.
 - Before a push, run only the checks for what changed (CI's static job runs the whole of
@@ -114,13 +115,13 @@ VM and installer tests (`tests/vm-test.sh`, `tests/iso-test.sh`) need KVM: CI on
 ## Impact check (before code for any item)
 
 Fixes have kept causing the next bug (1.81.19's faster follow caused S and N, D's watcher
-caused M, 1.81.21's pre-paint caused T). Think it through; write only the result.
+caused M, 1.81.21's pre-paint caused T).
 1. Owner: what state does it change (colour, file, lock, timer, process, registration)? Grep
    for every other writer and reader. More than one writer: say who wins and when, or make one
    owner. Change the existing owner rather than add a layer.
 2. Timeline: first start, a look change, focus on/off, page load and hop, the update's restart,
-   slow hardware (the 11"). Two writers disagreeing at any moment is a flicker or a race: fix
-   the design, not with a later patch.
+   slow hardware (the 11"). Write the order of events. Two writers disagreeing at any moment is
+   a flicker or a race: fix the design, not with a later patch.
 3. Lifetime: whatever is started (process, observer, timer, lock, listener): who stops it, what
    it inherits (fds, locks).
 4. Tests: run the existing tests for the areas touched; each fix adds a test that fails without
@@ -150,4 +151,4 @@ Every tool call re-sends the whole chat, so cost grows with (number of steps) ×
 
 Update `STATUS.md` (80 lines at most): versions and CI, what's now verified and how, new
 blockers (lasting lessons go in the right `CLAUDE.md`), the next 1–3 steps at the top of
-"Open"; remove what's done. Commit it with the work and push, so the next chat starts cold.
+"Open"; remove what's done. Update `docs/ARCHITECTURE.md` when a decision changes. Commit it with the work and push, so the next chat starts cold.
