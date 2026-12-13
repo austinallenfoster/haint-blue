@@ -1,17 +1,17 @@
-## Installer image test: usb (2026-12-13 15:05Z, carrel-os-1.81.31.iso)
+## Installer image test: usb (2026-12-13 18:17Z, carrel-os-1.81.32.iso)
 
 - ✅ Install screen up from the installer's first moments
 - ✅ Haint Blue's install screen came up (the erase question on paper)
 - ✅ Paper the whole way from the boot menu into the install (no installer screen)
 - ✅ Installer finished and restarted (no network at all)
-- ✅ The install screen in every frame of the install (8942 frames in 157.81 s (56.7 a second))
+- ✅ The install screen in every frame of the install (7969 frames in 229.11 s (34.8 a second))
 - ✅ Nothing drew over the install screen (as it saw it; bterm never ran)
 - ✅ The install screen stayed up to the end
 - ✅ macOS partitions gone
 - ✅ New layout: one EFI partition and Haint Blue's system partition
-- ✅ Haint Blue 1.81.31 installed
-- ✅ Haint Blue's sway installed (1.10.1-2+carrel1.81.31)
-- ✅ Haint Blue's libwlroots-0.18 installed (0.18.2-3+carrel1.81.31)
+- ✅ Haint Blue 1.81.32 installed
+- ✅ Haint Blue's sway installed (1.10.1-2+carrel1.81.32)
+- ✅ Haint Blue's libwlroots-0.18 installed (0.18.2-3+carrel1.81.32)
 - ✅ No Broadcom driver without a Broadcom Wi-Fi chip
 - ✅ Kernel updates held
 - ✅ Debian's online sources set up for later updates
@@ -23,6 +23,6 @@
 - ✅ No Haint Blue service failed on first start
 - ✅ Esc at power-on shows Haint Blue's boot menu
 - ✅ Start Haint Blue from the boot menu works
-- ✅ Startup stays on the logo screen until the app (1267 frames filmed)
+- ✅ Startup stays on the logo screen until the app (846 frames filmed)
 
 **RESULT: PASSED**
