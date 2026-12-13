@@ -4,6 +4,15 @@ What `STATUS.md` no longer carries, kept for when a detail matters: each version
 every check that verified it, and the research behind "Later" items. Newest first; `git log`
 has the rest. `STATUS.md` stays short and current; move lines here when they stop being.
 
+## 1.81.32 (2026-12-13): QA on 1.81.31
+
+- `test/next`: **1.81.32** (add-on 2.28, **green**): QA on 1.81.31: H-D (hover mode "b": Docs'
+  home page's look in small parts), AZ (no ghost restarts without sway's rules), BA (report journal order).
+  CI: Haint Blue 49143549440 (macapp rerun: no Intel Mac runner the first time), Look 49143549418, Writer lab 49143549233 (0eeeb30).
+- QA on the 11" (#21 Paper, #22 Dark): "a" event p50 216–488 ms; "b" p50 16–88: H's cause confirmed.
+  But on real Docs' home page rows didn't highlight, Dark's ⋮ click turned a row white, "45 bare",
+  passes ~70 ms each: 1.81.33.
+
 ## 1.81.31 (2026-12-13): QA on 1.81.31 (Austin's 11", reports #17–20)
 
 - 1.81.31 (add-on 2.27, green: Haint Blue 49123196693, Look 49123196709, f245cc2; Writer lab

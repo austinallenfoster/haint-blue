@@ -170,9 +170,18 @@ post-sign-in page to Docs; `noai-rules.json` blocks Docs' Gemini requests.
   split takes the filter when nothing in it is placed or stacked against something outside; else it's
   split and its background given as the look shows it (the same matrices, worked out in JS). Each
   part's filter puts it over the colour behind it, then cuts back to what's painted (in the flow) or
-  uses its own alpha (fixed/absolute/sticky), so edges match one filter. `finePass` alone owns the
-  marks (`data-haint-fine/fill/flift`), `fineStyle` and those filters; a look change only flips the
-  per-look rules. Test: `tests/home-look-test.py`. Docs' and Word's home pages send `hover <docs|word> <mode>: …` lines
+  uses its own alpha (fixed/absolute/sticky), so edges match one filter. Since 2.29 (QA on 1.81.32:
+  real Docs' rows were split, hover and selected colours frozen or bare): a small box with escapes is
+  tried whole and kept only if its absolute escapes don't move and nothing outside would restack over
+  a z-index one (`fineTry`, decided in the same task); fills are a gradient image over the page's own
+  colour, which stays readable, and a split box's colour is read again as pointer or focus moves
+  (`fineHover`); its ::before/::after are filtered on their own (`data-haint-fpse`, nothing in it
+  flooded); class/style/hidden/open/aria-hidden/aria-selected changes outside a part re-look at the
+  nearest box whose parent was looked at (`fineRecords`, before the frame), its parents only while
+  what escapes changes; the whole page at the start, on resize, every 10 s only when idle. `fineRun`
+  alone owns the marks (`data-haint-fine/fill/fpse/flift`), `fineStyle` and those filters; a look
+  change only flips the per-look rules. "b" lines also name up to 12 split boxes with own paint
+  (`hover docs b: split start|change …`: classes, position, z, size, why split, why own paint). Test: `tests/home-look-test.py`. Docs' and Word's home pages send `hover <docs|word> <mode>: …` lines
   (frame intervals, Event Timing for pointerover/mouseover, long animation frames, which look) per
   5 s of pointer movement, 30 a page; the panel logs them (600 a run).
 

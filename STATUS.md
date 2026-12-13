@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-13 (1.81.32). What's released, verified, open, waiting: current facts only.
+Updated 2026-12-13 (1.81.33). What's released, verified, open, waiting: current facts only.
 **Hard cap: 80 lines.** A version gets 3 lines here (what, CI run ids, what's left for Austin);
 the per-item detail lives in its commits, and the previous version's block moves to
 `docs/history.md` when the next one lands. Lasting lessons go in the right `CLAUDE.md`.
@@ -8,10 +8,10 @@ the per-item detail lives in its commits, and the previous version's block moves
 ## Versions
 
 - `main`: **1.66** (official, on R2 `latest/`). Customers update from 1.7.
-- `test/next`: **1.81.32** (add-on 2.28, **green**): QA on 1.81.31: H-D (hover mode "b": Docs'
-  home page's look in small parts), AZ (no ghost restarts without sway's rules), BA (report journal order).
-  CI: Haint Blue 49143549440 (macapp rerun: no Intel Mac runner the first time), Look 49143549418, Writer lab 49143549233 (0eeeb30).
-- 1.81.31 (H's readings settled: the filter on html), 1.81.30, 1.81.29: `docs/history.md`.
+- `test/next`: **1.81.33** (add-on 2.29, CI pending): QA on 1.81.32: item 1 (split lines), BE (rows
+  tried whole; split boxes' hover/selected colours read live; ::before/::after filtered alone), BB
+  (attribute changes), BF (subtree passes, idle 10 s fallback, BC). CI: (filled in after the run).
+- 1.81.32 (H-D: "b" first cut), 1.81.31, 1.81.30: `docs/history.md`.
 - Stay on 1.81.x until 2.0; Austin decides when `main` gets it.
 
 ## Verified (current facts; per-version checks in `docs/history.md`)
@@ -29,16 +29,14 @@ the per-item detail lives in its commits, and the previous version's block moves
 
 0. **R2 stays free (10 GB):** `tools/r2-prune.sh` keeps this build, newest final (1.66), `latest/`.
    Older .dmgs say "out of date". `ops/r2-prune` reruns it only with Austin's yes.
-1. **Next: QA's review of 1.81.32 + Austin on the 11"** (update from the panel, restart):
-   1. Hover test "b" (keyholder terminal): `echo a | sudo tee /var/lib/carrel/hover-test`, hover Docs'
-      home page's rows, then `echo b | …`, same pace (tag names the mode; photo each, Paper and Dark:
-      the look must match "a"). Journal: `sudo journalctl -b -u carrel-panel -o cat | grep 'hover '`;
-      "b" lines end `look fine N parts F fills K bare | passes P p50 x max y` (bare > 0: parts of the
-      page shown without the look; passes: our own cost). Austin picks a or b; `sudo rm` the file after.
-   2. AZ: after an update, before restarting, Writer's log says "no ghost until the restart" once.
-   3. BA: a report's journal lines in time order.
-   Verified in CI only (stand-in home page, software GL): b's pixels = a's (0.000% at rest; 0.019% where
-   rows overlap the stand-in's own sticky header). Real Docs' home DOM never seen by a test.
+1. **Next: QA's review of 1.81.33 + Austin on the 11"** (update from the panel, restart): hover test
+   "b" as before (keyholder: `echo b | sudo tee /var/lib/carrel/hover-test`; `echo a` for the control;
+   `sudo rm` it after): hover Docs' home page's rows, click a row's ⋮, Paper and Dark, photo each (must
+   match "a"). Journal: `sudo journalctl -b -u carrel-panel -o cat | grep 'hover '`: target "0 bare",
+   subtree passes p50 < 8 ms; the `split start|change` lines say which boxes stay split and why (that
+   tells the next step if rows still are). CI only: stand-in rows (state layer, ⋮ held by the list,
+   a ⋮ that would move, a z-index badge, a selected row, a menu by class): b = a hovered and selected,
+   marks right in the first frame; subtree passes ~1 ms there. Real Docs' home DOM never seen by a test.
 2. **V (white from another origin into a document): QA's call, nothing built.** Real clicks show
    no white; Google's post-sign-in redirects (no user activation) remain. Evidence: `docs/history.md`
    (1.81.31 block) and `assets/paper-ext/CLAUDE.md`.
