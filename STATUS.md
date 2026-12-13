@@ -15,8 +15,14 @@ move what stops being current there.
 ## Versions
 
 - `main`: **1.66** (official, on R2 `latest/`). Customers update from 1.7.
-- `test/next`: **1.81.31** (add-on 2.27), pushed Dec 13: **out, still being tested** until CI is
-  green. QA's review of 1.81.30 and Austin's 11" run (Dec 13), one commit each:
+- `test/next`: **1.81.31** (add-on 2.27, **green**): Haint Blue CI 49123196693 (every job, macapp
+  too) and Look on the real apps 49123196709 on f245cc2, released as a test release; Writer lab
+  49125384466 green on a80d388 (run by hand on `writer-dev`, landed `[skip ci]`): f245cc2's own run
+  49123196793 failed only the ghost's first-frames case, a test fault: it ended the ghost and filmed
+  one started by hand, but carrel-writer now brings it back (AU) before the frame before was taken;
+  the case now holds carrel-writer (SIGSTOP on python3's own process, not its sh/dbus-launch
+  wrapper) and films its restart. QA's review of 1.81.30 and Austin's 11" run (Dec 13), one commit
+  each:
   **H** (71b1757): the hover mode follows the file. The panel's stamp ends `/hover-<mode>` while
   the file sets it (`hoverSet`), so a change wakes bg.js's held ask; a home page in another mode
   reloads once into it (sessionStorage guard: not again into the same mode within 30 s); an "off"
@@ -33,7 +39,7 @@ move what stops being current there.
   focus off).
   Tests run here: `look-test.sh` (all but the sign-in hop: proxy), `docs-open-test.py` 1-7 (7 and
   5's new lines fail on 2.26), `addon-bg-test.js`, `panel-look-test.py`, `writer-start-test.py`;
-  each new case checked failing on the old code. Writer lab runs in CI (carrel-writer changed).
+  each new case checked failing on the old code. Writer lab (CI): AU's restart filmed and checked.
 - 1.81.30 (add-on 2.26): AP, AQ, H's switch. Green (Haint Blue CI 48933248447, Look on the real
   apps 48933248486, bce9c44; Writer lab 48935392377 on e690c02). Details: `docs/history.md`.
 - 1.81.29 (add-on 2.25): AD's redirect. Green (Haint Blue CI 48889386695, Look on the real apps
@@ -72,7 +78,7 @@ Current facts only; each version's checks are in `docs/history.md`.
    8fd32d84: its own Mac app run 48625453995 never got a runner, but 1.81.26's CI macapp job ran
    that code green, screen `9-out-of-date`). `ops/r2-prune` reruns it (only with Austin's yes).
    Next time a shipped file changes, raise the version.
-1. **Next: CI on 1.81.31, then Austin on the 11"** (QA's checks):
+1. **Next: QA's review of 1.81.31, and Austin on the 11"** (update from the panel, restart; QA's checks):
    1. Hover test (terminal, keyholder): `echo off | sudo tee /var/lib/carrel/hover-test`, then `none`,
       then `a`; no reload needed now: Docs' home page reloads itself within ~2 s and the tag at the top
       left says the mode (photo it with each run). Hover down the list at the same pace each time;
