@@ -62,4 +62,41 @@ check(strays == [(2, "soffice", "docs"), (4, "libreoffice-startcenter", "word")]
 check(w.stray_windows(tree, is_lo=lambda pid: False) == [], "other programs' windows are left alone")
 check(w.is_libreoffice(os.getpid()) is False, "this test isn't LibreOffice")
 check(not hasattr(w, "gather_strays"), "nothing moves LibreOffice's windows (1.80's moving flickered)")
+
+# Writer's ghost brought back if it exits (QA, AU on 1.81.30), at most once per 10 s, logged; never
+# once Writer is closing (main ends the ghost then).
+import threading
+
+
+class Ghost:
+    def __init__(self, code=None): self.returncode = code
+    def poll(self): return self.returncode
+
+
+started = []
+def start():
+    started.append(Ghost())
+    return started[-1]
+
+
+log = Path(os.environ["XDG_RUNTIME_DIR"]) / "carrel-writer.log"
+h = {"ghost": Ghost(), "ghost_at": 0.0, "lock": threading.Lock()}
+w.keep_ghost(h, now=30, start=start)
+check(started == [], "a running ghost is left alone")
+h["ghost"].returncode = -11
+w.keep_ghost(h, now=30, start=start)
+check(len(started) == 1 and h["ghost"] is started[0] and "ghost restarted (it exited, status -11)" in log.read_text(),
+      "an exited ghost is started again, and the log says so")
+h["ghost"].returncode = 1
+w.keep_ghost(h, now=35, start=start)
+check(len(started) == 1, "not again within 10 s")
+w.keep_ghost(h, now=40.5, start=start)
+check(len(started) == 2, "again after 10 s")
+h2 = {"ghost": None, "ghost_at": 100.0, "lock": threading.Lock()}
+w.keep_ghost(h2, now=105, start=start)
+w.keep_ghost(h2, now=111, start=start)
+check(len(started) == 3 and "ghost restarted (it never started)" in log.read_text(), "a ghost that never started: tried 10 s after Writer's start")
+h["ghost"].returncode = 0; h["closing"] = True
+w.keep_ghost(h, now=1000, start=start)
+check(len(started) == 3, "never once Writer is closing")
 sys.exit(fail)

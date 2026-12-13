@@ -497,6 +497,28 @@ def start_ghost():
         return None
 
 
+GHOST_RESTART_S = 10
+
+
+def keep_ghost(helpers, now=None, start=None):
+    """Writer's ghost again if it exited (QA, AU on 1.81.30: it is Writer's only way to switch focus
+    mode and to the other apps, and nothing brought it back): at most once per 10 s, logged. Under
+    the helpers' lock, so Writer closing (main ends the ghost) can't race a restart."""
+    now = time.monotonic() if now is None else now
+    with helpers["lock"]:
+        if helpers.get("closing"):
+            return
+        ghost = helpers.get("ghost")
+        if ghost is not None and ghost.poll() is None:
+            return
+        if now - helpers.get("ghost_at", float("-inf")) < GHOST_RESTART_S:
+            return
+        helpers["ghost_at"] = now
+        why = "it never started" if ghost is None else f"it exited, status {ghost.returncode}"
+        helpers["ghost"] = (start or start_ghost)()
+        log(f"ghost restarted ({why})")
+
+
 def follow_panel(proc, look, focus, helpers):
     """Once Writer answers, its dark mode set the way LibreOffice sets it (the menus and bars
     too); then the panel's look and focus mode followed, within a quarter second (QA, 1.81.18:
@@ -511,6 +533,7 @@ def follow_panel(proc, look, focus, helpers):
             time.sleep(2)
     while proc.poll() is None:
         time.sleep(0.25)
+        keep_ghost(helpers)
         new_look = state("look", "paper")
         new_look = "dark" if new_look == "dark" else "paper"      # (Color went in 1.81.11)
         new_focus = state("focus", "on") == "on"
@@ -591,7 +614,7 @@ def main():
         log(f"no tab bar: {e}")
     # Its ghost, bottom right, as in Docs and Word: always (it switches the panel's one focus
     # setting, on or off: AQ); this follows the setting for Writer's bars, the ghost for itself.
-    helpers = {"ghost": start_ghost()}
+    helpers = {"ghost": start_ghost(), "ghost_at": time.monotonic(), "lock": threading.Lock()}
     # The panel's look and focus mode, followed while Writer runs (as Docs and Word do).
     threading.Thread(target=follow_panel, args=(proc, look, focus, helpers), daemon=True).start()
     try:
@@ -599,6 +622,8 @@ def main():
         log(f"Writer ended (status {code})")
         return code
     finally:
+        with helpers["lock"]:
+            helpers["closing"] = True
         for helper in (tabs, helpers.get("ghost")):
             if helper:
                 helper.terminate()
