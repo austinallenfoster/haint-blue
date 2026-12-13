@@ -18,7 +18,8 @@ function settled(d, seq) {
   if (seq > nowSeq) { now = d; nowSeq = seq; }
   return now;
 }
-const lookReply = (d) => ({ look: d.look, focus: !!d.focus, tour: d.tour, probe: !!d.probe, hover: d.hover || "a" });
+const lookReply = (d) => ({ look: d.look, focus: !!d.focus, tour: d.tour, probe: !!d.probe, hover: d.hover || "a",
+                            hoverSet: !!d.hoverSet });
 
 // The look and focus mode, from the Haint Blue panel service; and the ghosts' focus switch.
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {

@@ -757,7 +757,7 @@ start_run start-other "minimal: pre dark-desk, html #343434; times | minimal: li
 # mode, taken from the first answer. On Docs' home page "off" leaves the page alone (no look, no
 # no-AI or tidy style, no ghost, the pre-paint file stepped aside), "none" is as now without the
 # look's filter, "a" as now; Docs' and Word's home pages send one line per 5 s of pointer movement.
-hover_page() {   # name, host, path, mode
+hover_page() {   # name, host, path, mode[, hoverSet]
   cat > "$T/$1.html" <<HTML
 <!doctype html><html><head>
 <meta http-equiv="Content-Security-Policy" content="require-trusted-types-for 'script'">
@@ -768,21 +768,23 @@ window.__haintRaf = (f) => setTimeout(() => f(performance.now()), 16);   // (vir
 const lines = []; let asks = 0;
 window.chrome = { runtime: { lastError: null, getURL: (p) => p,
   sendMessage: (m, cb) => { if (m.q === "look") asks++; if (m.q === "hover") lines.push(m.line);
-    cb && cb(m.q === "look" ? { look: "dark", focus: true, hover: "$4" } : { ok: true }); } } };
+    cb && cb(m.q === "look" ? { look: "dark", focus: true, hover: "$4", hoverSet: ${5:-false} } : { ok: true }); } } };
 </script><script src="${LOOKJS:-$PWD/assets/paper-ext/look.js}"></script></head>
 <body><a aria-label="Google apps" href="#">apps</a><div id="docs-sidekick-button-container">Gemini</div><pre id="out"></pre>
 <script>
 let n = 0; const t = setInterval(() => { dispatchEvent(new PointerEvent("pointermove", { clientX: 100 + n, clientY: 100 })); if (++n >= 60) clearInterval(t); }, 100);
 setTimeout(() => {
   const shown = (s) => { const e = document.querySelector(s); return !!e && getComputedStyle(e).display !== "none"; };
-  const line = (lines[0] || "none").replace(/raf [0-9]+ p50 [0-9]+ p95 [0-9]+ max [0-9]+ >33 [0-9]+/, "raf N").replace(/event ([0-9]+ p50 [0-9]+ p95 [0-9]+ max [0-9]+|n\/a)/, "event E")
+  const start = lines.filter((l) => / page start /.test(l)), moved = lines.filter((l) => !/ page start /.test(l));
+  const line = (moved[0] || "none").replace(/raf [0-9]+ p50 [0-9]+ p95 [0-9]+ max [0-9]+ >33 [0-9]+/, "raf N").replace(/event ([0-9]+ p50 [0-9]+ p95 [0-9]+ max [0-9]+|n\/a)/, "event E")
     .replace(/loaf ([0-9]+ style\+layout [0-9]+ ms script [0-9]+ ms|n\/a)/, "loaf L");
   const asksAt = asks;
   setTimeout(() => {
     document.getElementById("out").textContent = "HOVER filter=" + getComputedStyle(document.documentElement).filter.split("(")[0]
       + " html=" + getComputedStyle(document.documentElement).backgroundColor.replace(/ /g, "") + " grid=" + (shown('[aria-label="Google apps"]') ? "shown" : "hidden")
       + " gemini=" + (shown("#docs-sidekick-button-container") ? "shown" : "hidden") + " ghost=" + !!document.querySelector("button.haint-ghost")?.isConnected
-      + " checks=" + (asks > asksAt ? "on" : "off") + " lines=" + lines.length + " " + line;
+      + " checks=" + (asks > asksAt ? "on" : "off") + " tag=" + (document.querySelector(".haint-hover-tag")?.textContent || "none")
+      + " start=" + (start.length === 1 ? start[0] : start.length) + " lines=" + moved.length + " " + line;
   }, 2500);
 }, 6500);</script></body></html>
 HTML
@@ -793,17 +795,70 @@ hover_run() {   # name, expected
     --virtual-time-budget=12000 --dump-dom "file://$T/$1.html" 2>/dev/null | grep -oE 'HOVER filter=[^<]*' | head -n 1 || true)
   if [[ $got == "HOVER $2" ]]; then echo "ok    $1: $2"; else echo "FAIL  $1: wanted '$2', got '$got'"; fail=1; fi
 }
-hover_page hover-docs-off docs.google.com /document/u/0/ off
-hover_run hover-docs-off "filter=none html=rgba(0,0,0,0) grid=shown gemini=shown ghost=false checks=off lines=1 hover docs off: raf N | event E | loaf L | look none"
-hover_page hover-docs-none docs.google.com /document/u/0/ none
-hover_run hover-docs-none "filter=none html=rgba(0,0,0,0) grid=hidden gemini=hidden ghost=true checks=on lines=1 hover docs none: raf N | event E | loaf L | look none"
-hover_page hover-docs-a docs.google.com /document/u/0/ a
-hover_run hover-docs-a "filter=url html=rgba(0,0,0,0) grid=hidden gemini=hidden ghost=true checks=on lines=1 hover docs a: raf N | event E | loaf L | look html"
-# Word's home page: as now (the mode only named); a document page sends no lines.
-hover_page hover-word-a word.cloud.microsoft / off
-hover_run hover-word-a "filter=url html=rgba(0,0,0,0) grid=shown gemini=shown ghost=true checks=on lines=1 hover word off: raf N | event E | loaf L | look html"
-hover_page hover-doc docs.google.com /document/d/x/view off
-hover_run hover-doc "filter=none html=rgb(52,52,52) grid=hidden gemini=hidden ghost=true checks=on lines=0 none"
+# (QA on 1.81.30: a page left alone still asks, for the test's mode only; each home page sends one
+# line as it starts, before the pointer moves; the tag names the page's mode while the file sets it.)
+hover_page hover-docs-off docs.google.com /document/u/0/ off true
+hover_run hover-docs-off "filter=none html=rgba(0,0,0,0) grid=shown gemini=shown ghost=false checks=on tag=Hover test: off start=hover docs off: page start | look none lines=1 hover docs off: raf N | event E | loaf L | look none"
+hover_page hover-docs-none docs.google.com /document/u/0/ none true
+hover_run hover-docs-none "filter=none html=rgba(0,0,0,0) grid=hidden gemini=hidden ghost=true checks=on tag=Hover test: none start=hover docs none: page start | look none lines=1 hover docs none: raf N | event E | loaf L | look none"
+hover_page hover-docs-a docs.google.com /document/u/0/ a true
+hover_run hover-docs-a "filter=url html=rgba(0,0,0,0) grid=hidden gemini=hidden ghost=true checks=on tag=Hover test: a start=hover docs a: page start | look html lines=1 hover docs a: raf N | event E | loaf L | look html"
+# No hover-test file: "a", and no tag.
+hover_page hover-docs-unset docs.google.com /document/u/0/ a
+hover_run hover-docs-unset "filter=url html=rgba(0,0,0,0) grid=hidden gemini=hidden ghost=true checks=on tag=none start=hover docs a: page start | look html lines=1 hover docs a: raf N | event E | loaf L | look html"
+# Word's home page: as now (the mode only named); a document page sends no lines and has no tag.
+hover_page hover-word-a word.cloud.microsoft / off true
+hover_run hover-word-a "filter=url html=rgba(0,0,0,0) grid=shown gemini=shown ghost=true checks=on tag=Hover test: off start=hover word off: page start | look html lines=1 hover word off: raf N | event E | loaf L | look html"
+hover_page hover-doc docs.google.com /document/d/x/view off true
+hover_run hover-doc "filter=none html=rgb(52,52,52) grid=hidden gemini=hidden ghost=true checks=on tag=none start=0 lines=0 none"
+
+# The mode changing under an open home page (QA on 1.81.30: Austin's run measured "a" throughout):
+# the page starts again in the new mode, once. The stand-in panel's answers, one per ask, kept
+# across reloads ("*": the file sets it; "alt": a, off, a, off…, then off, which must not loop:
+# the second page stays in a, and its tag says the file wants off).
+follow_page() {   # name, host, path, answers
+  cat > "$T/$1.html" <<HTML
+<!doctype html><html><head>
+<meta http-equiv="Content-Security-Policy" content="require-trusted-types-for 'script'">
+<script>
+window.__haintHost = "$2"; window.__haintPath = "$3";
+const S = sessionStorage, plan = "$4".split(","), loads = +(S.loads || 0) + 1; S.loads = loads;
+window.chrome = { runtime: { lastError: null, getURL: (p) => p,
+  sendMessage: (m, cb) => {
+    if (m.q === "hover") S.lines = (S.lines ? S.lines + ";" : "") + m.line;
+    if (m.q !== "look") return cb && cb({ ok: true });
+    const n = +(S.asks || 0); S.asks = n + 1;
+    const a = plan[0] === "alt" ? (n % 2 || n >= 6 ? "off*" : "a*") : plan[Math.min(n, plan.length - 1)];
+    cb && cb({ look: "dark", focus: true, hover: a.replace("*", ""), hoverSet: a.endsWith("*") }); } } };
+</script><script src="${LOOKJS:-$PWD/assets/paper-ext/look.js}"></script></head>
+<body><a aria-label="Google apps" href="#">apps</a><pre id="out"></pre>
+<script>setInterval(() => {
+  document.getElementById("out").textContent = "FOLLOW loads=" + loads + " filter=" + getComputedStyle(document.documentElement).filter.split("(")[0]
+    + " ghost=" + !!document.querySelector("button.haint-ghost")?.isConnected + " tag=" + (document.querySelector(".haint-hover-tag")?.textContent || "none")
+    + " starts=" + (S.lines || "").split(";").filter((l) => / page start /.test(l)).map((l) => l.replace(/^hover [a-z]+ ([a-z]+): page start \| look ([a-z]+)$/, "\$1/\$2")).join(",");
+}, 500);</script></body></html>
+HTML
+}
+follow_run() {   # name, expected
+  local got
+  got=$(timeout 90 "$CHROME" --headless=new --no-sandbox --disable-gpu --allow-file-access-from-files --window-size=800,800 \
+    --virtual-time-budget=14000 --dump-dom "file://$T/$1.html" 2>/dev/null | grep -oE 'FOLLOW loads=[^<]*' | head -n 1 || true)
+  if [[ $got == "FOLLOW $2" ]]; then echo "ok    $1: $2"; else echo "FAIL  $1: wanted '$2', got '$got'"; fail=1; fi
+}
+follow_page follow-docs-a-off docs.google.com /document/u/0/ "a*,a*,a*,off*"
+follow_run follow-docs-a-off "loads=2 filter=none ghost=false tag=Hover test: off starts=a/html,off/none"
+follow_page follow-docs-off-none docs.google.com /document/u/0/ "off*,off*,off*,none*"
+follow_run follow-docs-off-none "loads=2 filter=none ghost=true tag=Hover test: none starts=off/none,none/none"
+# The file taken away: "a" again, and the tag goes.
+follow_page follow-docs-off-gone docs.google.com /document/u/0/ "off*,off*,off*,a"
+follow_run follow-docs-off-gone "loads=2 filter=url ghost=true tag=none starts=off/none,a/html"
+# Only the file appearing with "a": no reload, the tag comes.
+follow_page follow-docs-a-set docs.google.com /document/u/0/ "a,a,a,a*"
+follow_run follow-docs-a-set "loads=1 filter=url ghost=true tag=Hover test: a starts=a/html"
+follow_page follow-word-a-off word.cloud.microsoft / "a*,a*,a*,off*"
+follow_run follow-word-a-off "loads=2 filter=url ghost=true tag=Hover test: off starts=a/html,off/html"
+follow_page follow-docs-alt docs.google.com /document/u/0/ alt
+follow_run follow-docs-alt "loads=2 filter=url ghost=true tag=Hover test: a (set off: reload) starts=a/html,a/html"
 
 # The keyholder's probe (QA, 1.81.14): with the panel's probe on, Alt+click shows what's under
 # the pointer and holds the click back; off, Alt+click is an ordinary click.

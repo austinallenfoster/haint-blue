@@ -1099,30 +1099,36 @@ def saved_look():
 
 
 def look_stamp():
-    """The look and focus setting as one word, for an add-on waiting on a change."""
-    return f"{saved_look()}/{_read_state(FOCUS_FILE, 'on')}"
+    """The look and focus setting as one word, for an add-on waiting on a change; and the hover
+    test's mode while its file is there (QA, H on 1.81.30: a change wakes the add-on's held ask,
+    and the home pages start again in the new mode)."""
+    mode, is_set = hover_state()
+    return f"{saved_look()}/{_read_state(FOCUS_FILE, 'on')}" + (f"/hover-{mode}" if is_set else "")
 
 
 def look_status():
     """How the writing apps look (the browser add-on asks every two seconds, and waits on a
     change: wait_look): paper (grayscale with Haint Blue accents, and a warm screen) or dark
     (the same, light for dark); and focus mode (just the page, no toolbars)."""
+    hover, hover_set = hover_state()
     return {"look": saved_look(), "focus": _read_state(FOCUS_FILE, "on") == "on", "looks": list(LOOKS),
             "addon": addon_version(), "tour": "seen" if os.path.exists(TOUR_FILE) else "new",
-            "probe": os.path.exists(PROBE_FILE), "hover": hover_mode(), "stamp": look_stamp()}
+            "probe": os.path.exists(PROBE_FILE), "hover": hover, "hoverSet": hover_set, "stamp": look_stamp()}
 
 
-def hover_mode():
+def hover_state():
     """The keyholder's hover-lag test on Docs' home page (QA, H on 1.81.29; temporary: out in the
     cleanup version before 2.0): "off" (the add-on leaves the home page alone, only measuring),
-    "none" (as now, without the look's filter there) or "a" (as now). Absent or unreadable: "a".
-    Read at each ask, like the probe's flag; a page takes the mode it first hears (reload it)."""
+    "none" (as now, without the look's filter there) or "a" (as now), and whether the file sets it
+    (the home pages then name the mode in a small tag: QA on 1.81.30). Absent, unreadable or
+    anything else: "a", not set. Read at each ask, like the probe's flag; it's in the stamp, so a
+    change reaches the pages at once, and a home page in another mode reloads into it (look.js)."""
     try:
         with open(HOVER_FILE) as fh:
             mode = fh.read(16).strip().lower()
     except OSError:
-        return "a"
-    return mode if mode in ("off", "none", "a") else "a"
+        return "a", False
+    return (mode, True) if mode in ("off", "none", "a") else ("a", False)
 
 
 LOOK_WAIT_S = 25   # under the 30 s a browser add-on's background may wait on one answer

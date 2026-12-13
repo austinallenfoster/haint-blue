@@ -164,6 +164,16 @@ update URL (`http://127.0.0.1:8099/paper-update.xml`). `@@PORT@@` in the sources
   html|parts|none` (the last field answers QA: Word's home page takes one filter on html unless a
   frame over 300 x 300 is there when the look goes in: `bigFrame`). bg.js relays (`event: "hover"`),
   the panel logs `carrel-panel: look add-on <v> hover …`. `look-test.sh` `hover-*`.
+  2.27 (QA on 1.81.30: Austin's first run measured `a` throughout, though he set the file three
+  times; the page took the mode once and nothing showed it): the panel's stamp ends `/hover-<mode>`
+  while the file sets it (`hoverSet`), so a change wakes bg.js's held ask and the pages hear at once;
+  a home page whose mode differs from an answer's reloads once (`haintHoverReload` in
+  sessionStorage: not again into the same mode within 30 s, so flipping answers can't loop); a page
+  left alone (`off`) still asks every 2 s, for the mode only (a message, nothing on the page: the
+  worker may have slept). While the file sets the mode, Docs' and Word's home pages show
+  `Hover test: <mode>` at the top left (top layer, plain colours, no pointer events), and each sends
+  `hover <docs|word> <mode>: page start | look html|parts|none` as it starts. `look-test.sh`
+  `follow-*`, `panel-look-test.py`.
 - One focus setting, the panel's (2.26, Austin's decision, QA's AQ on 1.81.29: a ghost's choice per
   tab outlived the panel's and the next document opened with menus while the panel said on). Every
   ghost always shows and writes it (`{q: "focus"}` → bg.js → POST `/api/look {focus}`); bg.js applies

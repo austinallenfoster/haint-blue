@@ -875,26 +875,40 @@
   // answer", and "error" for an ask that came back as an error (QA, 1.81.18).
   const saw = (what) => { if (seen.length < 12 && performance.now() < 10000) seen.push([Math.round(performance.now() / 100) / 10, what]); };
   function check() {
-    if (alone) return;
     send({ q: "look" }, (s) => {
-      if (alone) return;
-      saw(s ? (s.look == null ? "none" : s.look) : "no answer");
       if (s && s.look === "haint") s = Object.assign({}, s, { look: "paper" });   // 1.2's name for Paper
-      // The hover test (QA, H): a home page takes the mode in the first answer (reload to change it).
-      if (s && KNOWN.includes(s.look) && HOVER_PAGE && hoverMode === null) {
-        hoverMode = ["off", "none", "a"].includes(s.hover) ? s.hover : "a";
-        startHover();
-        if (hoverMode === "off" && HOVER_PAGE === "docs") { leaveAlone(); return; }
+      // (A page the hover test left alone asks only for the test's mode: hoverFollow.)
+      if (alone) { if (s && KNOWN.includes(s.look)) hoverFollow(s); return; }
+      saw(s ? (s.look == null ? "none" : s.look) : "no answer");
+      // The hover test (QA, H): a home page takes the mode in the first answer, and starts again
+      // in a new one (QA on 1.81.30: a reload that didn't happen measured "a" all along).
+      let started = false;
+      if (s && KNOWN.includes(s.look) && HOVER_PAGE) {
+        if (hoverMode === null) {
+          hoverMode = hoverOf(s);
+          started = true;
+          startHover();
+        }
+        if (hoverFollow(s)) return;                // (reloading into the new mode)
+        if (hoverMode === "off" && HOVER_PAGE === "docs") {
+          if (!alone) leaveAlone();
+          if (started) hoverStartLine();
+          return;
+        }
       }
-      if (s && KNOWN.includes(s.look)) { apply(Object.assign({ fromBackground: true }, s)); return; }
+      if (s && KNOWN.includes(s.look)) {
+        apply(Object.assign({ fromBackground: true }, s));
+        if (started) hoverStartLine();
+        return;
+      }
       if (KNOWN.includes(last.look)) apply(Object.assign({}, last));   // the last state known, again
       if (!retry) retry = setTimeout(() => { retry = 0; check(); }, 500);
     }, () => saw("error"));
   }
   // H, the hover-lag baseline on Docs' home page (QA on 1.81.29; the keyholder's
   // /var/lib/carrel/hover-test, read by the panel; temporary: out in the cleanup version before
-  // 2.0). "off": this page left alone (no look, no no-AI or tidy style, no ghost or tour, no
-  // checks), only the measuring; "none": as now without the look's filter; "a": as now. On Docs'
+  // 2.0). "off": this page left alone (no look, no no-AI or tidy style, no ghost or tour; it asks
+  // only for the test's mode), only the measuring; "none": as now without the look's filter; "a": as now. On Docs'
   // home page and Word's, while the pointer moved in the last 5 s, one line per 5 s (30 a page at
   // most), numbers only: frame intervals (rAF), pointerover/mouseover durations from input to the
   // next paint (Event Timing, 16 ms and over), long animation frames (style+layout vs scripts;
@@ -902,14 +916,58 @@
   // filters, compositing), and which look the page has (one filter on html, parts, none).
   const HOVER_PAGE = !TOP ? null : DOCS_HOME ? "docs"
     : WORD_TOP && HOST === "word.cloud.microsoft" && /^\/?$/.test(PATH) ? "word" : null;
-  let hoverMode = null, alone = false, checks = 0;
+  let hoverMode = null, alone = false, hoverTagEl = null;
+  const hoverOf = (s) => (["off", "none", "a"].includes(s.hover) ? s.hover : "a");
+  // "off" on Docs' home page: the look and everything of ours off. The page still asks every 2 s
+  // (a message to bg.js, nothing on the page) for the test's mode only, so a change of the file
+  // reaches it even if the browser's worker slept (QA on 1.81.30).
   function leaveAlone() {
     alone = true;
-    clearInterval(checks);
     for (const el of [noAiStyle, tidyStyle, lookStyle, accentStyle, focusStyle, filters]) put(el, false);
     if (button) showButton(false);
     // The pre-paint file steps aside as it does for the look (Docs' own colours, nothing of ours).
     document.documentElement.setAttribute("data-haint-look", "off");
+  }
+  // The panel's mode now: a page in another one starts again in it (location.reload: the page's
+  // mode is fixed for its life, as each mode sets the page up differently). Once per new mode: a
+  // page that reloaded into a mode within 30 s doesn't again (sessionStorage), so answers that
+  // flip can't loop it; it keeps its mode and the tag says so. True when reloading.
+  function hoverFollow(s) {
+    const want = hoverOf(s);
+    hoverTag(!!s.hoverSet || want !== "a" || hoverMode !== "a", want);
+    if (want === hoverMode) return false;
+    let done = [];
+    try { done = JSON.parse(sessionStorage.getItem("haintHoverReload") || "[]").filter((x) => Date.now() - x[1] < 30000); } catch (e) { /* */ }
+    if (done.some((x) => x[0] === want)) return false;
+    try { sessionStorage.setItem("haintHoverReload", JSON.stringify(done.concat([[want, Date.now()]]))); } catch (e) { return false; }
+    (window.__haintReload || (() => location.reload()))();
+    return true;
+  }
+  // While the hover-test file sets the mode (the panel's hoverSet), a small tag at the top left
+  // names the mode this page runs, so a photo of the screen says which mode was measured. In the
+  // top layer, plain colours, no pointer events: not part of the look, never in the way.
+  function hoverTag(on, want) {
+    if (!document.body && on) return;               // (the next check)
+    if (!on) { if (hoverTagEl) { hoverTagEl.remove(); hoverTagEl = null; } return; }
+    if (!hoverTagEl) {
+      hoverTagEl = document.createElement("div");
+      hoverTagEl.className = "haint-hover-tag";
+      if ("popover" in hoverTagEl) hoverTagEl.setAttribute("popover", "manual");
+      hoverTagEl.style.cssText = `position:fixed;inset:8px auto auto 8px;margin:0;padding:3px 7px;border:0;border-radius:5px;
+        background:#000;color:#fff;font:600 12px/1.3 monospace;pointer-events:none;z-index:2147483647;color-scheme:normal;`;
+    }
+    const text = "Hover test: " + hoverMode + (want !== hoverMode ? " (set " + want + ": reload)" : "");
+    if (hoverTagEl.textContent !== text) hoverTagEl.textContent = text;
+    if (!hoverTagEl.isConnected) {
+      document.documentElement.appendChild(hoverTagEl);
+      try { hoverTagEl.showPopover && hoverTagEl.showPopover(); } catch (e) { /* a plain fixed tag */ }
+    }
+  }
+  const lookKind = () => (alone || !lookStyle.isConnected ? "none" : /html \{ filter/.test(lookStyle.textContent) ? "html"
+    : /filter:/.test(lookStyle.textContent) ? "parts" : "none");
+  // One line as each home page starts, before any pointer movement: which mode it runs, which look.
+  function hoverStartLine() {
+    send({ q: "hover", line: "hover " + HOVER_PAGE + " " + hoverMode + ": page start | look " + lookKind() });
   }
   function startHover() {
     let lastMove = -1e9, running = false, spanStart = 0, prev = 0, lines = 0;
@@ -930,8 +988,6 @@
     } catch (e) { /* measured without them */ }
     const pct = (a, q) => (a.length ? Math.round(a[Math.min(a.length - 1, Math.floor(q * a.length))]) : 0);
     const stats = (a) => { const b = a.slice().sort((x, y) => x - y); return a.length + " p50 " + pct(b, 0.5) + " p95 " + pct(b, 0.95) + " max " + pct(b, 1); };
-    const lookKind = () => (alone || !lookStyle.isConnected ? "none" : /html \{ filter/.test(lookStyle.textContent) ? "html"
-      : /filter:/.test(lookStyle.textContent) ? "parts" : "none");
     function flush(t) {
       if (frames.length >= 10 && lines < 30) {
         let sl = 0, sc = 0;
@@ -1168,13 +1224,13 @@
 
   if (NO_AI.length) put(noAiStyle, true);     // at once, before the page draws
   check();
-  checks = setInterval(check, 2000);
+  setInterval(check, 2000);
   // The look changed (the background waits on the panel for that): ask at once (QA, 1.81.18).
   try {
     chrome.runtime.onMessage.addListener((m) => {
       // bg.js: Docs changed this page's address by history (AP). The address decides at once,
       // with the state last known (the hop to the minimal editor), and the answer to this ask after.
-      if (alone) return false;
+      if (alone) { if (m && m.q === "look-changed") check(); return false; }   // (the hover test's mode)
       if (m && m.q === "address" && KNOWN.includes(last.look)) apply(Object.assign({}, last));
       if (m && (m.q === "look-changed" || m.q === "address")) check();
       return false;

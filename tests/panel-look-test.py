@@ -121,12 +121,30 @@ check(a == {"ok": True} and b == {"ok": False}, "at most 400 worker lines per pa
 # H, the hover-lag test (QA on 1.81.29): the keyholder's /var/lib/carrel/hover-test, read at each
 # ask; absent, unreadable or anything else: "a". Its lines: the mode and numbers only, capped.
 hf = tmp / "state" / "hover-test"
-check(p.look_status()["hover"] == "a", "no hover-test file: a")
-for text, want in (("off\n", "off"), ("None", "none"), ("a", "a"), ("loud", "a")):
+s = p.look_status()
+check(s["hover"] == "a" and s["hoverSet"] is False, "no hover-test file: a, not set")
+base = s["stamp"]
+stamps = {base}
+for text, want, is_set in (("off\n", "off", True), ("None", "none", True), ("a", "a", True), ("loud", "a", False)):
     hf.write_text(text)
-    check(p.look_status()["hover"] == want, f"hover-test {text.strip()!r}: {want}")
-hf.unlink(); hf.mkdir()
-check(p.look_status()["hover"] == "a", "an unreadable hover-test: a")
+    s = p.look_status()
+    check(s["hover"] == want and s["hoverSet"] is is_set, f"hover-test {text.strip()!r}: {want}, set {is_set}")
+    stamps.add(s["stamp"])
+# The stamp names the mode while the file sets it (QA on 1.81.30: the pages heard of a change only
+# at a reload that may not have happened): off, none and a set apart, junk the same as no file.
+check(len(stamps) == 4 and s["stamp"] == base, f"the stamp changes with the hover-test file ({sorted(stamps)})")
+hf.write_text("off")
+st = p.look_stamp()
+t0 = time.monotonic()
+threading.Timer(0.3, lambda: hf.write_text("none")).start()
+r = p.wait_look(st, seconds=5)
+dt = time.monotonic() - t0
+check(r["hover"] == "none" and r["stamp"] != st and dt < 0.8, f"a held ask answers as the hover-test file changes ({dt:.2f} s)")
+threading.Timer(0.3, hf.unlink).start()
+r = p.wait_look(r["stamp"], seconds=5)
+check(r["hover"] == "a" and r["hoverSet"] is False and r["stamp"] == base, "and as it's removed")
+hf.mkdir()
+check(p.look_status()["hover"] == "a" and p.look_status()["hoverSet"] is False, "an unreadable hover-test: a, not set")
 hf.rmdir()
 line = "hover docs off: raf 290 p50 17 p95 33 max 50 >33 4 | event 12 p50 24 p95 40 max 56 | loaf 3 style+layout 120 ms script 30 ms | look none"
 err = io.StringIO()

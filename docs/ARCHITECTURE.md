@@ -159,8 +159,10 @@ post-sign-in page to Docs; `noai-rules.json` blocks Docs' Gemini requests.
 - **The keyholder's probe** (temporary, for Austin's testing): `/var/lib/carrel/look-probe`
   present → `/api/look` says `probe` → Alt+click shows what's under the pointer.
 - **The hover-lag test** (temporary, QA's H; out in the cleanup version): `/var/lib/carrel/hover-test`
-  (`off`, `none`, `a`; absent or anything else `a`) → `/api/look` says `hover`; a home page takes
-  the mode in its first answer. Docs' home page: `off` leaves it alone (only measuring), `none` drops
+  (`off`, `none`, `a`; absent or anything else `a`) → `/api/look` says `hover` and `hoverSet`, and
+  the stamp carries it, so a change wakes the held ask; a home page takes the mode in its first
+  answer and reloads once into a new one (sessionStorage guard), naming its mode in a small tag at
+  the top left while the file sets it, plus one `page start` line. Docs' home page: `off` leaves it alone (only measuring), `none` drops
   the look's filter, `a` as now. Docs' and Word's home pages send `hover <docs|word> <mode>: …` lines
   (frame intervals, Event Timing for pointerover/mouseover, long animation frames, which look) per
   5 s of pointer movement, 30 a page; the panel logs them (600 a run).
