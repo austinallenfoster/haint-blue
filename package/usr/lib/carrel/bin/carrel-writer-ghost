@@ -128,6 +128,11 @@ def swaymsg(*args, timeout=3):
         return ""
 
 
+# The exit status for "sway's rules aren't loaded": carrel-writer's keep_ghost doesn't start the
+# ghost again after it (they come only with the restart: QA, AZ on 1.81.31). Same number there.
+NO_RULES = 3
+
+
 def sway_has_rules():
     """sway.conf's rules for the ghost (assign, no_focus, floating). Between an update and its
     restart, sway runs the old config: without them the ghost would land tiled, bordered and
@@ -654,7 +659,7 @@ def main():
         return 0
     if not sway_has_rules():
         log("sway's rules for the ghost aren't loaded yet (an update waiting for its restart): no ghost")
-        return 0
+        return NO_RULES
     global POPUP_LABEL
     POPUP_LABEL = sway_version() >= (1, 10)
     GLib.set_prgname(APP_ID)

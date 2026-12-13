@@ -99,4 +99,17 @@ check(len(started) == 3 and "ghost restarted (it never started)" in log.read_tex
 h["ghost"].returncode = 0; h["closing"] = True
 w.keep_ghost(h, now=1000, start=start)
 check(len(started) == 3, "never once Writer is closing")
+# AZ (QA on 1.81.31): a ghost that found sway's rules for it not loaded (status 3) isn't started
+# again: they come only with the restart. Logged once. Any other exit still brings it back.
+h3 = {"ghost": Ghost(3), "ghost_at": 0.0, "lock": threading.Lock()}
+w.keep_ghost(h3, now=50, start=start)
+w.keep_ghost(h3, now=70, start=start)
+check(len(started) == 3 and log.read_text().count("no ghost until the restart") == 1,
+      "a ghost without sway's rules (status 3): not started again, logged once")
+h3["ghost"] = Ghost(1)
+w.keep_ghost(h3, now=80, start=start)
+check(len(started) == 4, "   another exit still brings it back")
+g = (src.parent / "carrel-writer-ghost").read_text()
+check(f"NO_RULES = {w.GHOST_NO_RULES}" in g and re.search(r"not sway_has_rules\(\):\n.*\n\s+return NO_RULES", g),
+      "   the ghost exits with that status when sway's rules aren't loaded (carrel-writer-ghost's NO_RULES)")
 sys.exit(fail)

@@ -498,18 +498,26 @@ def start_ghost():
 
 
 GHOST_RESTART_S = 10
+GHOST_NO_RULES = 3       # carrel-writer-ghost's NO_RULES: sway's rules for it not loaded until the restart
 
 
 def keep_ghost(helpers, now=None, start=None):
     """Writer's ghost again if it exited (QA, AU on 1.81.30: it is Writer's only way to switch focus
     mode and to the other apps, and nothing brought it back): at most once per 10 s, logged. Under
-    the helpers' lock, so Writer closing (main ends the ghost) can't race a restart."""
+    the helpers' lock, so Writer closing (main ends the ghost) can't race a restart. A ghost that
+    found sway's rules for it not loaded (an update waiting for its restart) isn't started again:
+    it would find the same every 10 s until the restart (QA, AZ on 1.81.31); logged once."""
     now = time.monotonic() if now is None else now
     with helpers["lock"]:
         if helpers.get("closing"):
             return
         ghost = helpers.get("ghost")
         if ghost is not None and ghost.poll() is None:
+            return
+        if ghost is not None and ghost.returncode == GHOST_NO_RULES:
+            if not helpers.get("ghost_no_rules"):
+                helpers["ghost_no_rules"] = True
+                log("no ghost until the restart (sway's rules for it aren't loaded): not started again")
             return
         if now - helpers.get("ghost_at", float("-inf")) < GHOST_RESTART_S:
             return
