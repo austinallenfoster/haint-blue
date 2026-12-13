@@ -234,14 +234,15 @@ window.chrome = { runtime: { lastError: null, getURL: (p) => p, onMessage: { add
 <pre id="out"></pre>
 <script>setTimeout(() => {
   const g = document.querySelector("button.haint-ghost"), row = () => document.querySelector(".haint-menu [data-item=focus]");
-  g.click(); const before = row().getAttribute("aria-checked");
+  const hint = () => row().querySelector(".haint-menu-hint").textContent.replace(/ /g, "_");
+  g.click(); const before = row().getAttribute("aria-checked"), hints = [hint()];
   row().click();
   setTimeout(() => {
-    const off = g.dataset.state; g.click(); const offRow = row().getAttribute("aria-checked");
+    const off = g.dataset.state; g.click(); const offRow = row().getAttribute("aria-checked"); hints.push(hint());
     focus = true; if (heard) heard({ q: "look-changed" });      // the panel turns it on again
     setTimeout(() => {
       document.getElementById("out").textContent = "ONE sent=" + sent.join("+") + " before=" + before + " ghost=" + off
-        + " row=" + offRow + " follows=" + row().getAttribute("aria-checked") + " ghost=" + g.dataset.state;
+        + " row=" + offRow + " follows=" + row().getAttribute("aria-checked") + " ghost=" + g.dataset.state + " hints=" + hints.concat(hint()).join("/");
     }, 500);
   }, 500);
 }, 2500);</script></body></html>
@@ -254,9 +255,10 @@ one_run() {   # name, expected
   if [[ $got == "ONE $2" ]]; then echo "ok    $1: $2"; else echo "FAIL  $1: wanted '$2', got '$got'"; fail=1; fi
 }
 one_page one-docs-home docs.google.com /document/u/0/
-one_run one-docs-home "sent=focus:false before=true ghost=off row=false follows=true ghost=focus"
+# (The row's hint says what the setting does: on Docs' home page, off, "Documents open with menus": QA, AX.)
+one_run one-docs-home "sent=focus:false before=true ghost=off row=false follows=true ghost=focus hints=Just_the_page,_no_menus/Documents_open_with_menus/Just_the_page,_no_menus"
 one_page one-word word.cloud.microsoft /
-one_run one-word "sent=focus:false before=true ghost=off row=false follows=true ghost=focus"
+one_run one-word "sent=focus:false before=true ghost=off row=false follows=true ghost=focus hints=Just_the_page/Ribbon_showing/Just_the_page"
 
 # The first-run tour: the first time focus mode is on in a document, three cards over the
 # ghost (the second rings it), then the panel is told it was seen (it says "tour": "seen"

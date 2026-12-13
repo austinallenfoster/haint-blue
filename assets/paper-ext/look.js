@@ -434,7 +434,9 @@
   function focusRow(row, on) {
     row.setAttribute("aria-checked", String(on));
     const hint = row.querySelector(".haint-menu-hint");
-    if (hint) hint.textContent = DOCS_HOME ? "Just the page, no menus" : on ? "Just the page" : DOCS ? "Menus and toolbar showing" : "Ribbon showing";
+    // (Docs' home page: what documents open as. Off said "Just the page, no menus" too: QA, AX.)
+    if (hint) hint.textContent = DOCS_HOME ? (on ? "Just the page, no menus" : "Documents open with menus")
+      : on ? "Just the page" : DOCS ? "Menus and toolbar showing" : "Ribbon showing";
     const old = row.querySelector(".haint-switch");
     if (old) old.replaceWith(focusSwitch(on)); else row.appendChild(focusSwitch(on));
   }
