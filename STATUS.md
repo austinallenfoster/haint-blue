@@ -8,9 +8,9 @@ the per-item detail lives in its commits, and the previous version's block moves
 ## Versions
 
 - `main`: **1.66** (official, on R2 `latest/`). Customers update from 1.7.
-- `test/next`: **1.81.32** (add-on 2.28, **CI pending**): QA on 1.81.31: H-D (hover mode "b": Docs'
+- `test/next`: **1.81.32** (add-on 2.28, **green**): QA on 1.81.31: H-D (hover mode "b": Docs'
   home page's look in small parts), AZ (no ghost restarts without sway's rules), BA (report journal order).
-  CI: (pending).
+  CI: Haint Blue 49143549440 (macapp rerun: no Intel Mac runner the first time), Look 49143549418, Writer lab 49143549233 (0eeeb30).
 - 1.81.31 (H's readings settled: the filter on html), 1.81.30, 1.81.29: `docs/history.md`.
 - Stay on 1.81.x until 2.0; Austin decides when `main` gets it.
 
