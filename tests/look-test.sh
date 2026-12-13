@@ -161,6 +161,35 @@ toggles() {   # name, expected
 toggle_page toggled-6x false ghost; toggles toggled-6x "EMEMEMEM state=focus"
 toggle_page panel-6x false panel;   toggles panel-6x "EMEMEMEM state=focus"
 toggle_page docs-refuses true ghost; toggles docs-refuses "EMEMEME state=focus"
+# Focus turned on with a document open, told twice in one moment (the panel's note and a check):
+# one hop, counted once (QA, AY on 1.81.30: the 11"'s journal showed the first hop aborted by a
+# second). 2.26 hopped twice: two marks in haintHops.
+twice_page() {   # name
+  cat > "$T/$1.html" <<HTML
+<!doctype html><html><head>
+<meta http-equiv="Content-Security-Policy" content="require-trusted-types-for 'script'">
+<script>
+const minimal = new URLSearchParams(location.search).get("rm") === "minimal";
+window.__haintHost = "docs.google.com"; window.__haintPath = minimal ? "/document/d/test/view" : "/document/d/test/edit";
+const log = JSON.parse(sessionStorage.getItem("testLog") || "[]"); log.push(minimal ? "M" : "E");
+sessionStorage.setItem("testLog", JSON.stringify(log));
+let heard = null;
+window.chrome = { runtime: { lastError: null, getURL: (p) => p, onMessage: { addListener: (f) => { heard = f; } },
+  sendMessage: (m, cb) => cb && cb(m.q === "look" ? { look: "paper", focus: sessionStorage.getItem("testFocus") === "1" } : { ok: true }) } };
+</script><script src="$PWD/assets/paper-ext/look.js"></script></head>
+<body><div id="docs-chrome" style="height:120px">menus</div>
+<div id="docs-editor-container"><div id="docs-editor" style="height:600px"><div class="kix-appview-editor" style="height:300px">the page</div></div></div>
+<pre id="out"></pre>
+<script>
+if (!minimal) setTimeout(() => { sessionStorage.setItem("testFocus", "1"); heard({ q: "look-changed" }); heard({ q: "look-changed" }); }, 1200);
+setTimeout(() => { document.getElementById("out").textContent = "TWICE " + log.join("") + " hops=" + JSON.parse(sessionStorage.getItem("haintHops") || "[]").length; }, 1500);
+</script></body></html>
+HTML
+}
+twice_page twice
+got=$(timeout 90 "$CHROME" --headless=new --no-sandbox --disable-gpu --allow-file-access-from-files \
+  --virtual-time-budget=8000 --dump-dom "file://$T/twice.html" 2>/dev/null | grep -oE 'TWICE [EM]+ hops=[0-9]+' | head -n 1 || true)
+if [[ $got == "TWICE EM hops=1" ]]; then echo "ok    twice: EM hops=1"; else echo "FAIL  twice: wanted 'EM hops=1', got '$got'"; fail=1; fi
 # The ghost's menu: Focus mode (a switch, on), all documents (Docs' home, this account's),
 # the other writing apps; switching asks the panel; Escape closes it; the hover label says
 # what's in it. On Docs' home page: no "All documents". Keys: the arrows move through it.

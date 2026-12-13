@@ -201,6 +201,10 @@ update URL (`http://127.0.0.1:8099/paper-update.xml`). `@@PORT@@` in the sources
   swap (10 s at most). One worker line per new document, any time (not only the first minutes):
   `create tab N: swap <ms> ms after start, hop|stayed (key|input|pointer)|focus off: stayed` (ms
   from look.js's start, just after commit). `docs-open-test.py` 5 and 7 (real keys, Playwright).
+- One hop at a time (2.27, QA's AY on 1.81.30: focus on with a document open started the hop twice
+  on the 11", `…rm=minimal` ERR_ABORTED then client_redirect): `docsGo` does nothing while a hop to
+  the same address from this page is pending (10 s at most, so a hop that never left can be tried
+  again), and it counts once toward `haintHops`. `look-test.sh` `twice`.
 - look.js's start-of-page probe sends two lines per page (times, then light), each under 250
   characters (bg.js keeps 280 with "probe tab N: "; element names 32 at most); a canvas, picture,
   frame or video on top is named ("opaque"), never read; filters that aren't the look's count as

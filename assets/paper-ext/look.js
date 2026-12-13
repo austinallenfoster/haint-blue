@@ -693,17 +693,24 @@
   function docsMinimal() { return /\/view$/.test(curPath()) && new URLSearchParams(location.search).get("rm") === "minimal"; }
   // reload: go even to the address the page is at (a page whose look was set up for another kind
   // of page: AP).
+  // A hop already on its way from this page: another to the same address does nothing (QA, AY on
+  // 1.81.30: focus turned on with a document open started it twice on the 11", the first aborted,
+  // ERR_ABORTED then client_redirect; two answers in one moment, the panel's note and a check).
+  // Pending for 10 s at most: a hop that never left (refused, offline) can be tried again.
+  let hopTo = null, hopAt = 0;
   function docsGo(minimal, reload) {
     const u = new URL(location.href);
     if (minimal) { u.pathname = u.pathname.replace(/\/edit$/, "/view"); u.searchParams.set("rm", "minimal"); }
     else { u.pathname = u.pathname.replace(/\/view$/, "/edit"); u.searchParams.delete("rm"); }
     if (u.href === location.href && !reload) return;
+    if (hopTo === u.href && performance.now() - hopAt < 10000) return;
     try {
       const now = Date.now(), t = JSON.parse(sessionStorage.getItem("haintHops") || "[]").filter((x) => now - x < 30000);
       if (t.length >= 3) { broken = true; return; }
       sessionStorage.setItem("haintHops", JSON.stringify(t.concat(now)));
     } catch (err) { /* no storage: go anyway */ }
     try { sessionStorage.setItem("haintFrom", `${hopWhy}: focus ${minimal ? "on" : "off"}`); } catch (err) { /* */ }
+    hopTo = u.href; hopAt = performance.now();
     location.replace(u.href);
   }
   function asked() { try { sessionStorage.removeItem("haintHops"); } catch (err) { /* */ } }
