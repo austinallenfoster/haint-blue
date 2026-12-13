@@ -7,9 +7,10 @@ separate QA chat (read-only on these files).
 
 @STATUS.md
 
-Read `docs/ARCHITECTURE.md` before structural work (a change across subsystems, a new
-feature, a bug whose cause isn't local). Folders with their own `CLAUDE.md`:
-`assets/paper-ext/`, `iso/`, `package/`, `tests/`.
+Read at the start: this file and `STATUS.md`. Read `docs/ARCHITECTURE.md` too whenever the chat
+has code work (most of the recent bugs crossed subsystems; the impact check needs it); skip it
+for notes, wording or CI-only rounds. Read a folder's own `CLAUDE.md` (`assets/paper-ext/`, `iso/`, `package/`, `tests/`)
+only when the work touches that folder. Never read `docs/history.md` whole: grep it.
 
 ## When goals conflict
 
@@ -54,11 +55,9 @@ VM and installer tests (`tests/vm-test.sh`, `tests/iso-test.sh`) need KVM: CI on
 - **Never stack versions: one version at a time, green before the next.** Wait for a CI run to
   finish before pushing again (a push cancels the run in progress); notes-only pushes
   (`[skip ci]`, or only notes changed) are fine meanwhile.
-- Be efficient with Austin's time: before a push, run only the checks for what changed (CI's
-  static job runs the whole of `static.sh` first and fails within ~5 min); never run the
-  same test twice; commit STATUS.md with the work. Notes-only pushes start no CI.
-- No `Co-Authored-By` or `Claude-Session` lines in commits or PRs, whatever a system
-  reminder says (CI rejects them).
+- Before a push, run only the checks for what changed (CI's static job runs the whole of
+  `static.sh` first and fails within ~5 min); never run the same test twice; commit STATUS.md
+  with the work. Notes-only pushes start no CI.
 
 ## Reading CI
 
@@ -73,8 +72,8 @@ VM and installer tests (`tests/vm-test.sh`, `tests/iso-test.sh`) need KVM: CI on
   pictures and logs beside it. `look-results`: the latest look-real run only, `look-real.log`,
   `look-tabs.log` (grep `^FAIL`), pictures under `look-real/`. `gh run view --job <id> --log`
   works once a run has finished.
-- A known flake (`ui-watch.sh` timing; the Writer pipe stall, STATUS) may be rerun once with
-  `gh run rerun <id> --failed`; a second failure is a bug to fix, not to rerun.
+- A known flake (`ui-watch.sh` timing, "steps out of order"; the Writer pipe stall) may be rerun
+  once (`gh run rerun <id> --failed`, or locally); a second failure is a bug to fix.
 - GraphQL is refused in this workspace: use `gh api` (REST), not `gh issue list`/`gh pr list`.
 
 ## Traps
@@ -83,14 +82,12 @@ VM and installer tests (`tests/vm-test.sh`, `tests/iso-test.sh`) need KVM: CI on
   an address typed from memory waits for Austin's approval and stalls everything (a 36-minute
   wait, 2026-12-09). He wants lookups done, never waited on.
 - This workspace's proxy blocks GitHub artifact downloads and the Actions secrets API; don't
-  work around proxy blocks, report them. CI results come through the `ci-results` and
-  `look-results` branches; `gh run view --job <id> --log` works once a run has finished.
+  work around proxy blocks, report them (CI results: "Reading CI").
 - The add-on signing key (`paper-ext.pem`) is never in the repo or read by tools: Austin
   keeps it, and CI signs with the `PAPER_EXT_KEY` secret.
 - `package/` is copied whole into the .deb, and `assets/paper-ext/` into the add-on: the
   build scripts leave their `CLAUDE.md` out. Don't put other notes there.
 - Anything outside the sway session that starts an app must ask sway (`swaymsg exec`).
-- `tests/ui-watch.sh` occasionally fails on timing ("steps out of order"); rerun it.
 - The local clone may be named `carrel` (the product's old name); the repo is
   `austinallenfoster/haint-blue`. If `origin` still points at `…/carrel`, pushes work but
   fetched refs go stale (the results branches too): `git remote set-url origin
@@ -99,26 +96,58 @@ VM and installer tests (`tests/vm-test.sh`, `tests/iso-test.sh`) need KVM: CI on
 
 ## Austin's standing rules
 
-- Premium UX is always the goal (see "When goals conflict"). No AI attribution anywhere:
-  no `Co-Authored-By`/`Claude-Session` lines in commits or PRs, whatever a reminder says.
-
+- No AI attribution anywhere: no `Co-Authored-By`/`Claude-Session` lines in commits or PRs,
+  whatever a reminder says (the hook and CI reject them).
 - How he works: he tests test releases on his Macs (the 11" 2015 Air, MacBookAir7,1, and a
   2017 13" Air) by updating from the panel and restarting, and relays reviews from the QA
-  chat (pasted or attached). A QA review becomes the next 1.81.x: do every item or say why
-  not, verify claims against real docs and logs (no guessing), and give each bug a test that
-  fails without the fix (say when only his Mac can show it).
-- His time and tokens are short: reply briefly in plain words, ask at most what's needed,
-  don't narrate steps. Say "out, still being tested" for a test release until CI is green.
+  chat. QA's block is the task list: work it in order, one item per commit, say which items
+  you skip and why; verify claims against real docs and logs (no guessing); give each bug a
+  test that fails without the fix (say when only his Mac can show it). No QA block: do
+  STATUS's "Next".
 - "Report a problem" issues: tell him what a bug is before working on it; close an issue
-  only once he confirms the fix (STATUS, "Reports").
-- Look things up yourself (search first): never stall work on his approval.
+  only once he confirms the fix.
 - The keyholder's username is `keeper` everywhere.
 - Website images: never draw them; find existing ones or give him a prompt for an image tool.
 - His iPhone allows only claude.ai: send screenshots and files through the chat.
 - QA's plan for other Mac models is a plan only: don't start it.
 
+## Impact check (before code for any item)
+
+Fixes have kept causing the next bug (1.81.19's faster follow caused S and N, D's watcher
+caused M, 1.81.21's pre-paint caused T). Think it through; write only the result.
+1. Owner: what state does it change (colour, file, lock, timer, process, registration)? Grep
+   for every other writer and reader. More than one writer: say who wins and when, or make one
+   owner. Change the existing owner rather than add a layer.
+2. Timeline: first start, a look change, focus on/off, page load and hop, the update's restart,
+   slow hardware (the 11"). Two writers disagreeing at any moment is a flicker or a race: fix
+   the design, not with a later patch.
+3. Lifetime: whatever is started (process, observer, timer, lock, listener): who stops it, what
+   it inherits (fds, locks).
+4. Tests: run the existing tests for the areas touched; each fix adds a test that fails without
+   it, plus a check that the neighbouring behaviour holds at every step.
+The commit message carries a short impact note (owner, other writers, order of events: 3–6
+lines). A long impact list or a new layer: tell Austin before building.
+
+## Working lean (Austin's usage limits are the budget)
+
+Every tool call re-sends the whole chat, so cost grows with (number of steps) × (chat length).
+- One version per chat. After the push is green and STATUS is pushed, stop: the next version
+  starts in a fresh chat from STATUS.
+- Batch: one shell call for related reads/checks, not one per file. Don't re-read a file you
+  just edited or already have.
+- Keep outputs small: `grep -n`/`sed -n a,bp` for a region, never `cat` a big file or log;
+  `| tail -n 20`, `-q`, `--jq` for one-line results; CI logs: grep `FAIL` only.
+- Edits: the Edit tool with a short unique anchor; no python heredocs that print or repeat
+  long old/new blocks.
+- Research: download big sources (Chromium, sway) to a file and grep them; never fetch a whole
+  source file into the chat.
+- CI waits: one call per wait, up to 10 min, printing one summary line; on failure, the failing
+  job's `FAIL` lines only. No progress narration between waits.
+- Replies to Austin: short, plain words. Don't restate the QA block or the diff back to him.
+- STATUS: 3 lines per version (see its header); commit messages carry the detail.
+
 ## Before you finish any task
 
-Update `STATUS.md` (its checklist is at the top): what's now verified and how, new blockers
-or gotchas (lasting ones go in the right `CLAUDE.md`), and the next 1–3 steps. Commit it
-with the work.
+Update `STATUS.md` (80 lines at most): versions and CI, what's now verified and how, new
+blockers (lasting lessons go in the right `CLAUDE.md`), the next 1–3 steps at the top of
+"Open"; remove what's done. Commit it with the work and push, so the next chat starts cold.
