@@ -173,6 +173,28 @@ logs = p.report_logs()
 check("== Docs' layout" in logs and '"n":7' in logs and '"covered":true' in logs and '"n":1,' not in logs,
       "the last six layout snapshots go with a report")
 check(p.keep_layout({"snap": "words"}) == {"ok": False}, "a snapshot that isn't one is refused")
+# BA (QA on 1.81.31): the journal in its own order, to the microsecond: the same second's lines
+# came out alphabetically (sorted(set()) on short-iso). Both calls' entries merged by time, one kept
+# of an entry both found, a message's further lines kept with it.
+J = {"-u": "2026-12-13T10:21:39.100000-06:00 mac carrel-panel[9]: docs redirect: on\n"
+           "2026-12-13T10:21:39.900000-06:00 mac carrel-panel[9]: docs redirect: off\n"
+           "    a second line of off\n",
+     "-t": "2026-12-13T10:21:39.500000-06:00 mac carrel-app[1]: started docs\n"
+           "2026-12-13T10:21:39.100000-06:00 mac carrel-panel[9]: docs redirect: on\n"}
+def journal_run(args, timeout=45):
+    ran.append(args)
+    if args[0] == "journalctl":
+        return 0, J["-u" if "-u" in args else "-t"], ""
+    return fake_run(args, timeout)
+p.run = journal_run
+logs = p.report_logs()
+p.run = fake_run
+body = logs.split("== journal (Haint Blue, this start) ==\n", 1)[1].split("\n== ", 1)[0]
+want = ["redirect: on", "started docs", "redirect: off", "    a second line of off"]
+at = [body.find(x) for x in want]
+check(all(a >= 0 for a in at) and at == sorted(at) and body.count("redirect: on") == 1
+      and all("short-iso-precise" in a for a in ran if a[0] == "journalctl"),
+      f"the journal in its order, to the microsecond, once each ({body!r})")
 check(not any("greetd" in a for a in ran if a[0] == "journalctl"), "the session's own log isn't sent")
 
 # A half-written report is kept as it's typed (the panel closes when you click away) and goes

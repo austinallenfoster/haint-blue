@@ -280,19 +280,35 @@ def addon_note(body):
     return {"ok": True}
 
 
+def journal_entries(out):
+    """journalctl's lines as entries: a message's further lines (indented) stay with its first."""
+    entries = []
+    for line in out.splitlines():
+        if line[:1].isspace() and entries:
+            entries[-1] += "\n" + line
+        elif line.strip():
+            entries.append(line)
+    return entries
+
+
 def report_logs():
     """Haint Blue's own recent logs: its services and programs this start, what has failed,
     and Writer's log, with document names taken out; never what's in a document. Not the
     session's (greetd: the apps' own output, which can carry page titles). At most ~48 KB."""
     import pwd
     parts, lines = [], []
-    base = ["journalctl", "-b", "--no-pager", "-q", "-o", "short-iso", "-n", "250"]
+    base = ["journalctl", "-b", "--no-pager", "-q", "-o", "short-iso-precise", "-n", "250"]
     for match in (["-u", "carrel*"],                              # its services
                   ["-t", "carrel-app", "-t", "carrel-start", "-t", "carrel-paper", "-t", "carrel-backlight"]):
         rc, out, _ = run(base + match, timeout=20)
         if rc == 0:
-            lines += out.splitlines()
-    parts.append("== journal (Haint Blue, this start) ==\n" + ("\n".join(sorted(set(lines))) or "(nothing)"))
+            lines += journal_entries(out)
+    # In the journal's order: each call's entries come in it, the two merged by their time (to the
+    # microsecond, a stable sort), an entry both found kept once. sorted(set()) to the second put the
+    # same second's lines in alphabetical order (QA, BA on 1.81.31: Word's "docs redirect: off"
+    # before "on").
+    lines = sorted(dict.fromkeys(lines), key=lambda e: e.split(" ", 1)[0])
+    parts.append("== journal (Haint Blue, this start) ==\n" + ("\n".join(lines) or "(nothing)"))
     rc, out, _ = run(["systemctl", "--failed", "--no-legend", "--no-pager"], timeout=10)
     parts.append("== failed services ==\n" + (out.strip() or "(none)"))
     try:
