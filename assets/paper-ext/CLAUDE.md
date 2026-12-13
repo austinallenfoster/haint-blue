@@ -191,6 +191,16 @@ update URL (`http://127.0.0.1:8099/paper-update.xml`). `@@PORT@@` in the sources
   right). A docs.google.com page set up as another kind whose address becomes a document's: one
   replace to it (templates' route unverified, CI is signed out). `look-test.sh` `create-*`,
   `docs-open-test.py` 5.
+- The hop at a new document's swap (2.27, QA's AS on 1.81.30: on the 11" it came ~557 ms after
+  /create committed, a reload under a writer who may have started typing): a `/create` page that has
+  had a trusted keydown, input or pointerdown stays at /edit, in focus mode's style (bars put away,
+  the desk), until the focus setting changes (`stay`; a change is someone asking: then the usual
+  hop). Docs types into a same-origin frame of its own (its text event target): keys there never
+  reach the top window, and focus going in gives the window a blur but no focusin (Chromium, tested
+  with Playwright), so that frame's window is watched from the blur, and by a 200 ms check until the
+  swap (10 s at most). One worker line per new document, any time (not only the first minutes):
+  `create tab N: swap <ms> ms after start, hop|stayed (key|input|pointer)|focus off: stayed` (ms
+  from look.js's start, just after commit). `docs-open-test.py` 5 and 7 (real keys, Playwright).
 - look.js's start-of-page probe sends two lines per page (times, then light), each under 250
   characters (bg.js keeps 280 with "probe tab N: "; element names 32 at most); a canvas, picture,
   frame or video on top is named ("opaque"), never read; filters that aren't the look's count as

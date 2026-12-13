@@ -24,6 +24,10 @@ so /edit (in the control) is gone before it can draw and the minimal editor draw
      html. Focus on: the create page is a document page (parts, focus mode) and lands in the minimal
      editor with no near-white frame; back goes to the home page, forward and a reload stay in the
      minimal editor. (Fails on 2.25: one filter on html, no hop.)
+  7. a new document typed in before Docs swaps its address (QA, AS on 1.81.30), focus on: it stays at
+     /edit (no reload, the words kept) in focus mode's style, with one "create" line (stayed (key));
+     the panel off then on: the bars, then the minimal editor. Case 5's new document says "hop".
+     (Fails on 2.26: the hop reloads it.)
   6. one focus mode everywhere (Austin, QA's AQ): the ghost on Docs' home page turns the panel's
      setting off, and a document opened then has its menus (/edit); the ghost in that document turns
      it on: the minimal editor, and the home page's ghost says on; the panel off: the document to
@@ -109,10 +113,15 @@ def doc_page(path):
 # address by history (QA's journal on the 11": a link to /create?usp&ths, then same page, history ->
 # /document/d/*/edit?tab). What the add-on had on this page just before is kept for the test.
 # (The swap at 1.2 s, after the page has drawn: QA's reading; not verified on real Docs.)
+# Typing goes to Docs' text event target, a same-origin frame of its own that Docs focuses as the
+# editor starts (keys there never reach the top page's listeners): played by an editable frame here.
 CREATE_PAGE = f"""<!doctype html><html><head><title>Untitled document</title></head><body style="margin:0">
 <div id="docs-chrome" style="height:110px;overflow:hidden">menus</div>
 <div id="docs-editor-container"><div id="docs-editor" style="height:700px"><div class="kix-appview-editor" style="height:700px"></div></div></div>
+<iframe class="docs-texteventtarget-iframe" tabindex="-1" style="position:absolute;top:-10000px;width:1px;height:1px;border:0"></iframe>
 <script>
+setTimeout(() => {{ const d = document.querySelector(".docs-texteventtarget-iframe").contentDocument;
+  d.body.contentEditable = "true"; d.body.focus(); }}, 200);
 // Docs builds its editor's page by script, well after the add-on's look is in (the 11"'s probe: the
 // mark before Docs' content): the white sheet comes 400 ms in, not in the first frame.
 setTimeout(() => {{ const p = document.createElement("div"); p.style.cssText = "width:600px;margin:40px auto;background:#fff;min-height:600px;padding:40px";
@@ -215,7 +224,7 @@ def new_document(page, box, name):
     # Focus off: Docs' own address swap and nothing more; the look in parts all along.
     state["focus"] = False
     page.goto(HOME); page.wait_for_timeout(2500)
-    requests.clear()
+    requests.clear(); n = len(worker_lines)
     page.click("#new")
     try: page.wait_for_url(f"**{NEW}edit**", timeout=10000)
     except Exception: pass
@@ -226,16 +235,20 @@ def new_document(page, box, name):
     check(saw == "html=none editor=look chrome=block", f"5. a new document, focus off: /create in parts, never one filter on html ({saw})")
     check(path() == NEW + "edit" and now == "html=none editor=look" and not any(r.startswith(NEW) for r in requests),
           f"   and after Docs' address swap: /edit, still in parts, no reload ({page.url}, {now}, requests {requests})")
+    off = [l for l in worker_lines[n:] if l and l.startswith("create tab ")]
+    check(len(off) == 1 and off[0].endswith(" ms after start, focus off: stayed"), f"   one line: the swap, focus off (AS) ({off})")
     # Focus on: the create page as a document in focus mode, then the minimal editor, filmed.
     state["focus"] = True
     page.goto(HOME); page.wait_for_timeout(2500)
-    requests.clear()
+    requests.clear(); n = len(worker_lines)
     white = film(page, f"{name}-new", lambda: page.click("#new"), lambda: page.wait_for_url("**rm=minimal**", timeout=15000)
                  or page.wait_for_selector(".kix-appview-editor", timeout=15000))
     saw = page.evaluate("sessionStorage.getItem('createSaw')")
     check(saw == "html=none editor=look chrome=none", f"   focus on: /create is a document page in focus mode (parts, no title bar) ({saw})")
     check(page.url == f"https://docs.google.com{NEW}view?tab=t.0&rm=minimal", f"   and lands in the minimal editor, its tab kept ({page.url})")
     check(not white, f"   with no near-white frame ({len(white)})")
+    hop = [l for l in worker_lines[n:] if l and l.startswith("create tab ")]
+    check(len(hop) == 1 and hop[0].endswith(" ms after start, hop"), f"   one line: when Docs swapped the address, and the hop (AS) ({hop})")
     page.go_back(); page.wait_for_timeout(2000)
     back = page.url
     page.go_forward(); page.wait_for_timeout(2500)
@@ -243,6 +256,36 @@ def new_document(page, box, name):
     page.reload(); page.wait_for_timeout(3000)
     check(back == HOME and "rm=minimal" in fwd and page.url == fwd,
           f"   back: the home page ({back}); forward ({fwd}) and a reload ({page.url}): the minimal editor")
+
+
+def typed_first(page):
+    """7. A new document the writer has already typed in when Docs swaps its address (QA, AS on
+    1.81.30: on the 11" the hop came ~0.5 s after the page showed, reloading under the writer)."""
+    path = lambda: urllib.parse.urlparse(page.url).path
+    state["focus"] = True
+    page.goto(HOME); page.wait_for_timeout(2500)
+    requests.clear(); n = len(worker_lines)
+    page.click("#new")
+    page.wait_for_timeout(700)
+    page.keyboard.type("Once")                          # (into Docs' text frame, before the swap at 1.2 s)
+    page.wait_for_timeout(3500)
+    typed = page.evaluate("(document.querySelector('.docs-texteventtarget-iframe') || {}).contentDocument?.body.textContent ?? 'gone'")
+    chrome = page.evaluate("getComputedStyle(document.getElementById('docs-chrome')).display")
+    line = [l for l in worker_lines[n:] if l and l.startswith("create tab ")]
+    check(path() == NEW + "edit" and not any(r.startswith(NEW) for r in requests) and typed == "Once",
+          f"7. typed before Docs' swap, focus on: it stays at /edit, no reload, the words kept ({page.url}, {requests}, {typed!r})")
+    check(chrome == "none", f"   in focus mode's style there (the bars put away) ({chrome})")
+    check(len(line) == 1 and line[0].endswith(" ms after start, stayed (key)"), f"   one line: the swap and stayed (key) ({line})")
+    # The setting changed afterwards is someone asking: off shows the bars, on goes to the minimal editor.
+    state["focus"] = False
+    page.wait_for_timeout(2500)
+    chrome = page.evaluate("getComputedStyle(document.getElementById('docs-chrome')).display")
+    check(path() == NEW + "edit" and chrome == "block", f"   then the panel off: /edit with its bars ({page.url}, {chrome})")
+    state["focus"] = True
+    try: page.wait_for_url("**rm=minimal**", timeout=10000)
+    except Exception: pass
+    page.wait_for_timeout(1000)
+    check("rm=minimal" in page.url, f"   and on again: the minimal editor ({page.url})")
 
 
 def one_setting(ctx, page):
@@ -349,6 +392,7 @@ def run(name, ext_src, tmp, port, full):
             page.wait_for_timeout(3000)
             check(urllib.parse.urlparse(page.url).path.endswith("/edit"), f"4. focus off from the panel: /edit, and it stays ({page.url})")
             new_document(page, box, name)
+            typed_first(page)
             one_setting(ctx, page)
             print("  worker lines:", *[l for l in worker_lines if l and l.startswith(("docs redirect", "nav ", "probe"))][:16], sep="\n    ")
         ctx.close()

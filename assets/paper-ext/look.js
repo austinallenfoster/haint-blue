@@ -705,6 +705,45 @@
     location.replace(u.href);
   }
   function asked() { try { sessionStorage.removeItem("haintHops"); } catch (err) { /* */ } }
+  // A new document (/create) that Docs swaps to /d/ID/edit by history with focus on: the hop to the
+  // minimal editor reloads the page, ~0.5 s after it shows on the 11" (QA, AS on 1.81.30). If the
+  // writer has already typed, clicked or pressed a key there, the page stays: /edit in focus mode's
+  // style (its bars put away), until the focus setting changes. One line per new document: how long
+  // after the page's start Docs swapped the address, and whether it hopped or stayed.
+  const CREATE = DOCS && TOP && /\/create$/.test(PATH);
+  const createT0 = performance.now();
+  let touched = "", stay = false, swapSaid = false, touchPoll = 0;
+  // Docs takes typing in a same-origin frame of its own (its text event target), whose keys never
+  // reach this window; focus going into it gives this window a blur and no focusin (Chromium,
+  // tested). So that frame's window is watched too, found at the blur, and by a short check every
+  // 200 ms until the swap (focus already in it when the window got focus), 10 s at most.
+  const watched = new WeakSet();
+  function watchTouch(w) {
+    if (!w || watched.has(w)) return;
+    try {
+      for (const [type, why] of [["keydown", "key"], ["input", "input"], ["pointerdown", "pointer"]]) {
+        w.addEventListener(type, (e) => { if (e.isTrusted && !touched) touched = why; }, { capture: true, passive: true });
+      }
+      watched.add(w);
+    } catch (e) { /* another origin's frame: not Docs' text target */ }
+  }
+  const watchFocusedFrame = () => {
+    const a = document.activeElement;
+    if (a && a.tagName === "IFRAME") { try { watchTouch(a.contentWindow); } catch (e) { /* */ } }
+  };
+  if (CREATE) {
+    watchTouch(window);
+    addEventListener("blur", (e) => { if (e.target === window) watchFocusedFrame(); }, true);
+    touchPoll = setInterval(() => { if (swapSaid || performance.now() - createT0 > 10000) clearInterval(touchPoll); else watchFocusedFrame(); }, 200);
+  }
+  function createSwap(minimal) {
+    if (!CREATE || swapSaid) return;
+    swapSaid = true;
+    clearInterval(touchPoll);
+    stay = minimal && !!touched;
+    send({ q: "create", line: "swap " + Math.round(performance.now() - createT0) + " ms after start, "
+      + (!minimal ? "focus off: stayed" : stay ? "stayed (" + touched + ")" : "hop") });
+  }
   let focusOn = false, broken = false, last = {};
   // For the keyholder's testing only (QA, 1.81.14: a toolbar that took no clicks on a Mac, where
   // CI can't sign in): with /var/lib/carrel/look-probe present (the panel says probe), Alt+click
@@ -777,7 +816,7 @@
   function apply(s) {
     if (!["paper", "dark", "color"].includes(s.look)) return;   // no look known yet (check)
     probeOn = !!s.probe;
-    if (last.focus !== undefined && !!s.focus !== !!last.focus) { asked(); broken = false; hopWhy = ghostAsked ? "the ghost" : "the panel"; }
+    if (last.focus !== undefined && !!s.focus !== !!last.focus) { asked(); broken = false; stay = false; hopWhy = ghostAsked ? "the ghost" : "the panel"; }
     ghostAsked = false;
     last = s;
     // A docs.google.com page set up for another kind of page whose address became a document's by
@@ -792,10 +831,11 @@
       const minimal = !!s.focus;
       // (A plain /view page, someone's read-only link, is left alone when focus is off.)
       const onEdit = /\/edit$/.test(curPath());
+      if (onEdit) createSwap(minimal);
       // The page left behind for the minimal editor takes the desk's colour first: it was left
       // white, the flash between Docs' home page and a document (QA, 1.81.20). (bg.js's
       // pre-paint file usually has it so from the first frame; this, when it hasn't.)
-      if (minimal && onEdit) { hold(s.look, LOOK_DESK[s.look]); docsGo(true); if (!broken) return; }
+      if (minimal && onEdit && !stay) { hold(s.look, LOOK_DESK[s.look]); docsGo(true); if (!broken) return; }
       // Focus off: bg.js took its redirect out before any page heard of it (docFocus), so /edit stays.
       if (!minimal && docsMinimal()) { hold(s.look, LOOK_WHITE[s.look]); docsGo(false); if (!broken) return; }
     }

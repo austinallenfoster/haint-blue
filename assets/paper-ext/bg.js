@@ -68,6 +68,13 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     reply({ ok: true });
     return false;
   }
+  // A new document's address swap (/create -> /d/ID/edit) and whether the page hopped to the
+  // minimal editor or stayed (QA, AS on 1.81.30): numbers and words only, one line a document.
+  if (msg && msg.q === "create" && typeof msg.line === "string") {
+    diag("create tab " + tab + ": " + msg.line.replace(/[^\x20-\x7e]/g, "?").slice(0, 120));
+    reply({ ok: true });
+    return false;
+  }
   // The hover-lag test's lines from Docs' and Word's home pages (QA, H; temporary): numbers only,
   // look.js's own cap per page; the panel keeps a cap per run of its own.
   if (msg && msg.q === "hover" && typeof msg.line === "string") {

@@ -148,7 +148,8 @@ post-sign-in page to Docs; `noai-rules.json` blocks Docs' Gemini requests.
   A new document opens at `/document/(u/N/)create` and Docs swaps in `/d/ID/edit` by history
   (QA's AP): `/create` is a document page from its start (parts, the desk, `pre-doc`); `bg.js`
   tells the page when the address changes, and `docsGo` takes it to the minimal editor if focus
-  is on.
+  is on, unless the writer has already typed, clicked or pressed a key there (QA's AS): then it
+  stays at /edit in focus mode's style until the setting changes.
   Docs' focus mode is colours only: changing Docs' layout broke clicks and scrolling (1.66).
   Word: its bars hidden.
 - **No AI**: `NO_AI` hides Gemini's and Copilot's places (Stevo's AI Blocklist, plus a button

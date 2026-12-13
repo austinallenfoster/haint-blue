@@ -140,6 +140,10 @@ function ask(msg) {
   check(reply && reply.hoverSet === true, "the look reply says whether the hover-test file sets the mode (the home pages' tag: QA on 1.81.30)");
   await ask({ q: "hover", line: "hover docs off: raf 1 p50 17 p95 17 max 17 >33 0 | event 0 p50 0 p95 0 max 0 | loaf 0 style+layout 0 ms script 0 ms | look none" });
   check(allBodies.some((b) => b.event === "hover" && b.version === "2.5" && /^hover docs off: raf 1 /.test(b.line)), "a hover line goes to the panel as its own note (QA, H)");
+  await ask({ q: "create", line: "swap 557 ms after start, stayed (key)" });
+  for (let i = 0; i < 50 && !lines().includes("create tab 7: swap 557 ms after start, stayed (key)"); i++) await new Promise((ok) => setTimeout(ok, 100));
+  check(allBodies.some((b) => b.event === "worker" && b.line === "create tab 7: swap 557 ms after start, stayed (key)"),
+    "a new document's swap line goes to the panel as a worker line, with its tab (QA, AS)");
   // Every field look.js reads off the panel's settings (`last.<field>`) is in the reply.
   const read = [...new Set([...look.matchAll(/\blast\.(\w+)/g)].map((m) => m[1]))];
   const missing = read.filter((f) => !(reply && f in reply));
