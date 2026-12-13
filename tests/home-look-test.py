@@ -11,7 +11,11 @@ tag names it), then:
      levels (where the page draws one part over another: its rows' text over its own sticky header);
   2. "b" puts no filter on html, every filtered part is small (an eighth of the window at most), the
      band's grey is given directly, and the sticky header without a z-index is lifted;
-  3. the hover lines reach the panel: "hover docs b: … look fine …".
+  3. the hover lines reach the panel: "hover docs b: … look fine …", 0 bare;
+  4. the split lines as the page starts (QA, 1.81.32 item 1);
+  5. rows like the ones real Docs split: a state layer, a ⋮ placed against the list (kept whole, or
+     split where it would move), a selected row, a menu by class: b matches a hovered and selected,
+     its marks right in the first frame.
 Fails before H-D ("b" was taken as "a": one filter on html). How long a hover takes here (software
 GL) is printed for each mode, for reading only. The 11" is the real check.
 Needs Playwright and Pillow, under Xvfb:
@@ -78,6 +82,18 @@ def rows(more):
     f'<span class="title">{"Chapter " + str(i + 1) + " notes" if i % 3 else "A letter to the editor, " + str(i)}</span>'
     f'<span class="owner">{"me" if i % 2 else "<a href=#>Lauren</a>"}</span><span class="date">Dec {i % 28 + 1}, 2026</span>'
     + ('<button class="more" aria-label="More">⋮</button>' if more else '') + '</div>' for i in range(40))
+# QA on 1.81.32, item 5: rows like the ones real Docs split. A state layer (::before) that shows on
+# hover; a ⋮ placed against the list (a static row: the list holds it), twice where filtering the row
+# keeps it where it is and once where it would move (the row 60 px short: split, its own hover and
+# selected colours given directly); a row whose badge with a z-index sits under a sticky bar beside
+# it (split, its ::before filtered on its own). A click selects a row; a ⋮'s click opens a menu.
+def rows2():
+  kinds = ("st", "stat", "stat", "move", "st zb")
+  return "\n".join(
+    f'<div class="row {k}"><img class="pic" src="{PIC}" alt=""><span class="title">Draft {i + 1}</span>'
+    f'<span class="owner">me</span><span class="date">Nov {i + 3}, 2026</span>'
+    + ('<span class="badge"></span>' if "zb" in k else '') + '<button class="more" aria-label="More">⋮</button></div>'
+    for i, k in enumerate(kinds))
 TILES = "\n".join(f'<div class="tile"><div class="paper"><div class="line" style="background:{c}"></div></div><div class="name">{n}</div></div>'
                   for n, c in (("Blank", "#4285f4"), ("Letter", "#34a853"), ("Résumé", "#fbbc04"), ("Project", "#ea4335"), ("Notes", "#1a73e8")))
 def home_page(plain):
@@ -116,13 +132,35 @@ main {{ padding-top: 64px; }}
 .menu {{ position: absolute; top: 380px; left: 660px; width: 200px; background: #fff; border-radius: 4px; z-index: 2000;
   box-shadow: 0 2px 6px rgba(60,64,67,.35); padding: 8px 0; }}
 .menu div {{ padding: 8px 16px; }} .menu .on {{ background: #e8f0fe; color: #174ea6; }}
+.list2 {{ position: relative; }}
+.row.st::before {{ content: ""; position: absolute; inset: 0; border-radius: 26px; background: #1a73e8; opacity: 0; pointer-events: none; }}
+.row.st:hover::before {{ opacity: .08; }}
+.row.stat, .row.move {{ position: static; }}
+.row.move {{ margin-right: 60px; }}
+.row.picked {{ background: #c2e7ff; }}
+.badge {{ position: absolute; z-index: 1; left: 300px; top: 44px; width: 60px; height: 20px; border-radius: 10px; background: #fce8e6; }}
+.menu2 {{ display: none; position: absolute; left: 600px; width: 180px; background: #fff; border-radius: 4px; z-index: 2000;
+  box-shadow: 0 2px 6px rgba(60,64,67,.35); padding: 8px 0; }}
+.menu2.open {{ display: block; }} .menu2 div {{ padding: 8px 16px; }}
 .fab {{ position: fixed; right: 96px; bottom: 32px; width: 56px; height: 56px; border-radius: 50%; background: #c2e7ff; z-index: 5; }}
 </style></head><body>
 <header><div class="logo"></div><span class="app">Docs</span><div class="search">Search</div><div class="avatar">A</div></header>
 <main><section class="band"><div class="inner"><h2>Start a new document</h2><div class="tiles">{TILES}</div></div></section>
+{"" if plain else '<section class="list list2">' + rows2() + '</section>'}
 <section class="list"><div class="listhead">Recent documents</div>{ROWS}</section></main>
 <div class="menu"><div>Rename</div><div class="on">Remove</div><div>Open in new tab</div></div>
 <div class="fab"></div>
+<div class="menu2"><div>Open</div><div>Rename</div><div>Remove</div></div>
+<script>
+document.addEventListener("click", (e) => {{
+  const r = e.target.closest(".row");
+  if (!r) return;
+  for (const x of document.querySelectorAll(".row.picked")) x.classList.remove("picked");
+  r.classList.add("picked");
+  const m = document.querySelector(".menu2");
+  if (e.target.closest(".more")) {{ m.style.top = (r.getBoundingClientRect().bottom + scrollY) + "px"; m.classList.add("open"); }}
+}});
+</script>
 </body></html>"""
 
 
@@ -182,11 +220,44 @@ STRUCTURE = """() => {
   const row = document.querySelectorAll('.row')[8];
   const rowPart = parts.find((p) => p.contains(row));
   return { html: f(document.documentElement), parts: parts.length, biggest: Math.max(0, ...big),
-           band: getComputedStyle(document.querySelector('.band')).backgroundColor, bandFilter: f(document.querySelector('.band')),
+           band: getComputedStyle(document.querySelector('.band')).backgroundImage, bandFilter: f(document.querySelector('.band')),
            head: getComputedStyle(document.querySelector('.listhead')).zIndex,
            rowPart: rowPart ? rowPart.getBoundingClientRect().height : 0,
            tag: (document.querySelector('.haint-hover-tag') || {}).textContent || '' };
 }"""
+
+
+# Marks on the page as a frame starts after a click or a pointerover (the last one), and now.
+FIRST = """() => {
+  window.__snap = () => [...document.querySelectorAll('[data-haint-fine],[data-haint-fill],[data-haint-fpse],[data-haint-flift]')]
+    .map((e) => e.tagName + '.' + e.className + '=' + ['fine', 'fill', 'fpse', 'flift'].map((k) => e.getAttribute('data-haint-' + k)).join('/')).join('|');
+  if (window.__firstOn) return;
+  window.__firstOn = true;
+  for (const t of ['click', 'pointerover']) addEventListener(t, () => requestAnimationFrame(() => { window.__first = window.__snap(); }), true);
+}"""
+CENTER = """(sel) => { const e = document.querySelector(sel); e.scrollIntoView({ block: 'center' });
+  const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }"""
+ROWS2 = """() => [...document.querySelectorAll('.list2 .row')].map((r) => [r.className, r.getAttribute('data-haint-fine'),
+  r.getAttribute('data-haint-fill'), r.getAttribute('data-haint-fpse')])"""
+
+
+def rows2_shots(page, mode, look, shots, first):
+    page.evaluate(FIRST)
+    for name, sel in (("st-hovered", ".list2 .st"), ("move-hovered", ".list2 .move")):
+        page.mouse.move(W - 5, 140); page.wait_for_timeout(200)
+        x, y = page.evaluate(CENTER, sel)
+        page.wait_for_timeout(300)
+        page.mouse.move(x - 150, y, steps=3); page.wait_for_timeout(600)
+        first[(look, name)] = page.evaluate("[window.__first, window.__snap()]")
+        shots[(mode, look, name)] = shoot(page, mode, look, name)
+    x, y = page.evaluate(CENTER, ".list2 .move .more")
+    page.wait_for_timeout(300)
+    page.mouse.click(x, y); page.wait_for_timeout(600)
+    first[(look, "picked")] = page.evaluate("[window.__first, window.__snap()]")
+    shots[(mode, look, "picked")] = shoot(page, mode, look, "picked")
+    page.evaluate("""() => { for (const x of document.querySelectorAll('.row.picked')) x.classList.remove('picked');
+                             document.querySelector('.menu2').classList.remove('open'); }""")
+    page.mouse.move(W - 5, 140); page.wait_for_timeout(300)
 
 
 def hover_rows(page, seconds):
@@ -198,7 +269,7 @@ def hover_rows(page, seconds):
         page.wait_for_timeout(120)
 
 
-def run_mode(ctx, mode, shots):
+def run_mode(ctx, mode, shots, first):
     state.update(hover=mode, look="paper")
     page = ctx.new_page()
     page.set_viewport_size({"width": W, "height": H})
@@ -213,7 +284,9 @@ def run_mode(ctx, mode, shots):
         shots[(mode, look, "scrolled")] = shoot(page, mode, look, "scrolled")
         page.mouse.move(400, 420); page.wait_for_timeout(500)
         shots[(mode, look, "hovered")] = shoot(page, mode, look, "hovered")
+        rows2_shots(page, mode, look, shots, first)
     s = page.evaluate(STRUCTURE)
+    s["rows2"] = page.evaluate(ROWS2)
     # The page with rows in its flow: its sticky header, scrolled over them.
     page.goto(HOME.replace("/u/0/", "/u/1/"))
     page.wait_for_function("(document.querySelector('.haint-hover-tag') || {}).textContent === 'Hover test: " + mode + "'", timeout=20000)
@@ -229,8 +302,8 @@ def run_mode(ctx, mode, shots):
     hover_rows(page, 6.5)
     page.mouse.move(W - 5, 140)
     page.wait_for_timeout(1500)
-    lines = [l for l in hover_lines[n:] if l and l.startswith(f"hover docs {mode}:") and "raf" in l]
-    print(f"  {mode}: " + (lines[0] if lines else "(no hover line)"), flush=True)
+    lines = [l for l in hover_lines if l and l.startswith(f"hover docs {mode}:")]
+    for l in lines: print(f"  {mode}: {l}", flush=True)
     page.close()
     return s, lines
 
@@ -252,23 +325,39 @@ def main():
             args=[f"--disable-extensions-except={ext}", f"--load-extension={ext}", "--no-sandbox", "--no-first-run",
                   f"--host-resolver-rules=MAP docs.google.com 127.0.0.1:{docs.server_address[1]}", "--ignore-certificate-errors",
                   "--no-proxy-server", "--window-position=0,0", f"--window-size={W},{H + 100}"])
-        sa, la = run_mode(ctx, "a", shots)
-        sb, lb = run_mode(ctx, "b", shots)
+        n = len(hover_lines)
+        sa, la = run_mode(ctx, "a", shots, {})
+        fb = {}
+        sb, lb = run_mode(ctx, "b", shots, fb)
         ctx.close()
     print("  a:", json.dumps(sa)); print("  b:", json.dumps(sb))
     check(sa["html"].startswith("url") and sa["parts"] == 0, f"a: one filter on html (control) ({sa['html']}, {sa['parts']} parts)")
     check(sb["html"] == "none" and sb["parts"] >= 20, f"2. b: no filter on html, the look in parts ({sb['html']}, {sb['parts']} parts)")
     check(sb["biggest"] <= 0.125 + 1e-3, f"   every part at most an eighth of the window (biggest {sb['biggest']:.3f})")
     check(0 < sb["rowPart"] <= 60, f"   a row is its own part ({sb['rowPart']:.0f} px tall)")
-    check(sb["bandFilter"] == "none" and sb["band"] != "rgb(241, 243, 244)", f"   the band split, its grey given directly ({sb['band']})")
+    check(sb["bandFilter"] == "none" and sb["band"].startswith("linear-gradient(rgb(39, 40, 41)"),
+          f"   the band split, its grey given directly, over its own (still readable) ({sb['band']})")
     check(sb["head"] == "auto" and sb["flowHead"] == "1",
           f"   the sticky header lifted only over rows from the page's flow ({sb['head']} over positioned rows, {sb['flowHead']} over the others)")
     for look in ("paper", "dark"):
-        for name in ("top", "scrolled", "hovered") + (("flow-scrolled",) if look == "dark" else ()):
+        for name in ("top", "scrolled", "hovered", "st-hovered", "move-hovered", "picked") + (("flow-scrolled",) if look == "dark" else ()):
             over, worst = diff(shots[("a", look, name)], shots[("b", look, name)])
             check(over <= SHARE,
                   f"1. {look}, {name}: b draws a's pixels ({over * 100:.3f}% differ by > {LEVEL} levels, worst {worst})")
-    check(any("look fine" in l and "parts" in l for l in lb), f"3. the hover lines from b reach the panel, naming the parts ({len(lb)})")
+    raf = [l for l in lb if "raf" in l]
+    check(any("look fine" in l and "parts" in l for l in raf), f"3. the hover lines from b reach the panel, naming the parts ({len(raf)})")
+    check(raf and all(" 0 bare" in l for l in raf), "   b leaves nothing bare (QA's target: 0 bare)")
+    split = [l for l in lb if l.startswith("hover docs b: split start")]
+    check(split and all(len(l) <= 250 for l in split), f"4. the split lines (QA, item 1): {len(split)} as the page starts, each 250 characters at most")
+    r2 = {c.replace("row ", "").replace(" picked", ""): (f, fl, p) for c, f, fl, p in sb["rows2"]}
+    check(bool(r2.get("st", (None,))[0]) and all(f for c, (f, fl, p) in r2.items() if c == "stat"),
+          f"5. rows tried whole and kept: the state-layer row and the ⋮ rows the list holds ({r2})")
+    check(not r2["move"][0] and not r2["st zb"][0] and r2["st zb"][2] == "b",
+          "   split: the row whose ⋮ would move, and the badge row (its ::before filtered on its own)")
+    for look in ("paper", "dark"):
+        for name in ("move-hovered", "picked"):
+            f0, f1 = fb.get((look, name), (None, None))
+            check(f0 is not None and f0 == f1, f"   {look}, {name}: b's marks right in the first frame")
     shutil.rmtree(tmp, ignore_errors=True)
     print("FAILED: " + "; ".join(fails) if fails else "all passed")
     sys.exit(1 if fails else 0)

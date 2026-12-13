@@ -255,17 +255,37 @@
   // blue's alpha doesn't follow the source's, and the last step cuts by the source's alpha again,
   // so a half-covered pixel comes out a quarter covered: the 1.81.31 test, text edges 184 for 135.)
   // Marks: data-haint-fine ("<colour>s" or "<colour>a": filtered; only the outermost: a mark
-  // inside one would filter twice), data-haint-fill (a background given directly), both indexes into
-  // fineColours, and data-haint-flift. Their filters and colours sit in fineStyle and the filters'
-  // svg, one per look, so a look change needs no pass. One owner: finePass writes all of them.
+  // inside one would filter twice), data-haint-fill (a split box's background given directly, as an
+  // image over the page's own colour, which stays readable: a hover's or a selected row's colour is
+  // read as it changes), both indexes into fineColours, data-haint-fpse (a split box's ::before and
+  // ::after filtered on their own: a row's state layer) and data-haint-flift. Their filters and
+  // colours sit in fineStyle and the filters' svg, one per look, so a look change needs no pass.
+  // One owner: the passes (fineRun) write all of them.
+  // QA on 1.81.32 (the 11", real Docs): rows were split (each holds a ⋮ or a z-index placed against
+  // something outside it), so their hover and selected colours were frozen or bare. Now (BE) a
+  // small box with escapes is tried whole: its escapes must sit where the page put them, and a
+  // z-index one must have nothing outside painted between it and the box, else it's split again in
+  // the same task. A split box's own colour is read again as the pointer or focus moves (its hover),
+  // and its ::before/::after are filtered on their own, with nothing in it flooded over them. (BB)
+  // Class, style, hidden, open, aria-hidden and aria-selected changes outside a part re-look at
+  // that part of the page before the next frame; (BF) a pass looks only at the box that changed
+  // (the nearest one whose parent was looked at), and its parents only while what escapes changes;
+  // the whole page at the start, on resize and every 10 s only when idle. Lifetime: the observer,
+  // listeners and timer live as long as the page ("b" is fixed for a page's life: a mode change reloads).
   const FINE_AREA = 1 / 8;
   const FINE_SKIP = /^(SCRIPT|STYLE|LINK|META|NOSCRIPT|TEMPLATE|TITLE|BASE)$/i;
   const FINE_LEAF = /^(IMG|CANVAS|VIDEO|IFRAME|EMBED|OBJECT|INPUT|TEXTAREA|SELECT|HR|PROGRESS|METER|svg)$/i;
+  const FINE_ATTRS = ["class", "style", "hidden", "open", "aria-hidden", "aria-selected"];
   const fineStyle = document.createElement("style");
-  const fineColours = [], fineIndex = new Map(), fineOrig = new WeakMap();
-  let fineMarks = { fine: new Map(), fill: new Map(), lift: new Set() };
-  let fineWatch = null, fineFrame = 0, fineDue = false, fineDirty = true, fineLast = -1e9;
-  let fineStats = "", fineTimes = [];
+  const fineColours = [], fineIndex = new Map();
+  const fineMarks = { fine: new Map(), fill: new Map(), pse: new Map(), lift: new Set() };
+  // Each box as last looked at (what its children were looked at with, what escapes it); the split
+  // boxes (their colour and why: hover, diagnostics); the small boxes tried whole (escapes, kept or not).
+  const fineSeen = new WeakMap(), fineSplit = new Map();
+  let fineTry = new WeakMap(), fineBars = [];
+  let fineWatch = null, fineDue = new Set(), fineFrame = 0, fineWin = 0, fineSpent = 0;
+  let fineDirty = true, fineLast = -1e9, fineInput = -1e9, fineIdle = 0;
+  let fineStats = "", fineTimes = [], fineSaid = "";
   // A computed colour as [r, g, b, a] (0..255, alpha 0..1); null for one in another form (a colour
   // space): not given directly, its element is filtered whole when it can be.
   function rgbaOf(c) {
@@ -285,79 +305,239 @@
     if (look === "dark") v = mat(M_DARK, v).map(cl);
     return "#" + v.slice(0, 3).map((x) => Math.round(x * 255).toString(16).padStart(2, "0")).join("");
   }
-  // An element's own paint: "none", "bg" (a background colour alone: given directly when split) or
-  // "other" (what only the filter shows). Its pseudo-elements only when deep (about to be split).
-  function fineOwn(e, cs, bg, deep) {
-    if (FINE_LEAF.test(e.tagName) || cs.display === "list-item") return "other";
-    for (const n of e.childNodes) if (n.nodeType === 3 && /\S/.test(n.data)) return "other";
-    if (!bg || cs.backgroundImage !== "none" || cs.boxShadow !== "none") return "other";
+  // Why an element's own paint can't be given directly (none: nothing, or a background colour alone).
+  function fineOwn(e, cs, bg) {
+    const why = [];
+    if (FINE_LEAF.test(e.tagName)) why.push("leaf");
+    if (cs.display === "list-item") why.push("list-item");
+    for (const n of e.childNodes) if (n.nodeType === 3 && /\S/.test(n.data)) { why.push("text"); break; }
+    if (!bg) why.push("colour");
+    // (A fill is ours, an image over the page's colour.)
+    if (cs.backgroundImage !== "none" && !e.hasAttribute("data-haint-fill")) why.push("bg-image");
+    if (cs.boxShadow !== "none") why.push("shadow");
     for (const s of ["Top", "Right", "Bottom", "Left"]) {
       const st = cs["border" + s + "Style"], col = rgbaOf(cs["border" + s + "Color"]);
-      if (parseFloat(cs["border" + s + "Width"]) > 0 && st !== "none" && st !== "hidden" && (!col || col[3] > 0)) return "other";
+      if (parseFloat(cs["border" + s + "Width"]) > 0 && st !== "none" && st !== "hidden" && (!col || col[3] > 0)) { why.push("border"); break; }
     }
-    if (cs.outlineStyle !== "none" && parseFloat(cs.outlineWidth) > 0) return "other";
-    if ((/auto|scroll/.test(cs.overflowY) && e.scrollHeight > e.clientHeight) || (/auto|scroll/.test(cs.overflowX) && e.scrollWidth > e.clientWidth)) return "other";
-    if (deep) for (const p of ["::before", "::after"]) {
-      const k = getComputedStyle(e, p).content;
-      if (k && k !== "none" && k !== "normal") return "other";
-    }
-    return bg[3] > 0 ? "bg" : "none";
+    if (cs.outlineStyle !== "none" && parseFloat(cs.outlineWidth) > 0) why.push("outline");
+    if ((/auto|scroll/.test(cs.overflowY) && e.scrollHeight > e.clientHeight) || (/auto|scroll/.test(cs.overflowX) && e.scrollWidth > e.clientWidth)) why.push("overflow");
+    return why;
   }
-  // Its own background colour, as the page gave it: a split element shows ours, so the colour read
-  // before ours is kept while its class and style stay the same (else ours comes off to read it).
+  // Its ::before and ::after when drawn: "b", "a", "ba" or "".
+  function finePseudo(e) {
+    let k = "";
+    for (const [p, c] of [["::before", "b"], ["::after", "a"]]) {
+      const ps = getComputedStyle(e, p);
+      if (ps.content && ps.content !== "none" && ps.content !== "normal" && ps.display !== "none") k += c;
+    }
+    return k;
+  }
+  // Its own background colour as the page gives it, at the end of a running transition of it (a
+  // hover's colour at once: read mid-way, the start colour would stay).
   function fineBg(e, cs) {
-    const sig = (e.getAttribute("class") || "") + "\n" + (e.getAttribute("style") || "");
-    let o = fineOrig.get(e);
-    if (o && o.sig === sig && e.hasAttribute("data-haint-fill")) return o.bg;
-    if (e.hasAttribute("data-haint-fill")) e.removeAttribute("data-haint-fill");   // (put back by fineApply)
-    o = { sig, bg: rgbaOf(cs.backgroundColor) };
-    fineOrig.set(e, o);
-    return o.bg;
+    let c = cs.backgroundColor;
+    if (cs.transitionDuration !== "0s" && e.getAnimations) {
+      for (const a of e.getAnimations()) {
+        if (a.transitionProperty !== "background-color" || !a.effect) continue;
+        const k = a.effect.getKeyframes();
+        if (k.length && k[k.length - 1].backgroundColor) c = k[k.length - 1].backgroundColor;
+      }
+    }
+    return rgbaOf(c);
   }
   const ours = (f) => /haint-(paper|dark|f-)/.test(f);
-  // Flags up from an element: 1 an absolute box, 2 a fixed one, 4 a z-index, each not yet held by a
-  // containing block or stacking context inside it.
-  function fineVisit(e, under, out, vw, flexParent) {
-    if (FINE_SKIP.test(e.tagName)) return 0;
+  // A containing block for fixed boxes (and absolute ones), not counting our look's filter.
+  const fineCbFix = (cs) => cs.transform !== "none" || cs.perspective !== "none" || (cs.filter !== "none" && !ours(cs.filter))
+    || cs.backdropFilter !== "none" || /paint|layout|strict|content/.test(cs.contain) || /transform|perspective|filter/.test(cs.willChange);
+  const NO_ESC = [], NONE = [0, NO_ESC];
+  // An element and what's in it. Returns what escapes it: [bits, [[element, bits]…]] (1 an absolute
+  // box, 2 a fixed one, 4 a z-index, each not held by a containing block or stacking context in it).
+  // pse: a split box around it has a ::before/::after that can change: parts in it aren't flooded.
+  function fineVisit(e, under, pse, out, vw, flexParent) {
+    if (FINE_SKIP.test(e.tagName)) return NONE;
     const cs = getComputedStyle(e);
-    if (cs.display === "none") return 0;
+    if (cs.display === "none") return NONE;
     const pos = cs.position, isBox = cs.display !== "contents";
     const z = e.hasAttribute("data-haint-flift") ? "auto" : cs.zIndex;           // (not our lift)
-    const filt = cs.filter !== "none" && !ours(cs.filter);                     // (not our look)
-    const cbFix = cs.transform !== "none" || cs.perspective !== "none" || filt || cs.backdropFilter !== "none"
-      || /paint|layout|strict|content/.test(cs.contain) || /transform|perspective|filter/.test(cs.willChange);
+    const cbFix = fineCbFix(cs);
     const cbAbs = pos !== "static" || cbFix;
     const zSet = z !== "auto" && (pos !== "static" || flexParent);
-    const ctx = cbFix || (zSet) || pos === "fixed" || pos === "sticky" || parseFloat(cs.opacity) < 1
+    const ctx = cbFix || zSet || pos === "fixed" || pos === "sticky" || parseFloat(cs.opacity) < 1
       || cs.isolation === "isolate" || cs.mixBlendMode !== "normal" || cs.clipPath !== "none" || cs.maskImage !== "none"
       || /opacity/.test(cs.willChange);
     const bg = isBox ? fineBg(e, cs) : [0, 0, 0, 0];
     const kidUnder = bg && bg[3] > 0 ? over(bg, under) : under;
-    const start = [out.fine.length, out.fill.length, out.lift.length];   // (out.flow follows out.fine)
+    const start = [out.fine.length, out.fill.length, out.lift.length, out.pse.length, out.split.length, out.trials.length];
     const flexKids = /flex|grid/.test(cs.display);
-    let flags = 0;
-    if (!FINE_LEAF.test(e.tagName)) for (const c of e.children) flags |= fineVisit(c, kidUnder, out, vw, flexKids);
-    const unsafe = ((flags & 1) && !cbAbs) || ((flags & 2) && !cbFix) || ((flags & 4) && !ctx);
+    let flags = 0, esc = NO_ESC;
+    if (!FINE_LEAF.test(e.tagName)) for (const c of e.children) {
+      const r = fineVisit(c, kidUnder, pse, out, vw, flexKids);
+      if (r[0]) { flags |= r[0]; esc = esc.concat(r[1]); }
+    }
+    const held = (cbAbs ? 1 : 0) | (cbFix ? 2 : 0) | (ctx ? 4 : 0);
+    const loose = flags & ~held;
+    const looseEsc = loose ? esc.filter((x) => x[1] & ~held).map((x) => [x[0], x[1] & ~held]) : NO_ESC;
+    let whole = false, ps = "";
     if (isBox) {
-      const r = e.getBoundingClientRect(), area = r.width * r.height;
-      let own = fineOwn(e, cs, bg, false);
-      let whole = area > 0 && !unsafe && (area <= FINE_AREA * vw || own === "other" || !e.firstElementChild);
-      if (!whole && area > 0 && !unsafe && fineOwn(e, cs, bg, true) === "other") whole = true;
+      const r = e.getBoundingClientRect(), area = r.width * r.height, small = area > 0 && area <= FINE_AREA * vw;
+      const why = fineOwn(e, cs, bg);
+      // Escapes held by a part inside that was tried whole: whole, this box holds them instead.
+      const inner = out.trials.slice(start[5]), escs = looseEsc.concat(...inner.map((t) => t[1]));
+      let tried = "";
+      if (area > 0 && !loose) {
+        whole = small || why.length > 0 || !e.firstElementChild;
+        if (!whole) { ps = finePseudo(e); whole = !!ps; }
+        if (whole && inner.length) { tried = fineTried(e, escs); if (tried === "no") whole = false; }
+      } else if (small) {
+        tried = fineTried(e, escs);
+        whole = tried !== "no";
+      }
       if (whole) {
         out.fine.length = out.flow.length = start[0]; out.fill.length = start[1]; out.lift.length = start[2];
-        out.fine.push([e, under, /fixed|absolute|sticky/.test(pos) ? "a" : "s"]);
+        out.pse.length = start[3]; out.split.length = start[4]; out.trials.length = start[5];
+        out.fine.push([e, under, /fixed|absolute|sticky/.test(pos) || pse ? "a" : "s"]);
         out.flow.push(pos === "static" && !ctx);
+        if (tried) out.trials.push([e, escs, tried]);
       } else {
-        if (own === "other" && area > 0) out.bare++;        // (shown without the look: logged)
+        if (area > 0) {
+          if (!ps) ps = finePseudo(e);
+          if (ps) {
+            out.pse.push([e, ps]);
+            for (let i = start[0]; i < out.fine.length; i++) out.fine[i][2] = "a";
+          }
+          out.split.push([e, { bg, why, ps, bare: why.length > 0, area: area / vw, pos, z: cs.zIndex, esc: looseEsc, tried: tried ? fineTry.get(e) : null }]);
+        }
         if (bg && bg[3] > 0) out.fill.push([e, over(bg, under)]);
       }
       if ((pos === "fixed" || pos === "sticky") && z === "auto") out.lift.push([e, out.fine.length]);
+      if (pos === "fixed" || pos === "sticky") out.bars.push([e, z === "auto" ? 0 : parseInt(z) || 0, z === "auto"]);
     }
+    let up = whole ? 0 : loose, upEsc = whole ? NO_ESC : looseEsc;
+    const self = (pos === "absolute" ? 1 : 0) | (pos === "fixed" ? 2 : 0) | (zSet && z !== "0" ? 4 : 0);
+    if (self) { up |= self; upEsc = upEsc.concat([[e, self]]); }
+    fineSeen.set(e, { kidUnder, kidPse: pse || !!ps, flexKids, up });
+    return [up, upEsc];
+  }
+  // A small box with escapes, tried whole (QA, BE): "ok" (kept before, the same escapes), "try"
+  // (measured this pass) or "no" (moved or restacked before; a fixed one; a negative z-index).
+  function fineTried(e, escs) {
+    const t = fineTry.get(e);
+    if (t && t.esc.length === escs.length && t.esc.every((x, i) => x === escs[i][0])) return t.ok ? "ok" : "no";
+    let why = escs.length > 12 ? "many" : "";
+    for (const [x, b] of escs) {
+      if (why) break;
+      if (b & 2) why = "fixed " + fineName(x);
+      else if ((b & 4) && !(parseInt(getComputedStyle(x).zIndex) > 0)) why = "z<0 " + fineName(x);
+    }
+    if (!why) return "try";
+    fineTry.set(e, { esc: escs.map((x) => x[0]), ok: false, why });
+    return "no";
+  }
+  // A tried box's absolute escapes against it, and (before, in the page's own layout) what a
+  // z-index one would go under once the box is a part: a fixed or sticky bar beside it with a lower
+  // z-index (as it scrolls), or anything outside painted between it and the box here.
+  function fineWhere(e, escs, before) {
+    const r = e.getBoundingClientRect(), at = [];
+    let why = "";
+    for (const [x, b] of escs) {
+      const q = x.getBoundingClientRect();
+      if (b & 1) at.push([x, [q.left - r.left, q.top - r.top, q.width, q.height]]);
+      if (!before || !(b & 4) || why) continue;
+      const dz = parseInt(getComputedStyle(x).zIndex);
+      for (const [bar, bz] of fineBars) {
+        if (bz >= dz || !bar.isConnected || e.contains(bar) || bar.contains(e)) continue;
+        const s = bar.getBoundingClientRect();
+        if (s.width && s.left < q.right && q.left < s.right) { why = "under " + fineName(bar); break; }
+      }
+      const cx = q.left + q.width / 2, cy = q.top + q.height / 2;
+      if (why || !(cx >= 0 && cy >= 0 && cx < innerWidth && cy < innerHeight)) continue;
+      const list = document.elementsFromPoint(cx, cy);
+      for (let i = list.findIndex((y) => x.contains(y)) + 1; i > 0 && i < list.length; i++) {
+        const y = list[i];
+        if (y === e || y.contains(e)) break;
+        if (!e.contains(y)) { why = "over " + fineName(y); break; }
+      }
+    }
+    return { at, why };
+  }
+  // A pass over root (body: the whole page; else a box whose parent was looked at). Boxes tried
+  // whole are measured with none of root's parts in the way, then as parts: an escape that moved
+  // splits its box and the pass runs again, all in the same task (no frame sees a try).
+  // Returns what escapes root.
+  function fineRun(root) {
+    const all = root === document.body;
     let up = 0;
-    if (pos === "absolute" || ((flags & 1) && !cbAbs)) up |= 1;
-    if (pos === "fixed" || ((flags & 2) && !cbFix)) up |= 2;
-    if ((zSet && z !== "0") || ((flags & 4) && !ctx)) up |= 4;
+    for (let round = 0; round < 4; round++) {
+      const out = { fine: [], flow: [], fill: [], pse: [], lift: [], split: [], trials: [], bars: [] };
+      up = fineWalk(root, out);
+      fineBars = all ? out.bars : fineBars.filter(([b]) => b.isConnected && !root.contains(b)).concat(out.bars);
+      const tries = out.trials.filter((t) => t[2] === "try");
+      let before = null;
+      if (tries.length) {
+        for (const e of fineMarks.fine.keys()) if (all || root.contains(e)) e.removeAttribute("data-haint-fine");
+        before = tries.map(([e, escs]) => fineWhere(e, escs, true));
+      }
+      fineApply(out, root);
+      if (!tries.length) break;
+      let again = false;
+      tries.forEach(([e, escs], i) => {
+        let why = before[i].why;
+        if (!why) {
+          const now = fineWhere(e, escs, false).at;
+          const k = before[i].at.findIndex(([, p], j) => p.some((v, n) => Math.abs(v - now[j][1][n]) > 0.5));
+          if (k >= 0) why = "moved " + fineName(before[i].at[k][0]);
+        }
+        fineTry.set(e, { esc: escs.map((x) => x[0]), ok: !why, why: why || "kept" });
+        if (why) again = true;
+      });
+      if (!again) break;
+    }
     return up;
+  }
+  function fineWalk(root, out) {
+    const body = document.body, html = document.documentElement, vw = innerWidth * innerHeight;
+    if (root !== body) {
+      const p = fineSeen.get(root.parentElement);
+      return fineVisit(root, p.kidUnder, p.kidPse, out, vw, p.flexKids)[0];
+    }
+    // The window's colour: html's background, else body's (which then fills the window), else white.
+    const hb = fineBg(html, getComputedStyle(html)) || [255, 255, 255, 1];
+    const bcs = getComputedStyle(body), bb = fineBg(body, bcs) || [255, 255, 255, 1];
+    const white = [255, 255, 255, 1];
+    const canvas = hb[3] > 0 ? over(hb, white) : bb[3] > 0 ? over(bb, white) : white;
+    out.fill.push([html, canvas]);
+    const bodyCol = hb[3] > 0 && bb[3] > 0 ? over(bb, canvas) : canvas;
+    out.fill.push([body, bodyCol]);
+    const flexKids = /flex|grid/.test(bcs.display);
+    fineSeen.set(body, { kidUnder: bodyCol, kidPse: false, flexKids, up: 0 });
+    for (const c of body.children) fineVisit(c, bodyCol, false, out, vw, flexKids);
+    return 0;
+  }
+  // The marks inside root as the pass found them (and any left on boxes no longer in the page).
+  function fineApply(out, root) {
+    const all = root === document.body, inRoot = (e) => all || !e.isConnected || root.contains(e);
+    const want = {
+      fine: new Map(out.fine.map(([e, u, cut]) => [e, fineIdx(u) + cut])),
+      fill: new Map(out.fill.map(([e, c]) => [e, fineIdx(c)])),
+      pse: new Map(out.pse),
+    };
+    for (const [k, attr] of [["fine", "data-haint-fine"], ["fill", "data-haint-fill"], ["pse", "data-haint-fpse"]]) {
+      const have = fineMarks[k], now = want[k];
+      for (const e of [...have.keys()]) if (!now.has(e) && inRoot(e)) { e.removeAttribute(attr); have.delete(e); }
+      for (const [e, v] of now) { if (e.getAttribute(attr) !== v) e.setAttribute(attr, v); have.set(e, v); }
+    }
+    // A bar is lifted only when a part from the page's flow comes after it (a pass over part of
+    // the page: a bar before it, when one came in there).
+    const lift = new Set(out.lift.filter(([e, k]) => out.flow.indexOf(true, k) >= 0).map(([e]) => e));
+    if (!all && out.flow.includes(true)) {
+      for (const [b, , auto] of fineBars) {
+        if (auto && b.isConnected && !root.contains(b) && (b.compareDocumentPosition(root) & Node.DOCUMENT_POSITION_FOLLOWING)) lift.add(b);
+      }
+    }
+    for (const e of [...fineMarks.lift]) if (!lift.has(e) && inRoot(e)) { e.removeAttribute("data-haint-flift"); fineMarks.lift.delete(e); }
+    for (const e of lift) { if (!e.hasAttribute("data-haint-flift")) e.setAttribute("data-haint-flift", ""); fineMarks.lift.add(e); }
+    for (const e of [...fineSplit.keys()]) if (inRoot(e)) fineSplit.delete(e);
+    for (const [e, s] of out.split) fineSplit.set(e, s);
   }
   // A colour's index; a new one gets its rules and its parts' filters (each look, each cut).
   function fineIdx(c) {
@@ -367,18 +547,25 @@
       fineIndex.set(key, i);
       fineColours.push(col);
       for (const look of ["paper", "dark"]) for (const cut of ["s", "a"]) fineFilter(look, i, col, cut);
-      fineStyle.textContent = fineColours.map((cc, j) => ["paper", "dark"].map((look) => {
-        const h = `html[data-haint-look="${look}"]`;
-        return `${h}[data-haint-fill="${j}"], ${h} [data-haint-fill="${j}"]:not([data-haint-fine] *) { background-color: ${fineColour(cc, look)} !important; }`
-          + ["s", "a"].map((cut) => `\n${h} [data-haint-fine="${j}${cut}"]:not([data-haint-fine] *) { filter: url(#haint-f-${look}-${j}${cut}) !important; }`).join("");
-      }).join("\n")).join("\n");
+      fineRules();
     }
     return String(fineIndex.get(key));
   }
+  function fineRules() {
+    fineStyle.textContent = ["paper", "dark"].map((look) => {
+      const h = `html[data-haint-look="${look}"]`;
+      return `${h} [data-haint-fpse*="b"]:not([data-haint-fine] *)::before, ${h} [data-haint-fpse*="a"]:not([data-haint-fine] *)::after { filter: url(#haint-f-${look}-pa) !important; }`
+        + fineColours.map((cc, j) => {
+          const c = fineColour(cc, look);
+          return `\n${h}[data-haint-fill="${j}"], ${h} [data-haint-fill="${j}"]:not([data-haint-fine] *) { background-image: linear-gradient(${c}, ${c}) !important; }`
+            + ["s", "a"].map((cut) => `\n${h} [data-haint-fine="${j}${cut}"]:not([data-haint-fine] *) { filter: url(#haint-f-${look}-${j}${cut}) !important; }`).join("");
+        }).join("");
+    }).join("\n");
+  }
   // A part's filter (in the look's svg). "s", a part in the page's flow: over the colour behind it,
   // the look's maths, cut to what's painted (any alpha at all: a step). "a", one placed over other
-  // things: the look's maths on its own colours, at its own alpha (exact over any backdrop wherever
-  // the look is linear, all but the blue's edge: its shadow over rows, say).
+  // things (or over a layer that changes): the look's maths on its own colours, at its own alpha
+  // (exact over any backdrop wherever the look is linear, all but the blue's edge).
   function fineFilter(look, i, col, cut) {
     const flt = svgEl("filter", { id: `haint-f-${look}-${i}${cut}`, "color-interpolation-filters": "sRGB", filterUnits: "userSpaceOnUse",
                                   x: "-100", y: "-100", width: "8000", height: "6000" }, filters);
@@ -398,76 +585,152 @@
     }
     svgEl("feComposite", { in: "look", in2: cut === "s" ? "shape" : "SourceGraphic", operator: "in" }, flt);
   }
-  function finePass() {
-    const body = document.body, html = document.documentElement;
-    if (!body) return;
-    const t0 = performance.now();
-    const out = { fine: [], flow: [], fill: [], lift: [], bare: 0 };
-    // The window's colour: html's background, else body's (which then fills the window), else white.
-    const hb = fineBg(html, getComputedStyle(html)) || [255, 255, 255, 1];
-    const bcs = getComputedStyle(body), bb = fineBg(body, bcs) || [255, 255, 255, 1];
-    const white = [255, 255, 255, 1];
-    const canvas = hb[3] > 0 ? over(hb, white) : bb[3] > 0 ? over(bb, white) : white;
-    out.fill.push([html, canvas]);
-    const bodyCol = hb[3] > 0 && bb[3] > 0 ? over(bb, canvas) : canvas;
-    out.fill.push([body, bodyCol]);
-    const flexKids = /flex|grid/.test(bcs.display);
-    for (const c of body.children) fineVisit(c, bodyCol, out, innerWidth * innerHeight, flexKids);
-    fineApply(out);
-    fineDirty = false; fineLast = performance.now();
-    fineStats = out.fine.length + " parts " + out.fill.length + " fills " + out.bare + " bare";
-    if (fineTimes.length < 500) fineTimes.push(fineLast - t0);
+  // Where a pass starts for a change at t: the nearest box (t or above) whose parent was looked at
+  // with its children (else the whole page).
+  function fineRootOf(t) {
+    const body = document.body;
+    for (let r = t; r && r !== body; r = r.parentElement) {
+      const p = r.parentElement;
+      if (p === body || (p && fineSeen.has(p) && !FINE_LEAF.test(p.tagName))) return r;
+    }
+    return body;
   }
-  function fineApply(out) {
-    const fine = new Map(), fill = new Map();
-    // A bar is lifted only when a part from the page's flow comes after it.
-    const lift = new Set(out.lift.filter(([e, k]) => out.flow.indexOf(true, k) >= 0).map(([e]) => e));
-    for (const [e, c] of out.fill) fill.set(e, fineIdx(c));
-    for (const [e, u, cut] of out.fine) fine.set(e, fineIdx(u) + cut);
-    for (const e of fineMarks.fine.keys()) if (!fine.has(e)) e.removeAttribute("data-haint-fine");
-    for (const [e, v] of fine) if (e.getAttribute("data-haint-fine") !== v) e.setAttribute("data-haint-fine", v);
-    for (const e of fineMarks.fill.keys()) if (!fill.has(e)) e.removeAttribute("data-haint-fill");
-    for (const [e, i] of fill) if (e.getAttribute("data-haint-fill") !== i) e.setAttribute("data-haint-fill", i);
-    for (const e of fineMarks.lift) if (!lift.has(e)) e.removeAttribute("data-haint-flift");
-    for (const e of lift) if (!e.hasAttribute("data-haint-flift")) e.setAttribute("data-haint-flift", "");
-    fineMarks = { fine, fill, lift };
+  // Passes for changes at these elements, now (an observer's or an event's task: before the next
+  // frame), at most ~12 ms of them a frame (the rest in the next one).
+  function fineRoots(list) {
+    const body = document.body, roots = [];
+    for (const t of list) {
+      if (!t.isConnected) continue;
+      const r = t === body ? body : fineRootOf(t);
+      if (roots.some((x) => x.contains(r))) continue;
+      for (let i = roots.length - 1; i >= 0; i--) if (r.contains(roots[i])) roots.splice(i, 1);
+      roots.push(r);
+    }
+    for (const r of roots) {
+      const now = performance.now();
+      if (now - fineWin > 16) { fineWin = now; fineSpent = 0; }
+      if (fineSpent > 12) { fineDue.add(r); if (!fineFrame) fineFrame = requestAnimationFrame(fineFrameDone); continue; }
+      fineTimed(r);
+    }
   }
-  // A change inside a filtered part is that part's own (its filter covers it), unless something
-  // placed against the window or a box outside came in: then, and for any change elsewhere, a pass
-  // before the next frame (an observer runs before it), at most one a frame (as watchParts).
-  function fineNeeds(recs) {
-    for (const r of recs) {
-      const t = r.target.nodeType === 1 ? r.target : r.target.parentElement;
-      if (!t || !t.closest("[data-haint-fine]")) return true;
-      for (const n of r.addedNodes) {
-        if (n.nodeType !== 1) continue;
-        for (const x of [n, ...n.querySelectorAll("*")].slice(0, 64)) {
-          if (/fixed|absolute/.test(getComputedStyle(x).position)) return true;
-        }
+  function fineFrameDone() {
+    fineFrame = 0; fineWin = performance.now(); fineSpent = 0;
+    const list = [...fineDue];
+    fineDue.clear();
+    fineRoots(list);
+  }
+  // One pass, timed; a box's pass goes on to its parent while what escapes it changed (its parent's
+  // decision rests on that).
+  function fineTimed(root) {
+    const t0 = performance.now(), body = document.body;
+    if (root === body) { fineRun(body); fineDirty = false; fineLast = performance.now(); }
+    else {
+      for (let r = root; r;) {
+        const old = (fineSeen.get(r) || { up: 0 }).up;
+        if (fineRun(r) === old || r.parentElement === body) break;
+        r = r.parentElement;
       }
+    }
+    const t = performance.now() - t0;
+    fineSpent += t;
+    if (fineTimes.length < 500) fineTimes.push(t);
+    let bare = 0;
+    for (const s of fineSplit.values()) if (s.bare) bare++;
+    const st = fineMarks.fine.size + " parts " + fineMarks.fill.size + " fills " + bare + " bare";
+    const said = fineSaid === "start" && st !== fineStats;
+    fineStats = st;
+    if (said) { fineSaid = "done"; fineSay("change"); }
+  }
+  // An added box placed against something inside its part (or the part itself, in the page's own
+  // layout) is the part's own: no pass (QA, BC).
+  function fineHeld(x, part) {
+    const p = getComputedStyle(x).position;
+    if (p !== "absolute" && p !== "fixed") return true;
+    for (let a = x.parentElement; a; a = a.parentElement) {
+      const cs = getComputedStyle(a);
+      if (fineCbFix(cs) || (p === "absolute" && cs.position !== "static")) return true;
+      if (a === part) return false;
     }
     return false;
   }
+  // Changes in the page: one inside a part is that part's own (its filter covers it), unless a box
+  // placed against something outside it came in.
+  function fineRecords(recs) {
+    const ts = [];
+    for (const rec of recs) {
+      const t = rec.target.nodeType === 1 ? rec.target : rec.target.parentElement;
+      if (!t || !t.isConnected) continue;
+      const part = t.closest("[data-haint-fine]");
+      if (part) {
+        if (rec.type === "childList" && !ts.includes(part)) for (const n of rec.addedNodes) {
+          if (n.nodeType === 1 && [n, ...n.querySelectorAll("*")].slice(0, 64).some((x) => !fineHeld(x, part))) { ts.push(part); break; }
+        }
+        continue;
+      }
+      if (rec.type !== "childList") { ts.push(t); continue; }
+      // (A box added is looked at by itself, its parent only if what escapes changed; one taken
+      // out, or text, re-looks at the parent. Body has no decision of its own.)
+      let parent = rec.removedNodes.length > 0;
+      for (const n of rec.addedNodes) {
+        if (n.nodeType === 1) ts.push(n);
+        else if (n.nodeType === 3 && /\S/.test(n.data)) parent = true;
+      }
+      if (parent && t !== document.body) ts.push(t);
+    }
+    if (ts.length) fineRoots(ts);
+  }
+  // The pointer or focus moved (a: where it is, b: where it was): split boxes whose hover or
+  // focus-within changed whose own colour changed are looked at again, before the frame.
+  function fineHover(a, b) {
+    if (!fineSplit.size) return;
+    const chain = (n) => {
+      const s = new Set();
+      for (let x = n && n.nodeType === 1 ? n : null; x && x !== document.body; x = x.parentElement) s.add(x);
+      return s;
+    };
+    const ca = chain(a), cb = chain(b), moved = [];
+    for (const x of ca) if (!cb.has(x)) moved.push(x);
+    for (const x of cb) if (!ca.has(x)) moved.push(x);
+    if (!moved.length) return;
+    const ts = [];
+    for (const [e, s] of fineSplit) {
+      if (!e.isConnected || !moved.some((m) => m.contains(e))) continue;
+      if (String(fineBg(e, getComputedStyle(e))) !== String(s.bg)) ts.push(e);
+    }
+    if (ts.length) fineRoots(ts);
+  }
   function fineWatchOn() {
     if (fineWatch || !document.body) return;
-    fineWatch = new MutationObserver((recs) => {
-      if (!fineNeeds(recs)) return;
-      if (fineFrame) { fineDue = true; return; }
-      finePass();
-      fineFrame = requestAnimationFrame(fineFrameDone);
+    for (const look of ["paper", "dark"]) fineFilter(look, "p", [0, 0, 0], "a");
+    fineRules();
+    fineWatch = new MutationObserver(fineRecords);
+    fineWatch.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: FINE_ATTRS });
+    addEventListener("resize", () => {
+      fineDirty = true; fineTry = new WeakMap();
+      fineDue.add(document.body);
+      if (!fineFrame) fineFrame = requestAnimationFrame(fineFrameDone);
     });
-    fineWatch.observe(document.body, { childList: true, subtree: true });
-    window.addEventListener("resize", () => { fineDirty = true; });
+    const busy = () => { fineInput = performance.now(); };
+    for (const t of ["pointermove", "pointerdown", "wheel", "keydown", "scroll"]) addEventListener(t, busy, { capture: true, passive: true });
+    addEventListener("pointerover", (ev) => fineHover(ev.target, ev.relatedTarget), true);
+    addEventListener("pointerout", (ev) => { if (!ev.relatedTarget) fineHover(null, ev.target); }, true);
+    addEventListener("focusin", (ev) => fineHover(ev.target, ev.relatedTarget), true);
+    addEventListener("focusout", (ev) => { if (!ev.relatedTarget) fineHover(null, ev.target); }, true);
+    setInterval(() => { if (performance.now() - fineLast >= 10000) fineIdleSoon(); }, 2000);
   }
-  function fineFrameDone() {
-    fineFrame = 0;
-    if (!fineDue) return;
-    fineDue = false;
-    finePass();
-    fineFrame = requestAnimationFrame(fineFrameDone);
+  // The whole page every 10 s (sizes that changed with nothing marked changed: pictures loading),
+  // only when the page is idle: no pointer, scroll or key in the last second.
+  function fineIdleSoon() {
+    if (fineIdle) return;
+    const later = window.requestIdleCallback || ((f) => setTimeout(f, 50));
+    fineIdle = later(() => {
+      const quiet = performance.now() - fineInput;
+      if (quiet < 1000) { fineIdle = setTimeout(() => { fineIdle = 0; fineIdleSoon(); }, 1010 - quiet); return; }
+      fineIdle = 0;
+      fineTimed(document.body);
+    }, { timeout: 3000 }) || 1;
   }
-  // The look's style for "b" (paint, each answer: a pass when something changed, else every 10 s,
-  // for sizes that changed with nothing added: pictures loading, a class).
+  // The look's style for "b" (paint, each answer): the first pass, or the whole page after a resize.
   function fineCss(look) {
     if (document.body) {
       put(fineStyle, true);
@@ -475,7 +738,7 @@
       // (The pre-paint file steps aside first: html and body read in its colour were given the
       // look twice, Dark's grey turned light. The same task as the style: no frame between.)
       mark(look);
-      if (fineDirty || performance.now() - fineLast > 10000) finePass();
+      if (fineDirty) fineTimed(document.body);
     }
     // (The parts' filters are in fineStyle: data-haint-fine names lookKind's "fine".)
     return `[data-haint-flift] { z-index: 1 !important; } /* data-haint-fine */`;
@@ -485,6 +748,28 @@
     const t = fineTimes.slice().sort((x, y) => x - y);
     fineTimes = [];
     return fineStats + " | passes " + t.length + (t.length ? " p50 " + Math.round(t[Math.floor(t.length / 2)]) + " max " + Math.round(t[t.length - 1]) : "");
+  }
+  // An element for the diagnostics: tag and class names only (never text or ids).
+  function fineName(e) {
+    const c = (e.getAttribute("class") || "").trim();
+    return (e.tagName.toLowerCase() + (c ? "." + c.split(/\s+/).join(".") : "")).replace(/[^\w.:-]/g, "").slice(0, 60);
+  }
+  // QA on 1.81.32, item 1: up to 12 split boxes with own paint (the bare ones first), one line
+  // each, as the page starts and after the first pass that changes the counts.
+  function fineSay(when) {
+    const rank = (s) => (s.bare ? 0 : s.ps ? 1 : 2);
+    const list = [...fineSplit].filter(([, s]) => s.bare || s.ps || (s.bg && s.bg[3] > 0)).sort((x, y) => rank(x[1]) - rank(y[1]));
+    if (!list.length) send({ q: "hover", line: "hover docs b: split " + when + " none" });
+    list.slice(0, 12).forEach(([e, s], i) => {
+      const esc = s.esc.slice(0, 2).map(([x, b]) => {
+        const xs = getComputedStyle(x);
+        return b + ":" + fineName(x) + " " + xs.position + (b & 4 ? " z" + xs.zIndex : "");
+      }).join(", ");
+      const why = [s.area > FINE_AREA ? "area" : "", esc ? "esc " + esc : "", s.tried ? "tried " + s.tried.why : ""].filter(Boolean).join("; ") || "-";
+      const own = s.why.concat(s.ps.split("").map((k) => (k === "b" ? "::before" : "::after"))).join(" ") || "bg";
+      send({ q: "hover", line: ("hover docs b: split " + when + " " + (i + 1) + "/" + list.length + " " + fineName(e) + " " + s.pos + " z" + s.z
+        + " " + (s.area * 100).toFixed(1) + "% | why " + why + " | own " + own + (s.bare ? " BARE" : "")).slice(0, 250) });
+    });
   }
   // Docs' document page: html and body's colour, from look.js's mark on, has one owner, this
   // style (bg: the desk when the page is or is going to the minimal editor, else the look's
@@ -1282,6 +1567,8 @@
   // One line as each home page starts, before any pointer movement: which mode it runs, which look.
   function hoverStartLine() {
     send({ q: "hover", line: "hover " + HOVER_PAGE + " " + hoverMode + ": page start | look " + lookKind() });
+    // ("b": which boxes are split and why: QA on 1.81.32, item 1.)
+    if (hoverMode === "b" && !fineSaid && /^fine/.test(lookKind())) { fineSaid = "start"; fineSay("start"); }
   }
   function startHover() {
     let lastMove = -1e9, running = false, spanStart = 0, prev = 0, lines = 0;
