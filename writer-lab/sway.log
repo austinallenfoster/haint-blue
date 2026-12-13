@@ -1,0 +1,24 @@
+00:00:00.007 [ERROR] [wlr] [xwayland/server.c:455] Cannot find Xwayland binary "/usr/bin/Xwayland"
+00:00:00.007 [ERROR] [sway/server.c:466] Failed to start Xwayland
+2026-12-13 17:58:40 - [main.c:282] Found config * for output HEADLESS-1 ((null))
+00:01:47.043 [ERROR] [sway/ipc-server.c:205] IPC Client socket error, removing client
+00:01:55.743 [ERROR] [sway/ipc-server.c:205] IPC Client socket error, removing client
+00:02:51.159 [ERROR] [sway/ipc-server.c:205] IPC Client socket error, removing client
+00:02:51.358 [ERROR] [sway/ipc-server.c:205] IPC Client socket error, removing client
+00:03:12.607 [ERROR] [sway/ipc-server.c:205] IPC Client socket error, removing client
+00:03:37.378 [ERROR] [sway/ipc-server.c:205] IPC Client socket error, removing client
+00:03:39.374 [ERROR] [sway/ipc-server.c:205] IPC Client socket error, removing client
+00:03:39.374 [ERROR] [sway/ipc-server.c:205] IPC Client socket error, removing client
+00:03:39.375 [ERROR] [sway/ipc-server.c:205] IPC Client socket error, removing client
+00:03:39.579 [ERROR] [sway/ipc-server.c:205] IPC Client socket error, removing client
+00:03:43.488 [ERROR] [sway/ipc-server.c:205] IPC Client socket error, removing client
+00:03:47.689 [ERROR] [sway/ipc-server.c:205] IPC Client socket error, removing client
+00:04:04.845 [ERROR] [sway/ipc-server.c:205] IPC Client socket error, removing client
+00:04:06.305 [ERROR] [sway/ipc-server.c:205] IPC Client socket error, removing client
+00:04:10.630 [ERROR] [sway/ipc-server.c:205] IPC Client socket error, removing client
+00:04:47.286 [ERROR] [sway/ipc-server.c:205] IPC Client socket error, removing client
+00:04:50.628 [ERROR] [sway/ipc-server.c:205] IPC Client socket error, removing client
+00:05:11.252 [ERROR] [sway/ipc-server.c:205] IPC Client socket error, removing client
+00:05:14.846 [ERROR] [sway/ipc-server.c:205] IPC Client socket error, removing client
+00:05:29.980 [ERROR] [sway/ipc-server.c:205] IPC Client socket error, removing client
+00:05:34.179 [ERROR] [sway/ipc-server.c:205] IPC Client socket error, removing client

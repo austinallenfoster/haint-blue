@@ -1,0 +1,1 @@
+18:00:23 ghost restarted (it exited, status -15)

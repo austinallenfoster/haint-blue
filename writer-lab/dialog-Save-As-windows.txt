@@ -1,0 +1,3 @@
+libreoffice-writer	Before the restart.docx — LibreOffice Writer
+libreoffice-writer	Untitled 1 — LibreOffice Writer
+soffice	Save

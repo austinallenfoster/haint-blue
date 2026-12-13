@@ -1,0 +1,4 @@
+
+(soffice:7816): dbind-WARNING **: 17:56:43.682: AT-SPI: Error retrieving accessibility bus address: org.freedesktop.DBus.Error.ServiceUnknown: The name org.a11y.Bus was not provided by any .service files
+
+(soffice:7826): dbind-WARNING **: 17:56:43.873: AT-SPI: Error retrieving accessibility bus address: org.freedesktop.DBus.Error.ServiceUnknown: The name org.a11y.Bus was not provided by any .service files
