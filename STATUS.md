@@ -8,9 +8,10 @@ the per-item detail lives in its commits, and the previous version's block moves
 ## Versions
 
 - `main`: **1.66** (official, on R2 `latest/`). Customers update from 1.7.
-- `test/next`: **1.81.35** (add-on 2.31, CI running): QA on 1.81.34: A5/BO (snapshot in up to 3 reports
+- `test/next`: **1.81.35** (add-on 2.31, **green**): QA on 1.81.34: A5/BO (snapshot in up to 3 reports
   of its own, `<id>-snap<n>`, each moment whole; the report back to 48 KB of journal; what matters never
   cut by snapTree's caps; "kept:" in the journal line), fallback whole N in hover lines, fineCss guarded.
+  CI: Haint Blue 49213949516, Look 49213949588 (2367324; update job green first time).
 - 1.81.34, 1.81.33, 1.81.32 (H-D: "b" first cut): `docs/history.md`.
 - Stay on 1.81.x until 2.0; Austin decides when `main` gets it.
 
@@ -34,8 +35,7 @@ the per-item detail lives in its commits, and the previous version's block moves
    row in a group of 4+; its ⋮, menu open 2 s, Esc; journal: three "home page snapshot" lines (cut, rows'
    and menu's depth, not "none"); Report a problem (BN: type, click away mid-word, reopen); Send; Paper
    optional; `sudo rm /var/lib/carrel/hover-test`. A report + its 3 snapshot reports = 4 of the service's
-   10 a day (429 keeps the rest). Read with `gh api` (that repo read-only); the report names its `-snap` ids.
-   Then version B (QA's block on 1.81.33): B0 stand-in from the snapshot (say which parts), BK, BL, BM,
+   10 a day (429 keeps the rest); the report names its `-snap` ids. Then version B (QA's block on 1.81.33): B0 stand-in from the snapshot (say which parts), BK, BL, BM,
    BJ, BG, BH. Journal also: `split flip|bare`, `error in`, `fallback whole` (non-zero: say so).
 2. **V (white from another origin into a document): QA's call, nothing built.** Real clicks show
    no white; Google's post-sign-in redirects (no user activation) remain. Evidence: `docs/history.md`
