@@ -833,28 +833,30 @@
   const snapDone = new Set(), snapStart = performance.now();
   let snapPoll = 0, snapRow = null, snapRowT = 0, snapPress = -1e9, snapPressed = null, snapObs = null, snapMenuT = 0;
   const snapOurs = (e) => e === filters || /^haint-/.test(e.getAttribute("class") || "");
-  // A row: one of 4 or more siblings with the same name, row-shaped (20–200 px tall, a third of the
-  // window wide at least). The nearest such box from t up.
+  // A row: one of 4 or more siblings with the same tag and first class, row-shaped (20–200 px tall, a
+  // third of the window wide at least). The nearest such box from t up. (Tag and first class, not the
+  // whole name: a row that takes a state class when hovered or clicked is still one, QA on 1.81.34, A5.)
+  const snapKind = (e) => fineName(e).split(".", 2).join(".");
   function snapRowOf(t) {
     for (let a = t && t.nodeType === 1 ? t : null; a && a !== document.body; a = a.parentElement) {
-      const p = a.parentElement, n = fineName(a);
+      const p = a.parentElement, n = snapKind(a);
       if (!p || p.children.length < 4) continue;
       let same = 0;
-      for (const c of p.children) if (fineName(c) === n && ++same >= 4) break;
+      for (const c of p.children) if (snapKind(c) === n && ++same >= 4) break;
       if (same < 4) continue;
       const r = a.getBoundingClientRect();
       if (r.height >= 20 && r.height <= 200 && r.width >= innerWidth / 3) return a;
     }
     return null;
   }
-  // Whether Docs' list is in: some box holds a row.
+  // Docs' list: the first box that holds a row (null while it isn't in).
   function snapList() {
     for (const p of document.body.getElementsByTagName("*")) {
       if (p.children.length < 4 || FINE_LEAF.test(p.tagName)) continue;
       const c = p.children[Math.min(3, p.children.length - 1)];
-      if (snapRowOf(c) === c) return true;
+      if (snapRowOf(c) === c) return p;
     }
-    return false;
+    return null;
   }
   const snapPath = (e) => {
     const out = [];
@@ -889,31 +891,110 @@
     return f.join(" ");
   }
   const fineHex = (c) => "#" + c.slice(0, 3).map((x) => Math.round(x).toString(16).padStart(2, "0")).join("");
-  // The page from body down (our own elements left out), at most SNAP_MAX elements and SNAP_DEPTH deep.
-  function snapTree(keep) {
-    const lines = [];
-    let n = 0, cut = false;
+  // The page from body down (our own elements left out), at most SNAP_MAX elements and SNAP_DEPTH deep,
+  // in SNAP_CHARS (less the head's room) at most. QA on 1.81.34, A5: what the snapshot is for is never
+  // cut by those caps: targets ([element, what it is], most important first: the open menu, the hovered
+  // row, what was clicked, the list's first 3 rows) and the chain from body to each are always written,
+  // with their siblings summed up where they're left out; what's inside each (SNAP_INSIDE elements at
+  // most each, in that order) as long as all of it stays within half of SNAP_CHARS. Their lines are
+  // measured first, so the rest of the page, in body order, fills only what's left (in real Docs the
+  // header, drawer and templates come before the list, and Closure's pop-ups at body's end). A subtree
+  // with nothing to see (visibility hidden, wholly outside the window, or no size: Closure pre-renders
+  // its menus and dialogs) is its own line and one more: "+N inside, hidden|off-screen|empty".
+  const SNAP_INSIDE = 60;
+  const snapDepth = (e) => { let d = -1; for (let x = e; x && x !== document.body; x = x.parentElement) d++; return d; };
+  const snapOff = (r) => r.right <= 0 || r.bottom <= 0 || r.left >= innerWidth || r.top >= innerHeight;
+  function snapGone(e, cs) {
+    const r = e.getBoundingClientRect(), hid = cs.visibility !== "visible", empty = !r.width || !r.height;
+    if (!hid && !empty && !snapOff(r)) return "";
+    const all = e.getElementsByTagName("*");
+    if (all.length > 2000) return "";                    // (too many to look through: walked as usual)
+    let shown = !hid, sized = !empty, on = !empty && !snapOff(r);
+    for (const x of all) {
+      if (!shown && getComputedStyle(x).visibility === "visible") shown = true;
+      const q = x.getBoundingClientRect();
+      if (q.width && q.height) { sized = true; if (!snapOff(q)) on = true; }
+      if (shown && on) return "";
+    }
+    return !shown ? "hidden" : !sized ? "empty" : !on ? "off-screen" : "";
+  }
+  function snapTree(keep, targets, headLen) {
+    const lines = [], must = new Map(), memo = new Map(), cut = new Set();
+    const lineOf = (e, d) => {
+      let v = memo.get(e);
+      if (!v) { const cs = getComputedStyle(e); v = [snapLine(e, d, cs), cs]; memo.set(e, v); }
+      return v;
+    };
+    // Kept: each target's chain (its line, and room for a summary line), then what's inside each.
+    let mustChars = 0;
+    const hold = (e, what, force) => {
+      if (must.has(e)) return true;
+      const cost = lineOf(e, snapDepth(e))[0].length + 80;
+      if (!force && mustChars + cost > SNAP_CHARS / 2) return false;
+      must.set(e, what);
+      mustChars += cost;
+      return true;
+    };
+    const kept = [];
+    for (const [t0, what] of targets) {
+      if (!t0 || t0.nodeType !== 1 || !t0.isConnected || !document.body.contains(t0) || t0 === document.body) continue;
+      let t = t0, ok = true;
+      for (let x = t0; x && x !== document.body; x = x.parentElement) {
+        if (FINE_SKIP.test(x.tagName) || snapOurs(x)) ok = false;
+        if (FINE_LEAF.test(x.tagName)) t = x;            // (a click on an icon: the icon, not its insides)
+      }
+      if (!ok) continue;
+      const chain = [];
+      for (let x = t; x && x !== document.body; x = x.parentElement) chain.unshift(x);
+      for (const x of chain) hold(x, what, true);
+      kept.push(t);
+    }
+    for (const t of kept) {
+      let k = 0;
+      if (!FINE_LEAF.test(t.tagName)) for (const x of t.getElementsByTagName("*")) {
+        const up = x.parentElement;
+        if (FINE_SKIP.test(x.tagName) || snapOurs(x) || FINE_LEAF.test(up.tagName) || (up !== t && !must.has(up))) continue;
+        if (++k > SNAP_INSIDE || !hold(x, must.get(t), false)) break;
+      }
+    }
+    const room = SNAP_CHARS - headLen - 400 - mustChars;
+    let n = 0, chars = 0;
+    const say = (l) => { lines.push(l); chars += l.length + 1; };
+    const fits = (d) => n >= SNAP_MAX ? SNAP_MAX + " elements" : d > SNAP_DEPTH ? "deeper than " + SNAP_DEPTH
+      : chars >= room ? SNAP_CHARS + " characters" : "";
     const walk = (e, d) => {
-      if (n >= SNAP_MAX) { cut = true; return; }
       n++;
-      const cs = getComputedStyle(e);
-      lines.push(snapLine(e, d, cs));
-      if (cs.display === "none" || FINE_LEAF.test(e.tagName)) return;
+      const [line, cs] = lineOf(e, d);
+      if (must.has(e)) lines.push(line); else say(line);
+      if (FINE_LEAF.test(e.tagName)) return;
       const kids = [...e.children].filter((c) => !FINE_SKIP.test(c.tagName) && !snapOurs(c));
       if (!kids.length) return;
-      if (d >= SNAP_DEPTH) { lines.push((d + 1) + " +" + e.getElementsByTagName("*").length + " inside, deeper than " + SNAP_DEPTH); return; }
-      for (let i = 0; i < kids.length && !cut;) {
+      if (!kids.some((c) => must.has(c))) {
+        if (cs.display === "none") return;
+        const gone = snapGone(e, cs);
+        if (gone) { say((d + 1) + " +" + e.getElementsByTagName("*").length + " inside, " + gone); return; }
+      }
+      let skipped = 0, skippedIn = 0;
+      const why = new Set();
+      const place = (x, said) => {
+        const no = must.has(x) ? "" : fits(d + 1);
+        if (!no && !said && kept.includes(x)) say((d + 1) + " (" + must.get(x) + ")");   // (which target this is)
+        if (!no) return walk(x, d + 1);
+        why.add(no); cut.add(no);
+        skipped++; skippedIn += 1 + x.getElementsByTagName("*").length;
+      };
+      for (let i = 0; i < kids.length;) {
         const name = fineName(kids[i]);
         let j = i + 1;
         while (j < kids.length && fineName(kids[j]) === name) j++;
-        if (j - i < 4) { for (let k = i; k < j && !cut; k++) walk(kids[k], d + 1); i = j; continue; }
+        if (j - i < 4) { for (let k = i; k < j; k++) place(kids[k]); i = j; continue; }
         const left = new Map();
         let hidden = 0;
-        for (let k = i; k < j && !cut; k++) {
-          const why = k - i < 3 ? "" : keep(kids[k]);
-          if (k - i < 3 || why) {
-            if (why) lines.push((d + 1) + " (row " + (k - i + 1) + " of " + (j - i) + ", " + why + ")");
-            walk(kids[k], d + 1);
+        for (let k = i; k < j; k++) {
+          const w = k - i < 3 ? "" : keep(kids[k]) || (must.has(kids[k]) ? "holds " + must.get(kids[k]) : "");
+          if (k - i < 3 || w) {
+            if (w) say((d + 1) + " (row " + (k - i + 1) + " of " + (j - i) + ", " + w + ")");
+            place(kids[k], w);
             continue;
           }
           hidden++;
@@ -921,14 +1002,19 @@
             + (fineSplit.has(x) ? " split" : "");
           left.set(mk, (left.get(mk) || 0) + 1);
         }
-        if (hidden) lines.push((d + 1) + " +" + hidden + " " + name + " like these | fine/fill/fpse: "
+        if (hidden) say((d + 1) + " +" + hidden + " " + name + " like these | fine/fill/fpse: "
           + [...left].map(([k, c]) => k + " x" + c).join(", "));
         i = j;
       }
+      if (skipped) say((d + 1) + " +" + skipped + " here (" + skippedIn + " elements), cut: " + [...why].join(", "));
     };
-    for (const c of document.body.children) if (!FINE_SKIP.test(c.tagName) && !snapOurs(c) && !cut) walk(c, 0);
-    if (cut) lines.push("[cut at " + SNAP_MAX + " elements]");
-    return [lines, n];
+    for (const c of document.body.children) {
+      if (FINE_SKIP.test(c.tagName) || snapOurs(c)) continue;
+      const no = must.has(c) ? "" : fits(0);
+      if (!no) walk(c, 0);
+      else { cut.add(no); say("0 +1 here (" + (1 + c.getElementsByTagName("*").length) + " elements), cut: " + no); }
+    }
+    return { lines, n, cut };
   }
   // What's at a point: the element, whether it's in the menu, and the part it's in.
   function snapHit(x, y, menu) {
@@ -943,7 +1029,6 @@
     const t0 = performance.now(), head = [], hov = document.querySelectorAll(":hover"), act = document.activeElement;
     const keep = (x) => ([...hov].includes(x) ? "the pointer's" : act && act !== document.body && x.contains(act) ? "focus in it"
       : x.querySelector("[aria-expanded=true]") || x.matches("[aria-expanded=true]") ? "open" : (at && at.trigger && x.contains(at.trigger)) ? "clicked" : "");
-    const [lines, n] = snapTree(keep);
     head.push("home snapshot " + kind + " | add-on " + window.__haintLook + " | " + Math.round((t0 - snapStart) / 100) / 10 + " s after page start | window "
       + innerWidth + "x" + innerHeight + " dpr " + devicePixelRatio + " scroll " + Math.round(scrollX) + "," + Math.round(scrollY)
       + " | look " + (document.documentElement.getAttribute("data-haint-look") || "-") + " | " + fineStats);
@@ -961,8 +1046,19 @@
         for (const [w, x, y] of pts) head.push("at " + w + ": " + snapHit(x, y, m));
       }
     }
-    head.push(n + " elements, " + Math.round(performance.now() - t0) + " ms");
-    let text = head.concat(lines).join("\n");
+    // What the snapshot is for (A5): the open menu, the hovered row, what was clicked, the list's first rows.
+    const list = snapList(), first = list && list.children[Math.min(3, list.children.length - 1)];
+    const rows = list ? [...list.children].filter((c) => fineName(c) === fineName(first)).slice(0, 3) : [];
+    const hovRow = (at && at.row) || snapRowOf([...hov].pop());
+    const menu = kind === "menu" && at && at.menu && at.menu.isConnected ? at.menu : null;
+    const t = snapTree(keep, [[menu, "the menu"], [hovRow, "the hovered row"], [at && at.trigger, "what was clicked"]]
+      .concat(rows.map((r) => [r, "the list's rows"])), head.join("\n").length + 300);
+    const depth = (e) => (e ? String(snapDepth(e)) : "none");
+    head.push("kept: cut " + (t.cut.size ? "yes (" + [...t.cut].join(", ") + ")" : "no") + ", rows at depth " + depth(rows[0] || hovRow)
+      + ", menu at depth " + depth(menu));
+    head.push(t.n + " elements, " + Math.round(performance.now() - t0) + " ms");
+    let text = head.concat(t.lines).join("\n");
+    // (Room was kept for the head and what matters; a last guard, named, if a line ran long.)
     if (text.length > SNAP_CHARS) text = text.slice(0, text.lastIndexOf("\n", SNAP_CHARS - 40)) + "\n[cut at " + SNAP_CHARS + " characters]";
     send({ q: "homesnap", kind, text });
     if (snapDone.size === 3) snapStop();

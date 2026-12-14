@@ -6,8 +6,11 @@ so it doesn't hold up the rest. Sent with the version, the Mac's model and Haint
 The service itself: node tools/report-worker/test.mjs."""
 import importlib.machinery
 import importlib.util
+import contextlib
 import io
 import json
+import shutil
+import subprocess
 import os
 import sys
 import tempfile
@@ -173,30 +176,102 @@ logs = p.report_logs()
 check("== Docs' layout" in logs and '"n":7' in logs and '"covered":true' in logs and '"n":1,' not in logs,
       "the last six layout snapshots go with a report")
 check(p.keep_layout({"snap": "words"}) == {"ok": False}, "a snapshot that isn't one is refused")
-# QA on 1.81.33, A1: Docs' home page's structure (hover test b), the newest of each of its three
-# moments, in a report within its own room: rest in full (numbered), hover and menu as the lines
-# that differ; the report's logs still 48 KB at most, and the whole report under what the report
-# service (60 KB) and GitHub (65,536 characters an issue) take, even with the journal full.
-check(p.report_logs().find("home page snapshot") < 0, "no snapshot section without snapshots")
-rest = "home snapshot rest | add-on 2.30\n" + "\n".join(f"{d % 16} div.row{d} block @0,{d},900,52 m:fine=3s" for d in range(560))
+# QA on 1.81.33, A1, and on 1.81.34, A5: Docs' home page's structure (hover test b), the newest of
+# each of its three moments, in reports of their own queued right after the report: every line of
+# every moment (rest numbered), each within the report service's 60 KB, the report itself keeping
+# its whole 48 KB of journal and naming them.
+check(p.report_logs().find("home page snapshot") < 0 and p.home_snap_parts("1-a") == [], "no snapshot section or reports without snapshots")
+pad = "docs-homescreen-list-item-row-wrapper goog-inline-block docs-homescreen-item-title-cell"
+rest = "home snapshot rest | add-on 2.31\n" + "\n".join(f"{d % 22} div.{pad}.r{d} block relative @0,{d},900,52 m:fine=3s" for d in range(330))
+rest = rest[:rest.rindex("\n", 0, 39900)]
+hover = rest.replace(".r40 block", '.r40 block bg#f1f3f4 "x\\')
+menu = rest[:rest.rindex("\n", 0, 37000)] + "\n" + "\n".join(f"1 div.goog-menuitem.item{i} block @600,{i * 32},200,32" for i in range(60))
 check(p.keep_home_snap({"kind": "rest", "text": "old"})["ok"] and p.keep_home_snap({"kind": "rest", "text": rest})["ok"], "the rest moment is kept, newest wins")
-check(p.keep_home_snap({"kind": "hover", "text": rest.replace("div.row40 block", 'div.row40 block bg#f1f3f4 "x\\')})["ok"], "the hover moment is kept")
+check(p.keep_home_snap({"kind": "hover", "text": hover})["ok"] and p.keep_home_snap({"kind": "menu", "text": menu})["ok"], "the hover and menu moments are kept")
 check(p.keep_home_snap({"kind": "other", "text": rest}) == {"ok": False} and p.keep_home_snap({"kind": "menu", "text": "x" * 40001}) == {"ok": False},
       "another kind, or one too long, is refused")
+err = io.StringIO()
+with contextlib.redirect_stderr(err):
+    p.keep_home_snap({"kind": "rest", "text": "home snapshot rest\nkept: cut yes (600 elements), rows at depth 22, menu at depth none\n0 div"})
+check(err.getvalue().strip().endswith("3 lines, 91 characters, cut yes (600 elements), rows at depth 22, menu at depth none"),
+      f"   the journal line says what was cut and how deep the rows and menu sit, to check before sending ({err.getvalue().strip()[-90:]})")
+p.keep_home_snap({"kind": "rest", "text": rest})
+check(len(rest) > 39000 and len(hover) > 39000 and len(menu) > 39000, f"   three moments of ~40,000 characters ({len(rest)}, {len(hover)}, {len(menu)})")
 JFULL = "\n".join(f"2026-12-13T10:{i // 60:02d}:{i % 60:02d}.000000-06:00 mac carrel-panel[9]: look add-on 2.30 hover docs b: raf 9 p50 17 \"q\"" for i in range(900))
 p.run = lambda args, timeout=45: (0, JFULL, "") if args[0] == "journalctl" else fake_run(args, timeout)
-logs = p.report_logs()
+answers[:] = ["offline"]
+r = p.save_report({"text": "w" * 4000})
 p.run = fake_run
-snap = logs.split("== Docs' home page snapshot", 1)[-1]
-check("-- rest:\n   1 " in snap and "  41 7 div.row39" in snap and "-- menu: none" in snap,
-      "the snapshot: rest numbered, menu none yet")
-hv = snap.split("-- hover:\n", 1)[-1].split("\n-- menu", 1)[0]
-check("@@" in hv and "+8 div.row40 block bg#f1f3f4 'x'" in hv and len(hv) < 400 and '"' not in snap and "\\" not in snap,
-      f"the hover moment as the lines that differ, quotes and backslashes plain ({len(hv)} characters)")
-check(len(logs) <= 48000 and len(snap) <= p.SNAP_REPORT and "[cut:" in snap and logs.count("hover docs b: raf") > 100,
-      f"the logs stay within 48 KB ({len(logs)}), the snapshot within its room ({len(snap)}), cut with a note, the journal kept")
-whole = json.dumps({"id": "x" * 30, "text": "w" * 4000, "version": "1.81.34", "model": "MacBookAir7,1", "made": "2026-12-13T10:00:00-0600", "logs": logs})
-check(len(whole) <= 60000, f"a full report fits the report service's 60 KB ({len(whole)})")
+files = [Path(x) for x in p.queued_reports()]
+main, parts = json.loads(files[0].read_text()), [json.loads(x.read_text()) for x in files[1:]]
+rid = main["id"]
+check(r["ok"] and not r["sent"] and r["queued"] == 1 and len(files) == 4 and [x["id"] for x in parts] == [f"{rid}-snap{n}" for n in (1, 2, 3)],
+      f"the report, then its 3 snapshot reports in order; 1 waiting as the writer sees it ({[x.name for x in files]}, queued {r['queued']})")
+check(main["logs"].count("hover docs b: raf") >= 240 and len(main["logs"]) <= 48000 and "-- rest" not in main["logs"]
+      and main["logs"].endswith(f"== Docs' home page snapshot: in 3 reports of their own, {rid}-snap1 to {rid}-snap3 =="),
+      f"the report keeps its journal ({main['logs'].count('hover docs b: raf')} lines, {len(main['logs'])} characters) and names its snapshot reports")
+check(all(x["text"] == f"Docs' home page snapshot for report {rid} (part {n}/3)" and x["version"] == main["version"] and x["made"] == main["made"]
+          for n, x in enumerate(parts, 1)), "   each snapshot report says whose it is and which part")
+sizes = [len(x.read_text()) for x in files]
+check(all(n <= 60000 for n in sizes) and all(len(x["logs"]) <= 48000 for x in parts) and all(len(x["id"]) <= 40 for x in parts),
+      f"   each within the service's 60 KB (JSON {sizes}) and 48 KB of logs, ids within its 40 characters")
+joined = "\n".join(x["logs"] for x in parts)
+def in_order(text, lines):
+    at = 0
+    for line in lines:
+        at = text.find(line, at)
+        if at < 0:
+            return line
+        at += len(line)
+    return None
+want = {"rest": [f"{i + 1:>4} {l}" for i, l in enumerate(p.HOME_SNAPS["rest"].split("\n"))],
+        "hover": p.HOME_SNAPS["hover"].split("\n"), "menu": p.HOME_SNAPS["menu"].split("\n")}
+missing = {k: in_order(joined, v) for k, v in want.items()}
+check(not any(missing.values()) and "[cut" not in joined and "@@" not in joined and '"' not in joined and "\\" not in joined,
+      f"   every line of every moment, whole and in order, quotes and backslashes plain ({ {k: v for k, v in missing.items() if v} })")
+check(joined.index("-- rest (") < joined.index("-- hover (") < joined.index("-- menu (") and "-- hover, continued:" in joined + "-- rest, continued:",
+      "   rest, then hover, then menu; a part that starts inside a moment says so")
+# The report service itself (worker.js) on the exact bodies the Mac sends: each filed once, a resend
+# filed again never (its done: mark by id), each issue within GitHub's 65,536 characters.
+if shutil.which("node"):
+    harness = tmp / "w.mjs"
+    harness.write_text(f"""import worker from {json.dumps(str(ROOT / "tools/report-worker/worker.js"))};
+import {{ readFileSync }} from "fs";
+const issues = [];
+globalThis.fetch = async (url, init) => {{ issues.push(JSON.parse(init.body)); return new Response("{{}}", {{ status: 201 }}); }};
+const store = new Map(), kv = {{ get: async (k) => store.get(k) ?? null, put: async (k, v) => {{ store.set(k, v); }} }};
+const out = [];
+for (const round of [1, 2]) for (const f of process.argv.slice(2)) {{
+  const r = await worker.fetch(new Request("https://x/", {{ method: "POST", headers: {{ "X-Haint-Blue": "1" }}, body: readFileSync(f, "utf8") }}), {{ REPO: "o/r", GITHUB_TOKEN: "t", LIMITS: kv }});
+  out.push(r.status);
+}}
+console.log(JSON.stringify({{ out, issues: issues.length, longest: Math.max(...issues.map((i) => i.body.length)),
+  whole: issues.slice(1).every((i, n) => i.body.includes({json.dumps(f"part ")} + (n + 1) + "/3")) }}));
+""")
+    w = json.loads(subprocess.run(["node", str(harness)] + [str(x) for x in files], capture_output=True, text=True).stdout or "{}")
+    check(w.get("out") == [200] * 8 and w.get("issues") == 4 and w.get("longest", 99999) <= 65536 and w.get("whole"),
+          f"   the report service files the 4 once each, sent twice (dedupe by id), each issue within GitHub's limit ({w})")
+else:
+    print("  (no node: the report service's run skipped)")
+# Too many today (429) on a snapshot report: the report has gone, its snapshot reports wait, in order.
+answers[:] = [200, 429]
+sent.clear()
+p.send_reports()
+check([x["id"] for x in sent] == [rid] and [x.name for x in map(Path, p.queued_reports())] == [f"{rid}-snap{n}.json" for n in (1, 2, 3)]
+      and not p.waiting_reports(), "429 on a snapshot report: the report went, its snapshot reports kept for later")
+answers[:] = [200, 200, 200]
+check(p.send_reports() and [x["id"] for x in sent] == [rid] + [f"{rid}-snap{n}" for n in (1, 2, 3)] and not p.queued_reports(),
+      "   later they go, in order")
+# Where every moment whole won't fit in 3 reports, hover or menu goes as the lines that differ from
+# rest (short lines: their numbers and the JSON's newlines cost more than the lines).
+p.HOME_SNAPS.clear()
+tiny = "\n".join(f"{d % 9} b" for d in range(9000))
+p.keep_home_snap({"kind": "rest", "text": tiny}); p.keep_home_snap({"kind": "hover", "text": tiny.replace("\n4 b\n", "\n4 b bg#f1f3f4\n", 1)})
+p.keep_home_snap({"kind": "menu", "text": tiny})
+small = p.home_snap_parts("1-a")
+both = "\n".join(small)
+check(len(small) <= 3 and "the lines that differ from rest" in both and "4 b bg#f1f3f4" in both and in_order(both, [f"{i + 1:>4} {l}" for i, l in enumerate(p.HOME_SNAPS["rest"].split("\n"))]) is None,
+      f"   too big whole: rest still whole, hover or menu as the lines that differ ({len(small)} parts)")
 p.HOME_SNAPS.clear()
 # BA (QA on 1.81.31): the journal in its own order, to the microsecond: the same second's lines
 # came out alphabetically (sorted(set()) on short-iso). Both calls' entries merged by time, one kept

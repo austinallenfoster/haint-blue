@@ -166,10 +166,27 @@ document.addEventListener("click", (e) => {{
 </body></html>"""
 
 
+# QA on 1.81.34, A5: a stand-in whose list sits after 700 elements (a drawer with Docs-length class
+# names, before it in body order) and 20 levels deep, with a pre-rendered hidden Closure menu: the
+# list's rows, the hovered row, the ⋮ clicked and the open menu must still be in each moment whole.
+def deep_page():
+  page = home_page(False).replace('<section class="list list2">' + rows2() + '</section>', "")
+  drawer = ('<nav class="drawer" style="position:fixed;left:0;top:64px;width:90px;height:700px;overflow:hidden;z-index:4;background:#fff">'
+            + "".join(f'<div class="docs-homescreen-drawer-item-{i} goog-inline-block docs-material" style="height:1px"></div>' for i in range(700))
+            + '</nav>')
+  hidden = ('<div class="goog-menu goog-menu-vertical docs-material" role="menu" style="visibility:hidden;position:absolute;left:-1000px;top:-1000px">'
+            + "".join(f'<div class="goog-menuitem"><div class="goog-menuitem-content">Item {i}</div></div>' for i in range(8)) + '</div>')
+  page = page.replace("<body>\n", "<body>\n" + hidden + drawer, 1)
+  a = page.index('<section class="list">')
+  b = page.index("</section>", a) + len("</section>")
+  return page[:a] + "".join(f'<div class="lv{k}">' for k in range(20)) + page[a:b] + "</div>" * 20 + page[b:]
+
+
 class Docs(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         path = urllib.parse.urlparse(self.path).path
-        b = home_page(path.startswith("/document/u/1")).encode() if path.startswith(("/document/u/0", "/document/u/1")) else b""
+        b = (deep_page() if path.startswith("/document/u/2") else home_page(path.startswith("/document/u/1"))).encode() \
+            if path.startswith(("/document/u/0", "/document/u/1", "/document/u/2")) else b""
         self.send_response(200 if b else 404); self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
 
@@ -312,6 +329,16 @@ def run_mode(ctx, mode, shots, first):
     page.mouse.click(x, y); page.wait_for_timeout(900)
     page.keyboard.press("Escape"); page.mouse.move(W - 5, 140); page.wait_for_timeout(500)
     s["snaps"] = snaps[k:]
+    if mode == "b":
+        k = len(snaps)
+        page.goto(HOME.replace("/u/0/", "/u/2/"))
+        page.wait_for_timeout(4000)
+        x, y = page.evaluate(CENTER, ".list .row:nth-child(12)")
+        page.mouse.move(x, y, steps=3); page.wait_for_timeout(1500)
+        x, y = page.evaluate(CENTER, ".list .row:nth-child(12) .more")
+        page.mouse.click(x, y); page.wait_for_timeout(900)
+        page.keyboard.press("Escape"); page.mouse.move(W - 5, 140); page.wait_for_timeout(500)
+        s["deep"] = snaps[k:]
     lines = [l for l in hover_lines if l and l.startswith(f"hover docs {mode}:")]
     for l in lines: print(f"  {mode}: {l}", flush=True)
     page.close()
@@ -323,6 +350,7 @@ WORDS = ["Draft", "Rename", "Remove", "Recent documents", "Start a new", "Search
 
 
 def check_snaps(sn):
+    for kind, t in sn.items(): (OUT / f"snapshot-{kind}.txt").write_text(t)
     for kind, t in sorted(sn.items()): print(f"  snapshot {kind}: {len(t)} characters\n    " + "\n    ".join(t.split("\n")[:8]), flush=True)
     check(sorted(sn) == ["hover", "menu", "rest"], f"6. the snapshot's three moments reach the panel by themselves (QA on 1.81.33, A1) ({sorted(sn)})")
     for kind, t in sn.items():
@@ -332,6 +360,7 @@ def check_snaps(sn):
         said = [w for w in WORDS if w in t]
         check(n <= 600 and deep <= 17 and len(t) <= 40000 and not said,
               f"   {kind}: within the caps ({n} elements, depth {deep}, {len(t)} characters), no words of the page ({said})")
+    check(all("kept: cut no" in t for t in sn.values()), "   nothing cut on the stand-in (kept: cut no)")
     rest = sn.get("rest", "")
     check(any(" like these | " in l and "div.row " in l for l in rest.split("\n")), "   rows: the first 3 in full, then one line for the rest")
     check("row hovered: body > " in sn.get("hover", "") and "the pointer's)" in sn.get("hover", ""),
@@ -339,6 +368,33 @@ def check_snaps(sn):
     m = sn.get("menu", "")
     check("menu (" in m and "div.menu2.open" in m and "at centre: div" in m and "(in the menu)" in m and "clicked: body > " in m,
           "   menu: its path, its box, what's at its centre and corners, what was clicked")
+
+
+def check_deep(sn):
+    """A5: the deep stand-in's moments keep what matters past the caps (QA on 1.81.34)."""
+    for kind, t in sn.items(): (OUT / f"snapshot-deep-{kind}.txt").write_text(t)
+    for kind, t in sorted(sn.items()): print(f"  deep {kind}: {len(t)} characters\n    " + "\n    ".join(l for l in t.split("\n") if l.startswith(("kept:", "row hovered", "clicked"))), flush=True)
+    check(sorted(sn) == ["hover", "menu", "rest"], f"7. deep stand-in (A5): the three moments ({sorted(sn)})")
+    for kind, t in sorted(sn.items()):
+        lines = t.split("\n")
+        rows = [l for l in lines if l.split(" ", 1)[0].isdigit() and int(l.split()[0]) >= 22 and " div.row" in l and "@" in l]
+        said = [w for w in WORDS + ["Item"] if w in t]
+        kept = next((l for l in lines if l.startswith("kept: ")), "")
+        check(len(rows) >= 3 and kept.startswith("kept: cut yes") and "rows at depth 22" in kept and len(t) <= 40000 and not said
+              and "[cut at" not in t and any(l.endswith(" inside, hidden") for l in lines),
+              f"   deep {kind}: the list's rows whole at depth 22 past the caps ({len(rows)}), cut named, the hidden menu one line, no words ({kept}; {said})")
+    h = sn.get("hover", "").split("\n")
+    at = next((i for i, l in enumerate(h) if l.endswith("the pointer's)")), -1)
+    check(at > 0 and h[at + 1].startswith("22 div.row") and any(l.startswith("23 button.more") for l in h[at + 2:at + 8]),
+          "   deep hover: the hovered row named, written and its insides (its ⋮) in full")
+    m = sn.get("menu", "").split("\n")
+    at = next((i for i, l in enumerate(m) if l.startswith("22 div.row.picked ")), -1)
+    inside = [l.split(" ", 2)[1] for l in m[at + 1:at + 9] if l.startswith("23 ") and not l.startswith("23 (")]
+    check(at > 0 and inside[:5] == ["img.pic", "span.title", "span.owner", "span.date", "button.more"]
+          and "menu at depth 0" in "\n".join(m) and any(l.startswith("clicked: body > ") and "button.more" in l for l in m),
+          f"   deep menu: the clicked row (its class changed by the click) and its ⋮ (the trigger) in full ({inside})")
+    at = next((i for i, l in enumerate(m) if l.startswith("0 div.menu2.open ")), -1)
+    check(at > 0 and all(l.startswith("1 div ") for l in m[at + 1:at + 4]), "   deep menu: the open menu and its items in full, at body's end")
 
 
 def main():
@@ -392,6 +448,7 @@ def main():
             f0, f1 = fb.get((look, name), (None, None))
             check(f0 is not None and f0 == f1, f"   {look}, {name}: b's marks right in the first frame")
     check_snaps(dict(sb["snaps"]))
+    check_deep(dict(sb.get("deep", [])))
     shutil.rmtree(tmp, ignore_errors=True)
     print("FAILED: " + "; ".join(fails) if fails else "all passed")
     sys.exit(1 if fails else 0)

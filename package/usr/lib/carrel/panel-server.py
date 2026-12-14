@@ -233,12 +233,16 @@ def keep_layout(body):
 # Docs' home page's structure in the hover test's "b" (QA on 1.81.33, A1): the look add-on takes it
 # at three moments (rest, a row hovered, a menu open); the newest of each, in memory, goes with a
 # report. Tag and class names and numbers only (look.js; quotes and backslashes made plain here, so
-# the report's JSON stays about its own size). In a report: "rest" in full with line numbers, the
-# other two as the lines that differ from it, all within SNAP_REPORT of the report's 48 KB of logs
-# (the report service takes 50 KB of logs and 60 KB in all; GitHub, 65,536 characters an issue).
+# the report's JSON stays about its own size). Not in the report itself (QA on 1.81.34, A5: inside its
+# 48 KB the rest was clipped before Docs' list and the journal halved): in reports of their own, queued
+# right after it, each moment whole (rest numbered, then hover, then menu; hover or menu as the lines
+# that differ from rest only where that's what lets everything fit), each part's logs within
+# SNAP_PART and its JSON within SNAP_PART_JSON (the report service takes 50 KB of logs and 60 KB a
+# report), at most SNAP_PARTS (it takes 10 reports a day from one address); the report names them.
 HOME_SNAPS = {}
 SNAP_KINDS = ("rest", "hover", "menu")
-SNAP_REPORT = 24000
+SNAP_PART, SNAP_PART_JSON, SNAP_PARTS = 48000, 60000, 3
+SNAP_PART_FILE = re.compile(r"-snap[0-9]+\.json$")
 
 
 def keep_home_snap(body):
@@ -247,39 +251,77 @@ def keep_home_snap(body):
         return {"ok": False}
     text = re.sub(r'[^\x20-\x7e\n]|["\\]', "'", text)
     HOME_SNAPS[kind] = time.strftime("%H:%M:%S ") + text
+    # look.js's "kept:" line (QA on 1.81.34, A5 item 4): whether anything was cut, how deep the list's
+    # rows and the menu sit, so the snapshot can be checked in the journal before a report goes.
+    kept = re.search(r"^kept: ([ -~]{1,120})$", text, re.M)
     print(f"carrel-panel: look add-on: Docs' home page snapshot ({kind}): {text.count(chr(10)) + 1} lines, "
-          f"{len(text)} characters", file=sys.stderr, flush=True)
+          f"{len(text)} characters" + (f", {kept.group(1)}" if kept else ""), file=sys.stderr, flush=True)
     return {"ok": True}
 
 
-def clip_lines(text, room):
-    if len(text) <= room:
-        return text
-    cut = text.rfind("\n", 0, max(0, room - 48))
-    return text[:max(cut, 0)] + f"\n[cut: {len(text) - max(cut, 0)} more characters]"
+def snap_cost(line):
+    """A line's characters in a part's logs, and in its JSON (a newline is written as two)."""
+    return len(line) + 1, len(json.dumps(line))
 
 
-def home_snaps_text():
-    """The report's section for the snapshots, at most SNAP_REPORT characters ("" without any)."""
+def snap_pack(blocks, room, jroom):
+    """The moments' lines in parts, each within room characters and jroom of JSON, split only between
+    lines (a longer line is cut in pieces); a part that starts inside a moment says so."""
+    parts, cur, size, jsize = [], [], 0, 0
+    for kind, lines in blocks:
+        for i, line in enumerate(lines):
+            for piece in [line[k:k + 2000] for k in range(0, len(line), 2000)] or [""]:
+                c, jc = snap_cost(piece)
+                if cur and (size + c > room or jsize + jc > jroom):
+                    parts.append(cur)
+                    cur, size, jsize = [], 0, 0
+                    if i:
+                        cont = f"-- {kind}, continued:"
+                        cur.append(cont)
+                        size, jsize = snap_cost(cont)
+                cur.append(piece)
+                size += c
+                jsize += jc
+    return parts + ([cur] if cur else [])
+
+
+def home_snap_parts(rid):
+    """The snapshot reports' logs for report rid, whole ([] without any snapshot)."""
     if not HOME_SNAPS:
-        return ""
-    rest = HOME_SNAPS.get("rest", "").split("\n")
-    others = []
-    for kind in ("hover", "menu"):
-        t = HOME_SNAPS.get(kind)
-        if not t:
-            others.append(f"-- {kind}: none")
-            continue
-        body = t
-        if rest[0]:
-            d = "\n".join(difflib.unified_diff(rest, t.split("\n"), "rest", kind, n=1, lineterm=""))
-            if len(d) < len(t):
-                body = f"(the lines that differ from rest; @@ numbers are rest's lines)\n{d}"
-        others.append(f"-- {kind}:\n" + clip_lines(body, 7000))
-    head = "== Docs' home page snapshot (hover test b: structure only, no words) =="
-    full = "-- rest:\n" + ("\n".join(f"{i + 1:>4} {line}" for i, line in enumerate(rest)) if rest[0] else "none")
-    room = SNAP_REPORT - len(head) - sum(len(o) + 1 for o in others) - 2
-    return "\n".join([head, clip_lines(full, room)] + others)
+        return []
+    rest = HOME_SNAPS["rest"].split("\n") if "rest" in HOME_SNAPS else []
+
+    def blocks(diffs):
+        out = [("rest", [f"-- rest ({len(rest)} lines, numbered):"] + [f"{i + 1:>4} {line}" for i, line in enumerate(rest)]
+                if rest else ["-- rest: none"])]
+        for kind in ("hover", "menu"):
+            t = HOME_SNAPS.get(kind)
+            if not t:
+                out.append((kind, [f"-- {kind}: none"]))
+                continue
+            lines = t.split("\n")
+            if kind in diffs and rest:
+                d = list(difflib.unified_diff(rest, lines, "rest", kind, n=1, lineterm=""))
+                if sum(map(len, d)) < sum(map(len, lines)):
+                    out.append((kind, [f"-- {kind} (the lines that differ from rest; @@ numbers are rest's lines):"] + d))
+                    continue
+            out.append((kind, [f"-- {kind} ({len(lines)} lines):"] + lines))
+        return out
+
+    # (room left in each part for its head line and, in the last, a cut note; jroom for the report's
+    # other fields: id, text, version, model, date.)
+    room, jroom = SNAP_PART - 400, SNAP_PART_JSON - 2000 - 400
+    for diffs in ((), ("hover",), ("menu",), ("hover", "menu")):
+        parts = snap_pack(blocks(diffs), room, jroom)
+        if len(parts) <= SNAP_PARTS:
+            break
+    if len(parts) > SNAP_PARTS:
+        left = sum(len(x) for x in parts[SNAP_PARTS:])
+        parts = parts[:SNAP_PARTS]
+        parts[-1].append(f"[cut: {left} more lines, past {SNAP_PARTS} reports]")
+    m = len(parts)
+    return [f"== Docs' home page snapshot for report {rid}, part {n}/{m} (hover test b: structure only, no words) ==\n"
+            + "\n".join(lines) for n, lines in enumerate(parts, 1)]
 
 
 WORKER_LINES = 0
@@ -344,7 +386,7 @@ def journal_entries(out):
     return entries
 
 
-def report_logs():
+def report_logs(note=""):
     """Haint Blue's own recent logs: its services and programs this start, what has failed,
     and Writer's log, with document names taken out; never what's in a document. Not the
     session's (greetd: the apps' own output, which can carry page titles). At most ~48 KB."""
@@ -372,9 +414,8 @@ def report_logs():
         pass
     parts.append("== Docs' layout (the look add-on, last few page starts) ==\n" + ("\n".join(LAYOUTS) or "(none)"))
     text = without_names("\n\n".join(parts))
-    # (The snapshots have their own room at the end; the journal's oldest lines go first.)
-    snaps = home_snaps_text()
-    return text[-(48000 - len(snaps) - 2):] + ("\n\n" + snaps if snaps else "")
+    # (The journal's oldest lines go first; note, the line naming the snapshot's own reports, last.)
+    return text[-(48000 - len(note) - 2):] + ("\n\n" + note if note else "")
 
 
 def mac_model():
@@ -386,10 +427,17 @@ def mac_model():
 
 
 def queued_reports():
+    """What's waiting, oldest first: a report, then its snapshot reports (by name without ".json":
+    "<id>-snap1" after "<id>", where "-" sorts before ".")."""
     try:
-        return sorted(glob.glob(os.path.join(REPORT_DIR, "*.json")))
+        return sorted(glob.glob(os.path.join(REPORT_DIR, "*.json")), key=lambda x: x[:-5])
     except OSError:
         return []
+
+
+def waiting_reports():
+    """The writer's own reports waiting (their snapshot reports go with them, unseen)."""
+    return [x for x in queued_reports() if not SNAP_PART_FILE.search(x)]
 
 
 REPORT_DRAFT = os.path.join(REPORT_DIR, "draft.txt")
@@ -428,15 +476,26 @@ def save_report(body):
         return {"ok": False, "error": "Write a few words first."}
     os.makedirs(REPORT_DIR, mode=0o700, exist_ok=True)
     made = time.strftime("%Y-%m-%dT%H:%M:%S%z")
-    report = {"id": f"{time.time_ns()}-{random.randrange(16**6):06x}", "text": text[:4000],   # sorts oldest first
-              "version": installed_version(), "model": mac_model(), "made": made, "logs": report_logs()}
-    path = os.path.join(REPORT_DIR, report["id"] + ".json")
-    with open(path + ".new", "w") as fh:
-        json.dump(report, fh)
-    os.replace(path + ".new", path)
+    rid = f"{time.time_ns()}-{random.randrange(16**6):06x}"                 # sorts oldest first
+    snaps = home_snap_parts(rid)
+    m = len(snaps)
+    note = (f"== Docs' home page snapshot: in {m} report{'s of their' if m != 1 else ' of its'} own, {rid}-snap1"
+            + (f" to {rid}-snap{m}" if m > 1 else "") + " ==") if snaps else ""
+    meta = {"version": installed_version(), "model": mac_model(), "made": made}
+    report = {"id": rid, "text": text[:4000], **meta, "logs": report_logs(note)}
+    # (The report first, then its snapshot reports: each written whole before the next.)
+    for one in [report] + [{"id": f"{rid}-snap{n}", "text": f"Docs' home page snapshot for report {rid} (part {n}/{m})",
+                            **meta, "logs": logs} for n, logs in enumerate(snaps, 1)]:
+        path = os.path.join(REPORT_DIR, one["id"] + ".json")
+        with open(path + ".new", "w") as fh:
+            json.dump(one, fh)
+        os.replace(path + ".new", path)
+    path = os.path.join(REPORT_DIR, rid + ".json")
     save_draft("")
-    sent = send_reports()
-    return {"ok": True, "sent": sent and not os.path.exists(path), "queued": len(queued_reports())}
+    send_reports()
+    # (Sent: the writer's report went, whatever its snapshot reports still wait for; not set aside.)
+    sent = not os.path.exists(path) and not os.path.exists(path[:-5] + ".rejected")
+    return {"ok": True, "sent": sent, "queued": len(waiting_reports())}
 
 
 REPORT_GIVE_UP_DAYS = 7
@@ -1659,7 +1718,7 @@ class Handler(BaseHTTPRequestHandler):
             wait = parse_qs(url.query).get("wait")
             return self.send(200, wait_look(wait[0]) if wait else look_status())
         if url.path == "/api/report":
-            return self.send(200, {"waiting": len(queued_reports()), "service": bool(report_url()),
+            return self.send(200, {"waiting": len(waiting_reports()), "service": bool(report_url()),
                                    "draft": report_draft()})
         if url.path == "/api/connectivity":
             args = ["nmcli", "networking", "connectivity"]

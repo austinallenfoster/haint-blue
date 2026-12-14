@@ -238,7 +238,9 @@ stayed (82 GB).
 
 The panel's page keeps each report in `/var/lib/carrel/reports` (with the version, the Mac's
 model and Haint Blue's own logs: its journal units, failed services, Writer's log, the Docs
-layout snapshots; document names scrubbed; never the session's output) and sends it when
+layout snapshots; document names scrubbed; never the session's output; at most 48 KB of logs; in the
+hover test's "b", Docs' home page snapshot goes whole in up to 3 reports of its own, `<id>-snap<n>`,
+queued right after it and named in it) and sends it when
 online, oldest first, every 15 min, to a Cloudflare Worker (`tools/report-worker/worker.js`,
 address in `package/usr/lib/carrel/report-url`). The Worker needs `REPO`, `GITHUB_TOKEN` and
 a KV binding `LIMITS` (10 a day per address, 200 in all, each report filed once) and opens
