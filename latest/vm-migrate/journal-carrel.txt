@@ -1,28 +1,28 @@
-Dec 13 20:27:30 carrel-test systemd[1]: Started carrel-panel.service - Haint Blue panel (Wi-Fi, Bluetooth, paper mode, shut down) on 127.0.0.1:8099.
-Dec 13 20:27:30 carrel-test systemd[1]: Starting greetd.service - Greeter daemon...
-Dec 13 20:27:30 carrel-test systemd[1]: Started greetd.service - Greeter daemon.
-Dec 13 20:27:30 carrel-test greetd[765]: pam_unix(greetd:session): session opened for user writer(uid=1001) by writer(uid=0)
-Dec 13 20:27:33 carrel-test python3[706]: carrel-panel: look add-on 2.29 worker: browser start: onStartup fired
-Dec 13 20:27:33 carrel-test python3[706]: carrel-panel: look add-on 2.29 worker: worker: first start in this browser session (a browser start, or the add-on updated)
-Dec 13 20:27:33 carrel-test python3[706]: carrel-panel: look add-on 2.29 worker: docs redirect: on
-Dec 13 20:27:33 carrel-test python3[706]: carrel-panel: look add-on 2.29 worker: pre-paint paper/on: registered: pre-doc, pre-frame, pre-top
-Dec 13 20:27:33 carrel-test python3[706]: carrel-panel: look add-on 2.29 worker: nav tab 362506209: same page, history -> accounts.google.com/*/signin/identifier?continue&followup&ltmpl&osid&passive&service
-Dec 13 20:27:34 carrel-test python3[706]: carrel-panel: look add-on 2.29 worker: nav tab 362506209: docs.google.com/document/u/*/ -> accounts.google.com/*/signin/identifier?continue&followup&ltmpl&osid&passive&service (start_page; server_redirect) pre: pre-top; start->commit 470 ms, commit->complete 893 ms
-Dec 13 20:27:43 carrel-test python3[706]: carrel-panel: look add-on 2.29: 1 app page open 10 s after the browser's start; all run its script
-Dec 13 20:28:13 carrel-test systemd[1]: Stopping greetd.service - Greeter daemon...
-Dec 13 20:28:13 carrel-test systemd[1]: greetd.service: Deactivated successfully.
-Dec 13 20:28:13 carrel-test systemd[1]: Stopped greetd.service - Greeter daemon.
-Dec 13 20:28:13 carrel-test systemd[1]: Starting greetd.service - Greeter daemon...
-Dec 13 20:28:13 carrel-test systemd[1]: Started greetd.service - Greeter daemon.
-Dec 13 20:28:13 carrel-test greetd[2245]: pam_unix(greetd-greeter:session): session opened for user writer(uid=1001) by writer(uid=0)
-Dec 13 20:28:15 carrel-test python3[706]: carrel-panel: look add-on 2.29 worker: browser start: onStartup fired
-Dec 13 20:28:15 carrel-test python3[706]: carrel-panel: look add-on 2.29 worker: worker: first start in this browser session (a browser start, or the add-on updated)
-Dec 13 20:28:15 carrel-test python3[706]: carrel-panel: look add-on 2.29 worker: docs redirect: on
-Dec 13 20:28:15 carrel-test python3[706]: carrel-panel: look add-on 2.29 worker: pre-paint paper/on: registered: pre-doc, pre-frame, pre-top
-Dec 13 20:28:15 carrel-test python3[706]: carrel-panel: look add-on 2.29 worker: nav tab 362506261: same page, history -> accounts.google.com/*/signin/identifier?continue&followup&ltmpl&osid&passive&service
-Dec 13 20:28:16 carrel-test python3[706]: carrel-panel: look add-on 2.29 worker: nav tab 362506261: docs.google.com/document/u/*/ -> accounts.google.com/*/signin/identifier?continue&followup&ltmpl&osid&passive&service (start_page; server_redirect) pre: pre-top; start->commit 396 ms, commit->complete 880 ms
-Dec 13 20:28:25 carrel-test python3[706]: carrel-panel: look add-on 2.29: 1 app page open 10 s after the browser's start; all run its script
-Dec 13 20:29:01 carrel-test python3[706]: carrel-panel: look add-on 2.29 worker: nav tab 362506263: same page, history -> docs.google.com/document/d/*/view?rm=minimal&tab
-Dec 13 20:29:02 carrel-test python3[706]: carrel-panel: look add-on 2.29 worker: probe tab 362506263: minimal: pre none, html none; at 355: pre paper-desk, html #e3e3e3; start 340, raf 612, mark 380, parts 612, docs 1212
-Dec 13 20:29:03 carrel-test python3[706]: carrel-panel: look add-on 2.29 worker: probe tab 362506263: minimal: light: not checked (paper)
-Dec 13 20:29:03 carrel-test python3[706]: carrel-panel: look add-on 2.29 worker: nav tab 362506263: docs.google.com/document/d/*/edit -> docs.google.com/document/d/*/view?rm=minimal (start_page; server_redirect) pre: pre-doc; start->commit 315 ms, commit->complete 3136 ms
+Dec 14 01:22:47 carrel-test systemd[1]: Started carrel-panel.service - Haint Blue panel (Wi-Fi, Bluetooth, paper mode, shut down) on 127.0.0.1:8099.
+Dec 14 01:22:47 carrel-test systemd[1]: Starting greetd.service - Greeter daemon...
+Dec 14 01:22:48 carrel-test systemd[1]: Started greetd.service - Greeter daemon.
+Dec 14 01:22:48 carrel-test greetd[823]: pam_unix(greetd:session): session opened for user writer(uid=1001) by writer(uid=0)
+Dec 14 01:22:50 carrel-test python3[742]: carrel-panel: look add-on 2.30 worker: browser start: onStartup fired
+Dec 14 01:22:50 carrel-test python3[742]: carrel-panel: look add-on 2.30 worker: worker: first start in this browser session (a browser start, or the add-on updated)
+Dec 14 01:22:50 carrel-test python3[742]: carrel-panel: look add-on 2.30 worker: docs redirect: on
+Dec 14 01:22:50 carrel-test python3[742]: carrel-panel: look add-on 2.30 worker: pre-paint paper/on: registered: pre-doc, pre-frame, pre-top
+Dec 14 01:22:50 carrel-test python3[742]: carrel-panel: look add-on 2.30 worker: nav tab 359283926: same page, history -> accounts.google.com/*/signin/identifier?continue&followup&ltmpl&osid&passive&service
+Dec 14 01:22:51 carrel-test python3[742]: carrel-panel: look add-on 2.30 worker: nav tab 359283926: docs.google.com/document/u/*/ -> accounts.google.com/*/signin/identifier?continue&followup&ltmpl&osid&passive&service (start_page; server_redirect) pre: pre-top; start->commit 369 ms, commit->complete 641 ms
+Dec 14 01:23:00 carrel-test python3[742]: carrel-panel: look add-on 2.30: 1 app page open 10 s after the browser's start; all run its script
+Dec 14 01:23:29 carrel-test systemd[1]: Stopping greetd.service - Greeter daemon...
+Dec 14 01:23:29 carrel-test systemd[1]: greetd.service: Deactivated successfully.
+Dec 14 01:23:29 carrel-test systemd[1]: Stopped greetd.service - Greeter daemon.
+Dec 14 01:23:29 carrel-test systemd[1]: Starting greetd.service - Greeter daemon...
+Dec 14 01:23:29 carrel-test systemd[1]: Started greetd.service - Greeter daemon.
+Dec 14 01:23:29 carrel-test greetd[2273]: pam_unix(greetd-greeter:session): session opened for user writer(uid=1001) by writer(uid=0)
+Dec 14 01:23:30 carrel-test python3[742]: carrel-panel: look add-on 2.30 worker: browser start: onStartup fired
+Dec 14 01:23:30 carrel-test python3[742]: carrel-panel: look add-on 2.30 worker: docs redirect: on
+Dec 14 01:23:30 carrel-test python3[742]: carrel-panel: look add-on 2.30 worker: worker: first start in this browser session (a browser start, or the add-on updated)
+Dec 14 01:23:30 carrel-test python3[742]: carrel-panel: look add-on 2.30 worker: pre-paint paper/on: registered: pre-doc, pre-frame, pre-top
+Dec 14 01:23:30 carrel-test python3[742]: carrel-panel: look add-on 2.30 worker: nav tab 359283978: same page, history -> accounts.google.com/*/signin/identifier?continue&followup&ltmpl&osid&passive&service
+Dec 14 01:23:31 carrel-test python3[742]: carrel-panel: look add-on 2.30 worker: nav tab 359283978: docs.google.com/document/u/*/ -> accounts.google.com/*/signin/identifier?continue&followup&ltmpl&osid&passive&service (start_page; server_redirect) pre: pre-top; start->commit 339 ms, commit->complete 566 ms
+Dec 14 01:23:40 carrel-test python3[742]: carrel-panel: look add-on 2.30: 1 app page open 10 s after the browser's start; all run its script
+Dec 14 01:24:15 carrel-test python3[742]: carrel-panel: look add-on 2.30 worker: nav tab 359283980: same page, history -> docs.google.com/document/d/*/view?rm=minimal&tab
+Dec 14 01:24:17 carrel-test python3[742]: carrel-panel: look add-on 2.30 worker: nav tab 359283980: docs.google.com/document/d/*/edit -> docs.google.com/document/d/*/view?rm=minimal (start_page; server_redirect) pre: pre-doc; start->commit 283 ms, commit->complete 1874 ms
+Dec 14 01:24:17 carrel-test python3[742]: carrel-panel: look add-on 2.30 worker: probe tab 359283980: minimal: pre none, html none; at 298: pre paper-desk, html #e3e3e3; start 296, raf 529, mark 311, parts 529, docs 867
+Dec 14 01:24:17 carrel-test python3[742]: carrel-panel: look add-on 2.30 worker: probe tab 359283980: minimal: light: not checked (paper)
