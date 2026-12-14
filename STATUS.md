@@ -8,9 +8,10 @@ the per-item detail lives in its commits, and the previous version's block moves
 ## Versions
 
 - `main`: **1.66** (official, on R2 `latest/`). Customers update from 1.7.
-- `test/next`: **1.81.34** (add-on 2.30, **CI running**): QA on 1.81.33, version A: A1 (Docs' home
+- `test/next`: **1.81.34** (add-on 2.30, **green**): QA on 1.81.33, version A: A1 (Docs' home
   page snapshot in "b": rest, hover, menu, by itself), BN (report draft saved before the panel closes),
-  BI (a pass that throws puts marks back; error line), BM's split flip/bare lines. CI: (pending).
+  BI (a pass that throws puts marks back; error line), BM's split flip/bare lines. CI: Haint Blue 49189065367 (9b013e2),
+  Look 49191750711 (5915426: a test-only fix on top; update job green on its rerun, see Q).
 - 1.81.33, 1.81.32 (H-D: "b" first cut), 1.81.31: `docs/history.md`.
 - Stay on 1.81.x until 2.0; Austin decides when `main` gets it.
 
@@ -41,7 +42,9 @@ the per-item detail lives in its commits, and the previous version's block moves
 2. **V (white from another origin into a document): QA's call, nothing built.** Real clicks show
    no white; Google's post-sign-in redirects (no user activation) remain. Evidence: `docs/history.md`
    (1.81.31 block) and `assets/paper-ext/CLAUDE.md`.
-3. **Q (update test):** if it fails again, read the add-on notes it prints before changing more.
+3. **Q (update test):** failed twice on 1.81.34 after 10 greens, other cases each time, same Chrome 160:
+   start-pages "1 page without the add-on's script" + no onStartup in 10 s; once the old add-on ran at a
+   start. Passed locally (Chrome 158, from 1.81.33) and on rerun. If it fails again, read its notes first.
 4. **J (own version):** hidden sway workspaces get no frame callbacks, so an app shows its old look
    on switch. Plan: patch Haint Blue's sway (`tools/sway/`) to cover uncommitted views in the
    look's colour until each commits (≤~300 ms), same after a start; film in CI, then the 11".
