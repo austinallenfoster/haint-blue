@@ -957,6 +957,27 @@ got=$(timeout 60 "$CHROME" --headless=new --no-sandbox --disable-gpu --allow-fil
 if [[ $got == "FINE rows=4 after=4 thrown=1 line=fineRecords" ]]; then echo "ok    fine-throw: $got"
 else echo "FAIL  fine-throw: wanted 'FINE rows=4 after=4 thrown=1 line=fineRecords', got '$got'"; fail=1; fi
 
+# fineCss's pass (the look's answer, every 2 s, after a resize: under virtual time no frame comes
+# first) is guarded too (QA on 1.81.34): a throw there becomes the error line, "fineCss", instead of
+# leaving paint (fails without: no line), and the rows stay marked.
+sed '/^<script id="act">$/,/<\/script>/d' "$T/fine-throw.html" > "$T/fine-css.html"
+cat >> "$T/fine-css.html" <<'HTML'
+<script>
+setTimeout(() => {
+  let thrown = 0; const efp = Document.prototype.elementsFromPoint;
+  Document.prototype.elementsFromPoint = function (...a) { if (!thrown++) throw new Error("boom"); return efp.apply(this, a); };
+  dispatchEvent(new Event("resize"));
+  setTimeout(() => {
+    document.getElementById("out").textContent = "CSS thrown=" + thrown + " line=" + (lines.find((l) => / error in /.test(l)) || "none").replace(/^hover docs b: error in ([A-Za-z]+): Error boom.*$/, "$1")
+      + " rows=" + document.querySelectorAll(".row[data-haint-fine]").length;
+  }, 2600);
+}, 3000);</script></body></html>
+HTML
+got=$(timeout 60 "$CHROME" --headless=new --no-sandbox --disable-gpu --allow-file-access-from-files --window-size=800,800 \
+  --virtual-time-budget=8000 --dump-dom "file://$T/fine-css.html" 2>/dev/null | grep -oE 'CSS thrown=[^<]*' | head -n 1 || true)
+if [[ $got == "CSS thrown=1 line=fineCss rows=4" ]]; then echo "ok    fine-css: $got"
+else echo "FAIL  fine-css: wanted 'CSS thrown=1 line=fineCss rows=4', got '$got'"; fail=1; fi
+
 # BM's lines (QA on 1.81.33, A4): after the first pass, a row that grows past a small box goes from
 # whole to split (named, why, what it holds), and back: its bare state goes. None at the start.
 sed '/^<script id="act">$/,/<\/script>/d' "$T/fine-throw.html" > "$T/fine-flip.html"

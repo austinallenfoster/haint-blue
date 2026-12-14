@@ -781,7 +781,8 @@
       // (The pre-paint file steps aside first: html and body read in its colour were given the
       // look twice, Dark's grey turned light. The same task as the style: no frame between.)
       mark(look);
-      if (fineDirty) fineTimed(document.body);
+      // (Guarded like the page's passes: a throw here would leave paint's other steps undone. QA on 1.81.34.)
+      if (fineDirty) fineGuard("fineCss", () => fineTimed(document.body));
     }
     // (The parts' filters are in fineStyle: data-haint-fine names lookKind's "fine".)
     return `[data-haint-flift] { z-index: 1 !important; } /* data-haint-fine */`;
