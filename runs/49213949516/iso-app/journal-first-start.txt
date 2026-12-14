@@ -1,0 +1,20 @@
+[   13.553168] haintblue systemd[1]: Starting carrel-installer-cleanup.service - Haint Blue: remove the installer partition left by the Mac app, and use its space...
+[   13.685814] haintblue installer-cleanup[653]: Deleting the installer partition /dev/sda3 (number 3 on /dev/sda)
+[   13.703695] haintblue installer-cleanup[728]: The device contains hybrid MBR -- writing GPT only.
+[   13.705363] haintblue installer-cleanup[728]: The partition table has been altered.
+[   13.720138] haintblue installer-cleanup[653]: Giving its space to Haint Blue's system partition /dev/sda2
+[   13.880078] haintblue systemd[1]: Started carrel-panel.service - Haint Blue panel (Wi-Fi, Bluetooth, paper mode, shut down) on 127.0.0.1:8099.
+[   13.990504] haintblue systemd[1]: Starting greetd.service - Greeter daemon...
+[   14.004042] haintblue systemd[1]: Started greetd.service - Greeter daemon.
+[   14.080243] haintblue installer-cleanup[738]: failed [pt_update:1] pt_update /dev/sda 2
+[   14.080821] haintblue installer-cleanup[806]: partx: /dev/sda: error updating partition 2
+[   14.080891] haintblue installer-cleanup[738]: FAILED: pt_resize failed
+[   14.082510] haintblue installer-cleanup[653]: Nothing to grow (the free space isn't right after the system partition).
+[   14.089666] haintblue installer-cleanup[653]: Done.
+[   14.090560] haintblue systemd[1]: carrel-installer-cleanup.service: Deactivated successfully.
+[   14.090926] haintblue systemd[1]: Finished carrel-installer-cleanup.service - Haint Blue: remove the installer partition left by the Mac app, and use its space.
+[   14.094763] haintblue systemd[1]: Starting carrel-startup-disk.service - Haint Blue: make this Mac start straight from Haint Blue's disk (no search at power-on)...
+[   14.105373] haintblue greetd[796]: pam_unix(greetd:session): session opened for user writer(uid=1001) by writer(uid=0)
+[   14.165032] haintblue carrel-startup-disk[818]: carrel-startup-disk: already starting from /dev/sda1 (the full path, from where Linux finds the disk)
+[   14.189755] haintblue systemd[1]: carrel-startup-disk.service: Deactivated successfully.
+[   14.189843] haintblue systemd[1]: Finished carrel-startup-disk.service - Haint Blue: make this Mac start straight from Haint Blue's disk (no search at power-on).
