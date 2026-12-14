@@ -922,6 +922,41 @@ probe_run() {
 probe_page probe-on true;   probe_run probe-on "label=ok clicked=0"
 probe_page probe-off false; probe_run probe-off "label=none clicked=1"
 
+# BI (QA on 1.81.33): an exception in a "b" pass after it took its parts' marks off to measure its
+# tries (here: elementsFromPoint, once) puts them back at once (no frame shows them unlooked), and the
+# first exception becomes a hover line. Rows kept whole, each with a ⋮ placed against the list (z 2).
+cat > "$T/fine-throw.html" <<HTML
+<!doctype html><html><head>
+<meta http-equiv="Content-Security-Policy" content="require-trusted-types-for 'script'">
+<script>
+window.__haintHost = "docs.google.com"; window.__haintPath = "/document/u/0/";
+const lines = [];
+window.chrome = { runtime: { lastError: null, getURL: (p) => p,
+  sendMessage: (m, cb) => { if (m.q === "hover") lines.push(m.line);
+    cb && cb(m.q === "look" ? { look: "dark", focus: false, hover: "b", hoverSet: true } : { ok: true }); } } };
+</script><script src="$PWD/assets/paper-ext/look.js"></script></head>
+<body style="margin:0"><div class="list" style="position:relative;width:100%">
+<div class="row" style="height:40px;background:#f1f3f4">A<button style="position:absolute;z-index:2">x</button></div>
+<div class="row" style="height:40px;background:#f1f3f4">B<button style="position:absolute;z-index:2">x</button></div>
+<div class="row" style="height:40px;background:#f1f3f4">C<button style="position:absolute;z-index:2">x</button></div>
+<div class="row" style="height:40px;background:#f1f3f4">D<button style="position:absolute;z-index:2">x</button></div>
+</div><pre id="out"></pre>
+<script>
+setTimeout(() => {
+  const marked = () => document.querySelectorAll(".row[data-haint-fine]").length, before = marked();
+  let thrown = 0; const efp = Document.prototype.elementsFromPoint;
+  Document.prototype.elementsFromPoint = function (...a) { if (!thrown++) throw new Error("boom"); return efp.apply(this, a); };
+  dispatchEvent(new Event("resize"));                       // (tries measured again)
+  document.querySelector(".list").classList.add("changed");  // (a pass over the list, in the observer's task)
+  queueMicrotask(() => { document.getElementById("out").textContent = "FINE rows=" + before + " after=" + marked() + " thrown=" + thrown
+    + " line=" + (lines.find((l) => / error in /.test(l)) || "none").replace(/^hover docs b: error in ([A-Za-z]+): Error boom.*$/, "\$1"); });
+}, 3000);</script></body></html>
+HTML
+got=$(timeout 60 "$CHROME" --headless=new --no-sandbox --disable-gpu --allow-file-access-from-files --window-size=800,800 \
+  --virtual-time-budget=6000 --dump-dom "file://$T/fine-throw.html" 2>/dev/null | grep -oE 'FINE rows=[^<]*' | head -n 1 || true)
+if [[ $got == "FINE rows=4 after=4 thrown=1 line=fineRecords" ]]; then echo "ok    fine-throw: $got"
+else echo "FAIL  fine-throw: wanted 'FINE rows=4 after=4 thrown=1 line=fineRecords', got '$got'"; fail=1; fi
+
 # The add-on's sign-in rule: Google's last sign-in hop to an account page (SetOSID; the lock
 # allows that one address) goes to Docs' home page instead, before it loads. (Without a network
 # the browser shows Docs' address in its error page; with one, Docs' sign-in, which names it.)

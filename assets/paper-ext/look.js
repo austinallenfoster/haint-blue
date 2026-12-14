@@ -474,8 +474,12 @@
       const tries = out.trials.filter((t) => t[2] === "try");
       let before = null;
       if (tries.length) {
-        for (const e of fineMarks.fine.keys()) if (all || root.contains(e)) e.removeAttribute("data-haint-fine");
-        before = tries.map(([e, escs]) => fineWhere(e, escs, true));
+        const off = [];
+        for (const e of fineMarks.fine.keys()) if (all || root.contains(e)) { e.removeAttribute("data-haint-fine"); off.push(e); }
+        // (An exception while measuring puts the marks back before it goes on: left off, those
+        // parts showed unlooked, white in Dark, until a later pass. QA, BI on 1.81.33.)
+        try { before = tries.map(([e, escs]) => fineWhere(e, escs, true)); }
+        finally { if (!before) for (const e of off) e.setAttribute("data-haint-fine", fineMarks.fine.get(e)); }
       }
       fineApply(out, root);
       if (!tries.length) break;
@@ -617,20 +621,22 @@
     fineFrame = 0; fineWin = performance.now(); fineSpent = 0;
     const list = [...fineDue];
     fineDue.clear();
-    fineRoots(list);
+    fineGuard("fineRoots", () => fineRoots(list));
   }
   // One pass, timed; a box's pass goes on to its parent while what escapes it changed (its parent's
   // decision rests on that).
   function fineTimed(root) {
     const t0 = performance.now(), body = document.body;
-    if (root === body) { fineRun(body); fineDirty = false; fineLast = performance.now(); }
-    else {
-      for (let r = root; r;) {
-        const old = (fineSeen.get(r) || { up: 0 }).up;
-        if (fineRun(r) === old || r.parentElement === body) break;
-        r = r.parentElement;
-      }
+    let r = root;
+    while (r !== body) {
+      // (A box no longer in the page, or whose parent was never looked at: the whole page. No path
+      // gives one today, fineRoots finding each root from fineSeen; fineWalk would throw. QA, BI.)
+      if (!r.isConnected || !fineSeen.has(r.parentElement)) { r = body; break; }
+      const old = (fineSeen.get(r) || { up: 0 }).up;
+      if (fineRun(r) === old || r.parentElement === body) break;
+      r = r.parentElement;
     }
+    if (r === body) { fineRun(body); fineDirty = false; fineLast = performance.now(); }
     const t = performance.now() - t0;
     fineSpent += t;
     if (fineTimes.length < 500) fineTimes.push(t);
@@ -699,11 +705,23 @@
     }
     if (ts.length) fineRoots(ts);
   }
+  // The first exception in a pass started by the page (a change, the pointer, a frame, the idle
+  // pass) as a hover line: where, what, and look.js's line (QA, BI on 1.81.33). Never the page's words.
+  let fineErr = false;
+  function fineGuard(where, f) {
+    try { f(); } catch (x) {
+      if (fineErr) return;
+      fineErr = true;
+      const at = String((x && x.stack) || "").split("\n").find((l) => /look\.js:\d+/.test(l)) || "";
+      send({ q: "hover", line: ("hover docs b: error in " + where + ": " + (x && x.name) + " " + String(x && x.message).slice(0, 80)
+        + " at " + (at.match(/at (\S+) /) || ["", "?"])[1] + " look.js:" + (at.match(/look\.js:(\d+)/) || ["", "?"])[1]).replace(/[^\x20-\x7e]/g, "?").slice(0, 250) });
+    }
+  }
   function fineWatchOn() {
     if (fineWatch || !document.body) return;
     for (const look of ["paper", "dark"]) fineFilter(look, "p", [0, 0, 0], "a");
     fineRules();
-    fineWatch = new MutationObserver(fineRecords);
+    fineWatch = new MutationObserver((recs) => fineGuard("fineRecords", () => fineRecords(recs)));
     fineWatch.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: FINE_ATTRS });
     addEventListener("resize", () => {
       fineDirty = true; fineTry = new WeakMap();
@@ -712,10 +730,11 @@
     });
     const busy = () => { fineInput = performance.now(); };
     for (const t of ["pointermove", "pointerdown", "wheel", "keydown", "scroll"]) addEventListener(t, busy, { capture: true, passive: true });
-    addEventListener("pointerover", (ev) => fineHover(ev.target, ev.relatedTarget), true);
-    addEventListener("pointerout", (ev) => { if (!ev.relatedTarget) fineHover(null, ev.target); }, true);
-    addEventListener("focusin", (ev) => fineHover(ev.target, ev.relatedTarget), true);
-    addEventListener("focusout", (ev) => { if (!ev.relatedTarget) fineHover(null, ev.target); }, true);
+    const hov = (a, b) => fineGuard("fineHover", () => fineHover(a, b));
+    addEventListener("pointerover", (ev) => hov(ev.target, ev.relatedTarget), true);
+    addEventListener("pointerout", (ev) => { if (!ev.relatedTarget) hov(null, ev.target); }, true);
+    addEventListener("focusin", (ev) => hov(ev.target, ev.relatedTarget), true);
+    addEventListener("focusout", (ev) => { if (!ev.relatedTarget) hov(null, ev.target); }, true);
     setInterval(() => { if (performance.now() - fineLast >= 10000) fineIdleSoon(); }, 2000);
     snapArm();
   }
@@ -728,7 +747,7 @@
       const quiet = performance.now() - fineInput;
       if (quiet < 1000) { fineIdle = setTimeout(() => { fineIdle = 0; fineIdleSoon(); }, 1010 - quiet); return; }
       fineIdle = 0;
-      fineTimed(document.body);
+      fineGuard("fineIdleSoon", () => fineTimed(document.body));
     }, { timeout: 3000 }) || 1;
   }
   // The look's style for "b" (paint, each answer): the first pass, or the whole page after a resize.
