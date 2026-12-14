@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-14 (1.81.34). What's released, verified, open, waiting: current facts only.
+Updated 2026-12-14 (1.81.35). What's released, verified, open, waiting: current facts only.
 **Hard cap: 80 lines.** A version gets 3 lines here (what, CI run ids, what's left for Austin);
 the per-item detail lives in its commits, and the previous version's block moves to
 `docs/history.md` when the next one lands. Lasting lessons go in the right `CLAUDE.md`.
@@ -8,11 +8,10 @@ the per-item detail lives in its commits, and the previous version's block moves
 ## Versions
 
 - `main`: **1.66** (official, on R2 `latest/`). Customers update from 1.7.
-- `test/next`: **1.81.34** (add-on 2.30, **green**): QA on 1.81.33, version A: A1 (Docs' home
-  page snapshot in "b": rest, hover, menu, by itself), BN (report draft saved before the panel closes),
-  BI (a pass that throws puts marks back; error line), BM's split flip/bare lines. CI: Haint Blue 49189065367 (9b013e2),
-  Look 49191750711 (5915426: a test-only fix on top; update job green on its rerun, see Q).
-- 1.81.33, 1.81.32 (H-D: "b" first cut), 1.81.31: `docs/history.md`.
+- `test/next`: **1.81.35** (add-on 2.31, CI running): QA on 1.81.34: A5/BO (snapshot in up to 3 reports
+  of its own, `<id>-snap<n>`, each moment whole; the report back to 48 KB of journal; what matters never
+  cut by snapTree's caps; "kept:" in the journal line), fallback whole N in hover lines, fineCss guarded.
+- 1.81.34, 1.81.33, 1.81.32 (H-D: "b" first cut): `docs/history.md`.
 - Stay on 1.81.x until 2.0; Austin decides when `main` gets it.
 
 ## Verified (current facts; per-version checks in `docs/history.md`)
@@ -30,18 +29,20 @@ the per-item detail lives in its commits, and the previous version's block moves
 
 0. **R2 stays free (10 GB):** `tools/r2-prune.sh` keeps this build, newest final (1.66), `latest/`.
    Older .dmgs say "out of date". `ops/r2-prune` reruns it only with Austin's yes.
-1. **Next: Austin runs the snapshot on the 11" (1.81.34), then version B in a new chat.** Steps: update
-   + Restart; `echo b | sudo tee /var/lib/carrel/hover-test`; Docs' home page (tag "Hover test: b"), wait
-   3 s; hover one row 2 s; click a row's ⋮, menu open 2 s; Esc; panel → Report a problem (Paper or Dark,
-   ideally one each); `sudo rm /var/lib/carrel/hover-test`. Read the issue: `gh api
-   repos/austinallenfoster/haint-blue-reports/issues/N --jq .body` (attach that repo read-only).
-   Then QA's version B (block on 1.81.33): B0 rebuild home-look-test's stand-in from the snapshot (say
-   which parts came from it), then BK, BL, BM, BJ, BG, BH. Journal also: `split flip|bare`, `error in`.
+1. **Next: Austin runs the snapshot on the 11" (1.81.35), then version B in a new chat.** Update + Restart;
+   `echo b | sudo tee /var/lib/carrel/hover-test`; Dark: Docs' home page, 5 s untouched; pointer 2 s on a
+   row in a group of 4+; its ⋮, menu open 2 s, Esc; journal: three "home page snapshot" lines (cut, rows'
+   and menu's depth, not "none"); Report a problem (BN: type, click away mid-word, reopen); Send; Paper
+   optional; `sudo rm /var/lib/carrel/hover-test`. A report + its 3 snapshot reports = 4 of the service's
+   10 a day (429 keeps the rest). Read with `gh api` (that repo read-only); the report names its `-snap` ids.
+   Then version B (QA's block on 1.81.33): B0 stand-in from the snapshot (say which parts), BK, BL, BM,
+   BJ, BG, BH. Journal also: `split flip|bare`, `error in`, `fallback whole` (non-zero: say so).
 2. **V (white from another origin into a document): QA's call, nothing built.** Real clicks show
    no white; Google's post-sign-in redirects (no user activation) remain. Evidence: `docs/history.md`
    (1.81.31 block) and `assets/paper-ext/CLAUDE.md`.
-3. **Q (update test):** failed twice on 1.81.34 (page with no add-on script at a start; once the old one): passed
-   locally and on rerun. If it fails again, read its notes before changing more.
+3. **Q (update test, watch):** failed twice on 1.81.34, each time a page with no add-on script at a
+   start (once the old one); passed locally and on rerun. If real, customer-facing (the first page after
+   an update without the look: white in Dark). Fails again: find the cause before the next version.
 4. **J (own version):** hidden sway workspaces get no frame callbacks, so an app shows its old look
    on switch. Plan: patch Haint Blue's sway (`tools/sway/`) to cover uncommitted views in the
    look's colour until each commits (≤~300 ms), same after a start; film in CI, then the 11".

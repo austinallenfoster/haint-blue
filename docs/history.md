@@ -4,6 +4,14 @@ What `STATUS.md` no longer carries, kept for when a detail matters: each version
 every check that verified it, and the research behind "Later" items. Newest first; `git log`
 has the rest. `STATUS.md` stays short and current; move lines here when they stop being.
 
+## 1.81.34 (2026-12-14): QA on 1.81.33, version A
+
+- `test/next`: **1.81.34** (add-on 2.30, **green**): A1 (Docs' home page snapshot in "b": rest, hover,
+  menu, by itself), BN (report draft saved before the panel closes), BI (a pass that throws puts marks
+  back; error line), BM's split flip/bare lines. CI: Haint Blue 49189065367 (9b013e2), Look 49191750711
+  (5915426, a test-only fix on top; update job green on its rerun, see Q). Not run on the 11": QA found
+  first (A5) that the snapshot's rest was clipped inside the report's 48 KB, before Docs' list.
+
 ## 1.81.33 (2026-12-13): QA on 1.81.32
 
 - `test/next`: **1.81.33** (add-on 2.29, **green**): QA on 1.81.32: item 1 (split lines), BE (rows
