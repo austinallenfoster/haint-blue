@@ -980,6 +980,29 @@ got=$(timeout 60 "$CHROME" --headless=new --no-sandbox --disable-gpu --allow-fil
 want="FLIP start=0 flip 1/30 div.row | why area; esc 5:button absolute z2 | own text BARE | holds 1 parts 0 fills ; bare- 2/30 div.row | now whole | holds 0 parts 0 fills"
 if [[ $got == "$want" ]]; then echo "ok    fine-flip: $got"; else echo "FAIL  fine-flip: wanted '$want', got '$got'"; fail=1; fi
 
+# fineTimed's whole-page fallback (a box no longer in the page, or whose parent was never looked
+# at) is counted in the hover lines, "fallback whole N" (QA on 1.81.34): here the page moves its list
+# into a new wrapper while the pointer moves; the rows stay marked after the move.
+sed '/^<script id="act">$/,/<\/script>/d' "$T/fine-throw.html" \
+  | sed 's|^window.__haintHost = "docs.google.com"; window.__haintPath = "/document/u/0/";$|&\nwindow.__haintRaf = (f) => setTimeout(() => f(performance.now()), 16);|' > "$T/fine-whole.html"
+cat >> "$T/fine-whole.html" <<'HTML'
+<script>
+setTimeout(() => {
+  const list = document.querySelector(".list"), w = document.createElement("div");
+  w.className = "wrap"; list.before(w); w.append(list); list.classList.add("moved");
+  const mv = setInterval(() => dispatchEvent(new PointerEvent("pointermove")), 200); setTimeout(() => clearInterval(mv), 5800);
+  setTimeout(() => {
+    const raf = lines.filter((l) => / raf /.test(l));
+    document.getElementById("out").textContent = "WHOLE rows=" + document.querySelectorAll(".row[data-haint-fine]").length
+      + " lines=" + (raf.length > 0) + " " + (raf.every((l) => / fallback whole \d+$/.test(l)) ? "counted" : "missing: " + raf[0]);
+  }, 6000);
+}, 3000);</script></body></html>
+HTML
+got=$(timeout 90 "$CHROME" --headless=new --no-sandbox --disable-gpu --allow-file-access-from-files --window-size=800,800 \
+  --virtual-time-budget=12000 --dump-dom "file://$T/fine-whole.html" 2>/dev/null | grep -oE 'WHOLE rows=[^<]*' | head -n 1 || true)
+if [[ $got == "WHOLE rows=4 lines=true counted" ]]; then echo "ok    fine-whole: $got"
+else echo "FAIL  fine-whole: wanted 'WHOLE rows=4 lines=true counted', got '$got'"; fail=1; fi
+
 # The add-on's sign-in rule: Google's last sign-in hop to an account page (SetOSID; the lock
 # allows that one address) goes to Docs' home page instead, before it loads. (Without a network
 # the browser shows Docs' address in its error page; with one, Docs' sign-in, which names it.)

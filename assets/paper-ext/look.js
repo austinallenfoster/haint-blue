@@ -285,7 +285,7 @@
   let fineTry = new WeakMap(), fineBars = [];
   let fineWatch = null, fineDue = new Set(), fineFrame = 0, fineWin = 0, fineSpent = 0;
   let fineDirty = true, fineLast = -1e9, fineInput = -1e9, fineIdle = 0;
-  let fineStats = "", fineTimes = [], fineSaid = "";
+  let fineStats = "", fineTimes = [], fineSaid = "", fineWhole = 0;
   // A computed colour as [r, g, b, a] (0..255, alpha 0..1); null for one in another form (a colour
   // space): not given directly, its element is filtered whole when it can be.
   function rgbaOf(c) {
@@ -651,9 +651,10 @@
     const t0 = performance.now(), body = document.body;
     let r = root;
     while (r !== body) {
-      // (A box no longer in the page, or whose parent was never looked at: the whole page. No path
-      // gives one today, fineRoots finding each root from fineSeen; fineWalk would throw. QA, BI.)
-      if (!r.isConnected || !fineSeen.has(r.parentElement)) { r = body; break; }
+      // (A box no longer in the page, or whose parent was never looked at, as when the page moves a
+      // box into a new wrapper: the whole page, since fineWalk would throw (QA, BI). Counted in the
+      // hover lines, "fallback whole N", so its cost can't hide in BJ's numbers: QA on 1.81.34.)
+      if (!r.isConnected || !fineSeen.has(r.parentElement)) { r = body; fineWhole++; break; }
       const old = (fineSeen.get(r) || { up: 0 }).up;
       if (fineRun(r) === old || r.parentElement === body) break;
       r = r.parentElement;
@@ -789,7 +790,10 @@
   function fineInfo() {
     const t = fineTimes.slice().sort((x, y) => x - y);
     fineTimes = [];
-    return fineStats + " | passes " + t.length + (t.length ? " p50 " + Math.round(t[Math.floor(t.length / 2)]) + " max " + Math.round(t[t.length - 1]) : "");
+    const whole = fineWhole;
+    fineWhole = 0;
+    return fineStats + " | passes " + t.length + (t.length ? " p50 " + Math.round(t[Math.floor(t.length / 2)]) + " max " + Math.round(t[t.length - 1]) : "")
+      + " fallback whole " + whole;
   }
   // An element for the diagnostics: tag and class names only (never text or ids).
   function fineName(e) {
