@@ -34,6 +34,7 @@ HOME = "https://docs.google.com/document/u/0/"
 LEVEL, SHARE = 8, 0.0005                # at most SHARE of the pixels differ by more than LEVEL
 state = {"look": "paper", "focus": False, "tour": "seen", "hover": "a", "hoverSet": True}
 hover_lines = []
+snaps = []                              # (kind, text) as the panel got them (QA on 1.81.33, A1)
 fails = []
 
 
@@ -59,6 +60,7 @@ class Panel(http.server.BaseHTTPRequestHandler):
         try:
             d = json.loads(body or b"{}")
             if d.get("event") == "hover": hover_lines.append(d.get("line"))
+            if self.path == "/api/home-snap": snaps.append((d.get("kind"), d.get("text") or ""))
         except ValueError: pass
         self.answer({"ok": True})
 
@@ -299,13 +301,44 @@ def run_mode(ctx, mode, shots, first):
     page.wait_for_timeout(2500)
     page.evaluate("scrollTo(0, 300)")
     n = len(hover_lines)
+    k = len(snaps)
     hover_rows(page, 6.5)
     page.mouse.move(W - 5, 140)
     page.wait_for_timeout(1500)
+    # The snapshot's hover and menu moments (QA on 1.81.33, A1): a row held 1.5 s, then a ⋮'s menu.
+    x, y = page.evaluate(CENTER, ".list .row:nth-child(12)")
+    page.mouse.move(x, y, steps=3); page.wait_for_timeout(1500)
+    x, y = page.evaluate(CENTER, ".list2 .move .more")
+    page.mouse.click(x, y); page.wait_for_timeout(900)
+    page.keyboard.press("Escape"); page.mouse.move(W - 5, 140); page.wait_for_timeout(500)
+    s["snaps"] = snaps[k:]
     lines = [l for l in hover_lines if l and l.startswith(f"hover docs {mode}:")]
     for l in lines: print(f"  {mode}: {l}", flush=True)
     page.close()
     return s, lines
+
+
+# The stand-in's words, links and pictures: none may be in a snapshot (structure only).
+WORDS = ["Draft", "Rename", "Remove", "Recent documents", "Start a new", "Search", "Open in new tab", "Docs", "More", "data:", "svg", "Untitled"]
+
+
+def check_snaps(sn):
+    for kind, t in sorted(sn.items()): print(f"  snapshot {kind}: {len(t)} characters\n    " + "\n    ".join(t.split("\n")[:8]), flush=True)
+    check(sorted(sn) == ["hover", "menu", "rest"], f"6. the snapshot's three moments reach the panel by themselves (QA on 1.81.33, A1) ({sorted(sn)})")
+    for kind, t in sn.items():
+        lines = t.split("\n")
+        n = next((int(l.split()[0]) for l in lines[:12] if l.endswith(" ms") and " elements, " in l), 10**6)
+        deep = max((int(l.split()[0]) for l in lines if l.split()[0].isdigit() and " elements, " not in l), default=99)
+        said = [w for w in WORDS if w in t]
+        check(n <= 600 and deep <= 17 and len(t) <= 40000 and not said,
+              f"   {kind}: within the caps ({n} elements, depth {deep}, {len(t)} characters), no words of the page ({said})")
+    rest = sn.get("rest", "")
+    check(any(" like these | " in l and "div.row " in l for l in rest.split("\n")), "   rows: the first 3 in full, then one line for the rest")
+    check("row hovered: body > " in sn.get("hover", "") and "the pointer's)" in sn.get("hover", ""),
+          "   hover: the row named by its path, and kept in full where it sits")
+    m = sn.get("menu", "")
+    check("menu (" in m and "div.menu2.open" in m and "at centre: div" in m and "(in the menu)" in m and "clicked: body > " in m,
+          "   menu: its path, its box, what's at its centre and corners, what was clicked")
 
 
 def main():
@@ -358,6 +391,7 @@ def main():
         for name in ("move-hovered", "picked"):
             f0, f1 = fb.get((look, name), (None, None))
             check(f0 is not None and f0 == f1, f"   {look}, {name}: b's marks right in the first frame")
+    check_snaps(dict(sb["snaps"]))
     shutil.rmtree(tmp, ignore_errors=True)
     print("FAILED: " + "; ".join(fails) if fails else "all passed")
     sys.exit(1 if fails else 0)

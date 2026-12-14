@@ -57,6 +57,14 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     reply({ ok: true });
     return false;
   }
+  // Docs' home page's structure in "b" at three moments (QA on 1.81.33, A1): names and numbers
+  // only (look.js); the panel keeps the newest of each for a report.
+  if (msg && msg.q === "homesnap" && ["rest", "hover", "menu"].includes(msg.kind) && typeof msg.text === "string") {
+    const text = msg.text.replace(/[^\x20-\x7e\n]/g, "?").slice(0, 40000);
+    fetch(PANEL + "/api/home-snap", { method: "POST", headers: HEADERS, body: JSON.stringify({ kind: msg.kind, text }) }).catch(() => {});
+    reply({ ok: true });
+    return false;
+  }
   // look.js's start-of-page probe on Docs' document pages (QA, AD on 1.81.26): kept only in the
   // window the navigation lines use (the first minutes of a browser session), one line a page.
   if (msg && msg.q === "probe-window") {

@@ -7,6 +7,7 @@ it can join, switch and forget Wi-Fi networks, and pair keyboards, mice and
 trackpads over Bluetooth, through this panel, and nothing else.
 """
 import collections
+import difflib
 import glob
 import json
 import os
@@ -229,8 +230,60 @@ def keep_layout(body):
     return {"ok": True}
 
 
+# Docs' home page's structure in the hover test's "b" (QA on 1.81.33, A1): the look add-on takes it
+# at three moments (rest, a row hovered, a menu open); the newest of each, in memory, goes with a
+# report. Tag and class names and numbers only (look.js; quotes and backslashes made plain here, so
+# the report's JSON stays about its own size). In a report: "rest" in full with line numbers, the
+# other two as the lines that differ from it, all within SNAP_REPORT of the report's 48 KB of logs
+# (the report service takes 50 KB of logs and 60 KB in all; GitHub, 65,536 characters an issue).
+HOME_SNAPS = {}
+SNAP_KINDS = ("rest", "hover", "menu")
+SNAP_REPORT = 24000
+
+
+def keep_home_snap(body):
+    kind, text = body.get("kind"), body.get("text")
+    if kind not in SNAP_KINDS or not isinstance(text, str) or not 0 < len(text) <= 40000:
+        return {"ok": False}
+    text = re.sub(r'[^\x20-\x7e\n]|["\\]', "'", text)
+    HOME_SNAPS[kind] = time.strftime("%H:%M:%S ") + text
+    print(f"carrel-panel: look add-on: Docs' home page snapshot ({kind}): {text.count(chr(10)) + 1} lines, "
+          f"{len(text)} characters", file=sys.stderr, flush=True)
+    return {"ok": True}
+
+
+def clip_lines(text, room):
+    if len(text) <= room:
+        return text
+    cut = text.rfind("\n", 0, max(0, room - 48))
+    return text[:max(cut, 0)] + f"\n[cut: {len(text) - max(cut, 0)} more characters]"
+
+
+def home_snaps_text():
+    """The report's section for the snapshots, at most SNAP_REPORT characters ("" without any)."""
+    if not HOME_SNAPS:
+        return ""
+    rest = HOME_SNAPS.get("rest", "").split("\n")
+    others = []
+    for kind in ("hover", "menu"):
+        t = HOME_SNAPS.get(kind)
+        if not t:
+            others.append(f"-- {kind}: none")
+            continue
+        body = t
+        if rest[0]:
+            d = "\n".join(difflib.unified_diff(rest, t.split("\n"), "rest", kind, n=1, lineterm=""))
+            if len(d) < len(t):
+                body = f"(the lines that differ from rest; @@ numbers are rest's lines)\n{d}"
+        others.append(f"-- {kind}:\n" + clip_lines(body, 7000))
+    head = "== Docs' home page snapshot (hover test b: structure only, no words) =="
+    full = "-- rest:\n" + ("\n".join(f"{i + 1:>4} {line}" for i, line in enumerate(rest)) if rest[0] else "none")
+    room = SNAP_REPORT - len(head) - sum(len(o) + 1 for o in others) - 2
+    return "\n".join([head, clip_lines(full, room)] + others)
+
+
 WORKER_LINES = 0
-HOVER_LINES = 0                                       # the hover test's lines this run (QA, H)
+HOVER_LINES = 0                                      # the hover test's lines this run (QA, H)
 
 
 def addon_note(body):
@@ -319,7 +372,9 @@ def report_logs():
         pass
     parts.append("== Docs' layout (the look add-on, last few page starts) ==\n" + ("\n".join(LAYOUTS) or "(none)"))
     text = without_names("\n\n".join(parts))
-    return text[-48000:]
+    # (The snapshots have their own room at the end; the journal's oldest lines go first.)
+    snaps = home_snaps_text()
+    return text[-(48000 - len(snaps) - 2):] + ("\n\n" + snaps if snaps else "")
 
 
 def mac_model():
@@ -1663,6 +1718,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, save_report(body))
         if path == "/api/layout":              # Docs' layout as the look add-on saw it, for reports
             return self.send(200, keep_layout(body))
+        if path == "/api/home-snap":           # Docs' home page's structure in hover test b, for reports
+            return self.send(200, keep_home_snap(body))
         if path == "/api/addon-note":          # the look add-on switched at a start: a journal line
             return self.send(200, addon_note(body))
         if path == "/api/tour":                # the focus-mode tour was shown: not again, in any app

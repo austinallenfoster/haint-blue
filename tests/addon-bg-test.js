@@ -157,6 +157,10 @@ function ask(msg) {
   check(asked.some(([m, p]) => m === "POST" && p === "/api/tour"), "the tour seen: the panel is told");
   await ask({ q: "layout", snap: { at: 3, covered: false } });
   check(asked.some(([m, p]) => m === "POST" && p === "/api/layout"), "a page's layout snapshot goes to the panel");
+  await ask({ q: "homesnap", kind: "menu", text: "home snapshot menu\n0 div.x block @0,0,1,1" });
+  await ask({ q: "homesnap", kind: "other", text: "x" });
+  check(asked.filter(([m, p]) => m === "POST" && p === "/api/home-snap").length === 1,
+        "the home page's snapshot goes to the panel, only for its three moments (QA on 1.81.33, A1)");
   // A look change reaches the open pages at once, not at their next two-second check (QA, 1.81.18).
   // (The background starts waiting a second after a page's first ask.)
   await new Promise((ok) => setTimeout(ok, 1300));

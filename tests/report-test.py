@@ -173,6 +173,31 @@ logs = p.report_logs()
 check("== Docs' layout" in logs and '"n":7' in logs and '"covered":true' in logs and '"n":1,' not in logs,
       "the last six layout snapshots go with a report")
 check(p.keep_layout({"snap": "words"}) == {"ok": False}, "a snapshot that isn't one is refused")
+# QA on 1.81.33, A1: Docs' home page's structure (hover test b), the newest of each of its three
+# moments, in a report within its own room: rest in full (numbered), hover and menu as the lines
+# that differ; the report's logs still 48 KB at most, and the whole report under what the report
+# service (60 KB) and GitHub (65,536 characters an issue) take, even with the journal full.
+check(p.report_logs().find("home page snapshot") < 0, "no snapshot section without snapshots")
+rest = "home snapshot rest | add-on 2.30\n" + "\n".join(f"{d % 16} div.row{d} block @0,{d},900,52 m:fine=3s" for d in range(560))
+check(p.keep_home_snap({"kind": "rest", "text": "old"})["ok"] and p.keep_home_snap({"kind": "rest", "text": rest})["ok"], "the rest moment is kept, newest wins")
+check(p.keep_home_snap({"kind": "hover", "text": rest.replace("div.row40 block", 'div.row40 block bg#f1f3f4 "x\\')})["ok"], "the hover moment is kept")
+check(p.keep_home_snap({"kind": "other", "text": rest}) == {"ok": False} and p.keep_home_snap({"kind": "menu", "text": "x" * 40001}) == {"ok": False},
+      "another kind, or one too long, is refused")
+JFULL = "\n".join(f"2026-12-13T10:{i // 60:02d}:{i % 60:02d}.000000-06:00 mac carrel-panel[9]: look add-on 2.30 hover docs b: raf 9 p50 17 \"q\"" for i in range(900))
+p.run = lambda args, timeout=45: (0, JFULL, "") if args[0] == "journalctl" else fake_run(args, timeout)
+logs = p.report_logs()
+p.run = fake_run
+snap = logs.split("== Docs' home page snapshot", 1)[-1]
+check("-- rest:\n   1 " in snap and "  41 7 div.row39" in snap and "-- menu: none" in snap,
+      "the snapshot: rest numbered, menu none yet")
+hv = snap.split("-- hover:\n", 1)[-1].split("\n-- menu", 1)[0]
+check("@@" in hv and "+8 div.row40 block bg#f1f3f4 'x'" in hv and len(hv) < 400 and '"' not in snap and "\\" not in snap,
+      f"the hover moment as the lines that differ, quotes and backslashes plain ({len(hv)} characters)")
+check(len(logs) <= 48000 and len(snap) <= p.SNAP_REPORT and "[cut:" in snap and logs.count("hover docs b: raf") > 100,
+      f"the logs stay within 48 KB ({len(logs)}), the snapshot within its room ({len(snap)}), cut with a note, the journal kept")
+whole = json.dumps({"id": "x" * 30, "text": "w" * 4000, "version": "1.81.34", "model": "MacBookAir7,1", "made": "2026-12-13T10:00:00-0600", "logs": logs})
+check(len(whole) <= 60000, f"a full report fits the report service's 60 KB ({len(whole)})")
+p.HOME_SNAPS.clear()
 # BA (QA on 1.81.31): the journal in its own order, to the microsecond: the same second's lines
 # came out alphabetically (sorted(set()) on short-iso). Both calls' entries merged by time, one kept
 # of an entry both found, a message's further lines kept with it.

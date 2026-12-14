@@ -717,6 +717,7 @@
     addEventListener("focusin", (ev) => fineHover(ev.target, ev.relatedTarget), true);
     addEventListener("focusout", (ev) => { if (!ev.relatedTarget) fineHover(null, ev.target); }, true);
     setInterval(() => { if (performance.now() - fineLast >= 10000) fineIdleSoon(); }, 2000);
+    snapArm();
   }
   // The whole page every 10 s (sizes that changed with nothing marked changed: pictures loading),
   // only when the page is idle: no pointer, scroll or key in the last second.
@@ -761,15 +762,235 @@
     const list = [...fineSplit].filter(([, s]) => s.bare || s.ps || (s.bg && s.bg[3] > 0)).sort((x, y) => rank(x[1]) - rank(y[1]));
     if (!list.length) send({ q: "hover", line: "hover docs b: split " + when + " none" });
     list.slice(0, 12).forEach(([e, s], i) => {
-      const esc = s.esc.slice(0, 2).map(([x, b]) => {
-        const xs = getComputedStyle(x);
-        return b + ":" + fineName(x) + " " + xs.position + (b & 4 ? " z" + xs.zIndex : "");
-      }).join(", ");
-      const why = [s.area > FINE_AREA ? "area" : "", esc ? "esc " + esc : "", s.tried ? "tried " + s.tried.why : ""].filter(Boolean).join("; ") || "-";
-      const own = s.why.concat(s.ps.split("").map((k) => (k === "b" ? "::before" : "::after"))).join(" ") || "bg";
       send({ q: "hover", line: ("hover docs b: split " + when + " " + (i + 1) + "/" + list.length + " " + fineName(e) + " " + s.pos + " z" + s.z
-        + " " + (s.area * 100).toFixed(1) + "% | why " + why + " | own " + own + (s.bare ? " BARE" : "")).slice(0, 250) });
+        + " " + (s.area * 100).toFixed(1) + "% | " + fineWhy(s)).slice(0, 250) });
     });
+  }
+  // A split box's reasons, as the split lines and the snapshot give them: why it's split (too big,
+  // what escapes it, its try) and what of its own paint can't be given directly.
+  function fineWhy(s) {
+    const esc = s.esc.slice(0, 2).map(([x, b]) => {
+      const xs = getComputedStyle(x);
+      return b + ":" + fineName(x) + " " + xs.position + (b & 4 ? " z" + xs.zIndex : "");
+    }).join(", ");
+    const why = [s.area > FINE_AREA ? "area" : "", esc ? "esc " + esc : "", s.tried ? "tried " + s.tried.why : ""].filter(Boolean).join("; ") || "-";
+    const own = s.why.concat(s.ps.split("").map((k) => (k === "b" ? "::before" : "::after"))).join(" ") || "bg";
+    return "why " + why + " | own " + own + (s.bare ? " BARE" : "");
+  }
+  // QA on 1.81.33, A1: Docs' real home page as "b" sees it, structure only, so the next fixes rest
+  // on the page itself (no test can sign in to Docs; the stand-in was a guess). Taken by itself at
+  // three moments, since opening the panel ends a hover and closes Docs' menus: "rest" (2 s after the
+  // first whole pass once Docs' list is in), "hover" (the pointer still on a row for 1 s), "menu"
+  // (300 ms after the first pop-up that follows a click or key). Each moment once a page; the panel
+  // keeps the newest of each and a report carries them. Per element: tag and class names (fineName),
+  // the computed values that decide stacking and paint, its box, our marks, and why it's split. Never
+  // text, titles, ids, links, sources, labels or the page's data-* values. Rows (a run of 4 or more
+  // siblings with the same name): the first 3 and any the pointer, focus or an open menu is in, then
+  // one line for the rest. It only reads (no writes, no layout changes); its observer, listeners and
+  // timers stop after the three moments (or live as long as the page, in "b" only).
+  const SNAP_MAX = 600, SNAP_DEPTH = 16, SNAP_CHARS = 40000, SNAP_SEL = ".goog-menu, [role=menu], [role=listbox]";
+  const snapDone = new Set(), snapStart = performance.now();
+  let snapPoll = 0, snapRow = null, snapRowT = 0, snapPress = -1e9, snapPressed = null, snapObs = null, snapMenuT = 0;
+  const snapOurs = (e) => e === filters || /^haint-/.test(e.getAttribute("class") || "");
+  // A row: one of 4 or more siblings with the same name, row-shaped (20–200 px tall, a third of the
+  // window wide at least). The nearest such box from t up.
+  function snapRowOf(t) {
+    for (let a = t && t.nodeType === 1 ? t : null; a && a !== document.body; a = a.parentElement) {
+      const p = a.parentElement, n = fineName(a);
+      if (!p || p.children.length < 4) continue;
+      let same = 0;
+      for (const c of p.children) if (fineName(c) === n && ++same >= 4) break;
+      if (same < 4) continue;
+      const r = a.getBoundingClientRect();
+      if (r.height >= 20 && r.height <= 200 && r.width >= innerWidth / 3) return a;
+    }
+    return null;
+  }
+  // Whether Docs' list is in: some box holds a row.
+  function snapList() {
+    for (const p of document.body.getElementsByTagName("*")) {
+      if (p.children.length < 4 || FINE_LEAF.test(p.tagName)) continue;
+      const c = p.children[Math.min(3, p.children.length - 1)];
+      if (snapRowOf(c) === c) return true;
+    }
+    return false;
+  }
+  const snapPath = (e) => {
+    const out = [];
+    for (let x = e; x && x !== document.body; x = x.parentElement) out.unshift(fineName(x).slice(0, 40));
+    return "body > " + out.join(" > ");
+  };
+  const snapNums = (v) => v.replace(/url\([^)]*\)/g, "url").replace(/-?\d+\.\d+/g, (x) => String(Math.round(+x * 100) / 100)).replace(/["'\\\s]/g, "");
+  // One element: depth, name, display, then only what isn't the default, its box, our marks, why split.
+  function snapLine(e, d, cs) {
+    const f = [d, fineName(e), cs.display];
+    if (cs.position !== "static") f.push(cs.position);
+    if (cs.zIndex !== "auto") f.push("z" + cs.zIndex);
+    if (cs.opacity !== "1") f.push("o" + cs.opacity);
+    if (cs.transform !== "none") f.push("tf" + snapNums(cs.transform));
+    if (cs.filter !== "none") f.push("fl" + (ours(cs.filter) ? cs.filter.replace(/^.*#|["')]/g, "") : snapNums(cs.filter)));
+    if (cs.overflowX !== "visible" || cs.overflowY !== "visible") f.push("ov" + cs.overflowX + "/" + cs.overflowY);
+    if (cs.pointerEvents !== "auto") f.push("pe-" + cs.pointerEvents);
+    if (cs.visibility !== "visible") f.push("vis-" + cs.visibility);
+    const bg = rgbaOf(cs.backgroundColor);
+    if (!bg) f.push("bg-other");
+    else if (bg[3] > 0) f.push("bg" + fineHex(bg) + (bg[3] < 1 ? "/" + Math.round(bg[3] * 100) / 100 : ""));
+    const im = cs.backgroundImage;
+    if (im !== "none") f.push("img-" + (/url\(/.test(im) ? "url" : /gradient/.test(im) ? "gradient" : "other") + (e.hasAttribute("data-haint-fill") ? "(fill)" : ""));
+    const r = e.getBoundingClientRect();
+    f.push("@" + [r.left, r.top, r.width, r.height].map(Math.round).join(","));
+    const m = [["fine", "data-haint-fine"], ["fill", "data-haint-fill"], ["fpse", "data-haint-fpse"]]
+      .filter(([, a]) => e.hasAttribute(a)).map(([k, a]) => k + "=" + e.getAttribute(a).replace(/[^\w]/g, ""));
+    if (e.hasAttribute("data-haint-flift")) m.push("lift");
+    if (m.length) f.push("m:" + m.join(","));
+    const s = fineSplit.get(e);
+    if (s) f.push("split: " + fineWhy(s));
+    return f.join(" ");
+  }
+  const fineHex = (c) => "#" + c.slice(0, 3).map((x) => Math.round(x).toString(16).padStart(2, "0")).join("");
+  // The page from body down (our own elements left out), at most SNAP_MAX elements and SNAP_DEPTH deep.
+  function snapTree(keep) {
+    const lines = [];
+    let n = 0, cut = false;
+    const walk = (e, d) => {
+      if (n >= SNAP_MAX) { cut = true; return; }
+      n++;
+      const cs = getComputedStyle(e);
+      lines.push(snapLine(e, d, cs));
+      if (cs.display === "none" || FINE_LEAF.test(e.tagName)) return;
+      const kids = [...e.children].filter((c) => !FINE_SKIP.test(c.tagName) && !snapOurs(c));
+      if (!kids.length) return;
+      if (d >= SNAP_DEPTH) { lines.push((d + 1) + " +" + e.getElementsByTagName("*").length + " inside, deeper than " + SNAP_DEPTH); return; }
+      for (let i = 0; i < kids.length && !cut;) {
+        const name = fineName(kids[i]);
+        let j = i + 1;
+        while (j < kids.length && fineName(kids[j]) === name) j++;
+        if (j - i < 4) { for (let k = i; k < j && !cut; k++) walk(kids[k], d + 1); i = j; continue; }
+        const left = new Map();
+        let hidden = 0;
+        for (let k = i; k < j && !cut; k++) {
+          const why = k - i < 3 ? "" : keep(kids[k]);
+          if (k - i < 3 || why) {
+            if (why) lines.push((d + 1) + " (row " + (k - i + 1) + " of " + (j - i) + ", " + why + ")");
+            walk(kids[k], d + 1);
+            continue;
+          }
+          hidden++;
+          const x = kids[k], mk = ["data-haint-fine", "data-haint-fill", "data-haint-fpse"].map((a) => x.getAttribute(a) || "-").join("/")
+            + (fineSplit.has(x) ? " split" : "");
+          left.set(mk, (left.get(mk) || 0) + 1);
+        }
+        if (hidden) lines.push((d + 1) + " +" + hidden + " " + name + " like these | fine/fill/fpse: "
+          + [...left].map(([k, c]) => k + " x" + c).join(", "));
+        i = j;
+      }
+    };
+    for (const c of document.body.children) if (!FINE_SKIP.test(c.tagName) && !snapOurs(c) && !cut) walk(c, 0);
+    if (cut) lines.push("[cut at " + SNAP_MAX + " elements]");
+    return [lines, n];
+  }
+  // What's at a point: the element, whether it's in the menu, and the part it's in.
+  function snapHit(x, y, menu) {
+    const h = document.elementFromPoint(x, y);
+    if (!h) return "nothing";
+    const part = h.closest("[data-haint-fine]");
+    return fineName(h) + (menu && menu.contains(h) ? " (in the menu)" : "") + (part ? " in part " + fineName(part) + " fine=" + part.getAttribute("data-haint-fine") : " not in a part");
+  }
+  function snapTake(kind, at) {
+    if (snapDone.has(kind) || !document.body) return;
+    snapDone.add(kind);
+    const t0 = performance.now(), head = [], hov = document.querySelectorAll(":hover"), act = document.activeElement;
+    const keep = (x) => ([...hov].includes(x) ? "the pointer's" : act && act !== document.body && x.contains(act) ? "focus in it"
+      : x.querySelector("[aria-expanded=true]") || x.matches("[aria-expanded=true]") ? "open" : (at && at.trigger && x.contains(at.trigger)) ? "clicked" : "");
+    const [lines, n] = snapTree(keep);
+    head.push("home snapshot " + kind + " | add-on " + window.__haintLook + " | " + Math.round((t0 - snapStart) / 100) / 10 + " s after page start | window "
+      + innerWidth + "x" + innerHeight + " dpr " + devicePixelRatio + " scroll " + Math.round(scrollX) + "," + Math.round(scrollY)
+      + " | look " + (document.documentElement.getAttribute("data-haint-look") || "-") + " | " + fineStats);
+    if (at && at.row) head.push("row hovered: " + snapPath(at.row));
+    if (kind === "menu") {
+      const m = at && at.menu;
+      head.push("clicked: " + (at && at.trigger ? snapPath(at.trigger) : "-"));
+      if (!m || !m.isConnected) head.push("menu: none open now" + (at && at.via ? " (seen: " + at.via + ")" : ""));
+      else {
+        const r = m.getBoundingClientRect(), cs = getComputedStyle(m);
+        head.push("menu (" + at.via + "): " + snapPath(m));
+        head.push("menu box: " + snapLine(m, 0, cs));
+        const pts = [["centre", r.left + r.width / 2, r.top + r.height / 2], ["top left", r.left + 2, r.top + 2], ["top right", r.right - 3, r.top + 2],
+                     ["bottom left", r.left + 2, r.bottom - 3], ["bottom right", r.right - 3, r.bottom - 3]];
+        for (const [w, x, y] of pts) head.push("at " + w + ": " + snapHit(x, y, m));
+      }
+    }
+    head.push(n + " elements, " + Math.round(performance.now() - t0) + " ms");
+    let text = head.concat(lines).join("\n");
+    if (text.length > SNAP_CHARS) text = text.slice(0, text.lastIndexOf("\n", SNAP_CHARS - 40)) + "\n[cut at " + SNAP_CHARS + " characters]";
+    send({ q: "homesnap", kind, text });
+    if (snapDone.size === 3) snapStop();
+  }
+  // A pop-up after a click or key (within 1.5 s): a menu by class or role, a box placed absolute or
+  // fixed shown outside the parts, or a button's aria-expanded turning true. Taken 300 ms later.
+  function snapRecords(recs) {
+    if (snapMenuT || performance.now() - snapPress > 1500) return;
+    let seen = 0;
+    for (const rec of recs) {
+      const t = rec.target;
+      if (rec.type === "attributes" && rec.attributeName === "aria-expanded") {
+        if (t.getAttribute("aria-expanded") === "true") return snapMenuSoon(null, "aria-expanded");
+        continue;
+      }
+      for (const x of rec.type === "childList" ? rec.addedNodes : [t]) {
+        if (x.nodeType !== 1 || snapOurs(x) || ++seen > 30) continue;
+        const byKind = x.matches(SNAP_SEL) ? x : x.querySelector(SNAP_SEL);
+        if (byKind) return snapMenuSoon(byKind, "class or role");
+        const cs = getComputedStyle(x);
+        if (!/absolute|fixed/.test(cs.position) || cs.display === "none" || cs.visibility === "hidden" || (x.parentElement && x.parentElement.closest("[data-haint-fine]"))) continue;
+        const r = x.getBoundingClientRect();
+        if (r.width >= 40 && r.height >= 40) return snapMenuSoon(x, cs.position + " box");
+      }
+    }
+  }
+  function snapMenuSoon(m, via) {
+    const trigger = snapPressed;
+    snapMenuT = setTimeout(() => {
+      const open = [...document.querySelectorAll(SNAP_SEL)].filter((x) => x.getClientRects().length && getComputedStyle(x).visibility !== "hidden").pop();
+      const menu = open || (m && m.isConnected && m.getClientRects().length ? m : null);
+      snapTake("menu", { menu, via: open && open !== m ? "class or role, open now" : via, trigger });
+    }, 300);
+  }
+  const snapPressOn = (ev) => { snapPress = performance.now(); snapPressed = ev.target && ev.target.nodeType === 1 ? ev.target : null; };
+  function snapOver(ev) {
+    if (snapDone.has("hover")) return;
+    const row = snapRowOf(ev.target);
+    if (row === snapRow) return;
+    snapRow = row;
+    clearTimeout(snapRowT);
+    if (row) snapRowT = setTimeout(() => { if (snapRow === row && row.isConnected && row.matches(":hover")) snapTake("hover", { row }); }, 1000);
+  }
+  // Started with "b"'s watch (its first whole pass); "rest" once the list is in (or after 15 s without one).
+  function snapArm() {
+    let tries = 0;
+    addEventListener("pointerover", snapOver, true);
+    addEventListener("pointerdown", snapPressOn, true);
+    addEventListener("keydown", snapPressOn, true);
+    snapPoll = setInterval(() => {
+      if (!snapList() && ++tries < 30) return;
+      clearInterval(snapPoll);
+      snapPoll = setTimeout(() => {
+        snapPoll = 0;
+        snapTake("rest", null);
+        // (Watched from here: a pop-up while the page starts is Docs', not a menu.)
+        if (!snapDone.has("menu")) {
+          snapObs = new MutationObserver(snapRecords);
+          snapObs.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "style", "hidden", "aria-expanded"] });
+        }
+      }, 2000);
+    }, 500);
+  }
+  function snapStop() {
+    if (snapObs) { snapObs.disconnect(); snapObs = null; }
+    removeEventListener("pointerover", snapOver, true);
+    removeEventListener("pointerdown", snapPressOn, true);
+    removeEventListener("keydown", snapPressOn, true);
+    clearTimeout(snapRowT); clearTimeout(snapMenuT); clearInterval(snapPoll); clearTimeout(snapPoll);
   }
   // Docs' document page: html and body's colour, from look.js's mark on, has one owner, this
   // style (bg: the desk when the page is or is going to the minimal editor, else the look's

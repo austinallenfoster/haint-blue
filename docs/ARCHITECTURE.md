@@ -184,6 +184,13 @@ post-sign-in page to Docs; `noai-rules.json` blocks Docs' Gemini requests.
   (`hover docs b: split start|change …`: classes, position, z, size, why split, why own paint). Test: `tests/home-look-test.py`. Docs' and Word's home pages send `hover <docs|word> <mode>: …` lines
   (frame intervals, Event Timing for pointerover/mouseover, long animation frames, which look) per
   5 s of pointer movement, 30 a page; the panel logs them (600 a run).
+  In "b", Docs' home page also sends its structure at three moments (QA on 1.81.33, A1: no test can
+  sign in, so fixes rest on this): `rest` (2 s after the first whole pass once a row list is in),
+  `hover` (the pointer on a row 1 s), `menu` (300 ms after the first pop-up after a click or key):
+  tag and class names, the computed values that decide stacking and paint, boxes, our marks, why
+  split; never words, ids, links or the page's data-* (`snapTake`, reads only; its observer and
+  listeners stop after the three). The panel keeps the newest of each (`/api/home-snap`); a report
+  carries them in 24 KB of its 48 KB of logs (rest numbered, the others as lines that differ).
 
 Updates: Chromium doesn't switch to a new add-on while the old one is in use, and an open
 app page always uses it (it asks for the look every 2 s), so a downloaded update waits for
