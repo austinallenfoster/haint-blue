@@ -36,15 +36,12 @@ the per-item detail lives in its commits, and the previous version's block moves
    ideally one each); `sudo rm /var/lib/carrel/hover-test`. Read the issue: `gh api
    repos/austinallenfoster/haint-blue-reports/issues/N --jq .body` (attach that repo read-only).
    Then QA's version B (block on 1.81.33): B0 rebuild home-look-test's stand-in from the snapshot (say
-   which parts came from it), then BK (no unlooked frame), BL (⋮ menu behind the row, Dark), BM, BJ
-   (pass cost), BG (fills' background-size etc.), BH (restack check). Journal also: `split flip|bare`
-   and `error in` lines (A4, A3).
+   which parts came from it), then BK, BL, BM, BJ, BG, BH. Journal also: `split flip|bare`, `error in`.
 2. **V (white from another origin into a document): QA's call, nothing built.** Real clicks show
    no white; Google's post-sign-in redirects (no user activation) remain. Evidence: `docs/history.md`
    (1.81.31 block) and `assets/paper-ext/CLAUDE.md`.
-3. **Q (update test):** failed twice on 1.81.34 after 10 greens, other cases each time, same Chrome 160:
-   start-pages "1 page without the add-on's script" + no onStartup in 10 s; once the old add-on ran at a
-   start. Passed locally (Chrome 158, from 1.81.33) and on rerun. If it fails again, read its notes first.
+3. **Q (update test):** failed twice on 1.81.34 (page with no add-on script at a start; once the old one): passed
+   locally and on rerun. If it fails again, read its notes before changing more.
 4. **J (own version):** hidden sway workspaces get no frame callbacks, so an app shows its old look
    on switch. Plan: patch Haint Blue's sway (`tools/sway/`) to cover uncommitted views in the
    look's colour until each commits (≤~300 ms), same after a start; film in CI, then the 11".
