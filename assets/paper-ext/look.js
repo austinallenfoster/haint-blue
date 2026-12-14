@@ -520,6 +520,9 @@
   // The marks inside root as the pass found them (and any left on boxes no longer in the page).
   function fineApply(out, root) {
     const all = root === document.body, inRoot = (e) => all || !e.isConnected || root.contains(e);
+    const watch = fineChanges >= 0 && fineChanges < 30;
+    const wasFine = watch ? new Set([...fineMarks.fine.keys()].filter(inRoot)) : null;
+    const oldSplit = watch ? new Map([...fineSplit].filter(([e]) => inRoot(e))) : null;
     const want = {
       fine: new Map(out.fine.map(([e, u, cut]) => [e, fineIdx(u) + cut])),
       fill: new Map(out.fill.map(([e, c]) => [e, fineIdx(c)])),
@@ -542,6 +545,25 @@
     for (const e of lift) { if (!e.hasAttribute("data-haint-flift")) e.setAttribute("data-haint-flift", ""); fineMarks.lift.add(e); }
     for (const e of [...fineSplit.keys()]) if (inRoot(e)) fineSplit.delete(e);
     for (const [e, s] of out.split) fineSplit.set(e, s);
+    if (!watch) return;
+    for (const [e, s] of out.split) {
+      const o = oldSplit.get(e), kind = wasFine.has(e) ? "flip" : s.bare && !(o && o.bare) ? "bare+" : "";
+      if (kind) fineChange(kind, e, s);
+    }
+    for (const [e, o] of oldSplit) {
+      if (o.bare && e.isConnected && !(fineSplit.get(e) || {}).bare) fineChange("bare-", e, o, fineMarks.fine.has(e) ? "now whole" : "now split, not bare");
+    }
+  }
+  // QA on 1.81.33, A4 (BM): after the first pass, a line whenever a box goes from whole to split
+  // ("flip", with its try's why: moved X, over Y, under a bar, fixed, z<0), or a bare box appears
+  // ("bare+") or goes ("bare-"), and what it holds; 30 a page. (#23's "8 fills 1 bare" was unnamed.)
+  let fineChanges = -1;
+  function fineChange(kind, e, s, now) {
+    if (fineChanges >= 30) return;
+    fineChanges++;
+    const parts = e.querySelectorAll("[data-haint-fine]").length, fills = e.querySelectorAll("[data-haint-fill]").length;
+    send({ q: "hover", line: ("hover docs b: split " + kind + " " + fineChanges + "/30 " + fineName(e) + " " + s.pos + " z" + s.z + " "
+      + (s.area * 100).toFixed(1) + "% | " + (now || fineWhy(s)) + " | holds " + parts + " parts " + fills + " fills").slice(0, 250) });
   }
   // A colour's index; a new one gets its rules and its parts' filters (each look, each cut).
   function fineIdx(c) {
@@ -636,7 +658,7 @@
       if (fineRun(r) === old || r.parentElement === body) break;
       r = r.parentElement;
     }
-    if (r === body) { fineRun(body); fineDirty = false; fineLast = performance.now(); }
+    if (r === body) { fineRun(body); fineDirty = false; fineLast = performance.now(); if (fineChanges < 0) fineChanges = 0; }
     const t = performance.now() - t0;
     fineSpent += t;
     if (fineTimes.length < 500) fineTimes.push(t);

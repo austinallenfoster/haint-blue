@@ -941,7 +941,7 @@ window.chrome = { runtime: { lastError: null, getURL: (p) => p,
 <div class="row" style="height:40px;background:#f1f3f4">C<button style="position:absolute;z-index:2">x</button></div>
 <div class="row" style="height:40px;background:#f1f3f4">D<button style="position:absolute;z-index:2">x</button></div>
 </div><pre id="out"></pre>
-<script>
+<script id="act">
 setTimeout(() => {
   const marked = () => document.querySelectorAll(".row[data-haint-fine]").length, before = marked();
   let thrown = 0; const efp = Document.prototype.elementsFromPoint;
@@ -956,6 +956,29 @@ got=$(timeout 60 "$CHROME" --headless=new --no-sandbox --disable-gpu --allow-fil
   --virtual-time-budget=6000 --dump-dom "file://$T/fine-throw.html" 2>/dev/null | grep -oE 'FINE rows=[^<]*' | head -n 1 || true)
 if [[ $got == "FINE rows=4 after=4 thrown=1 line=fineRecords" ]]; then echo "ok    fine-throw: $got"
 else echo "FAIL  fine-throw: wanted 'FINE rows=4 after=4 thrown=1 line=fineRecords', got '$got'"; fail=1; fi
+
+# BM's lines (QA on 1.81.33, A4): after the first pass, a row that grows past a small box goes from
+# whole to split (named, why, what it holds), and back: its bare state goes. None at the start.
+sed '/^<script id="act">$/,/<\/script>/d' "$T/fine-throw.html" > "$T/fine-flip.html"
+cat >> "$T/fine-flip.html" <<'HTML'
+<script>
+setTimeout(() => {
+  const row = document.querySelector(".row"), list = document.querySelector(".list");
+  const at = lines.length;
+  row.style.height = "600px"; list.classList.add("a");
+  setTimeout(() => {
+    row.style.height = "40px"; list.classList.remove("a");
+    setTimeout(() => {
+      const got = lines.slice(at).filter((l) => / split (flip|bare[+-]) /.test(l)).map((l) => l.replace(/^hover docs b: split /, "").replace(/ static z\S+ [\d.]+% /, " "));
+      document.getElementById("out").textContent = "FLIP start=" + lines.slice(0, at).filter((l) => / split (flip|bare)/.test(l)).length + " " + got.join(" ; ");
+    }, 300);
+  }, 300);
+}, 3000);</script></body></html>
+HTML
+got=$(timeout 60 "$CHROME" --headless=new --no-sandbox --disable-gpu --allow-file-access-from-files --window-size=800,800 \
+  --virtual-time-budget=6000 --dump-dom "file://$T/fine-flip.html" 2>/dev/null | grep -oE 'FLIP start=[^<]*' | head -n 1 || true)
+want="FLIP start=0 flip 1/30 div.row | why area; esc 5:button absolute z2 | own text BARE | holds 1 parts 0 fills ; bare- 2/30 div.row | now whole | holds 0 parts 0 fills"
+if [[ $got == "$want" ]]; then echo "ok    fine-flip: $got"; else echo "FAIL  fine-flip: wanted '$want', got '$got'"; fail=1; fi
 
 # The add-on's sign-in rule: Google's last sign-in hop to an account page (SetOSID; the lock
 # allows that one address) goes to Docs' home page instead, before it loads. (Without a network

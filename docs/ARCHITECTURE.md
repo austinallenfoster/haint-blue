@@ -181,7 +181,10 @@ post-sign-in page to Docs; `noai-rules.json` blocks Docs' Gemini requests.
   what escapes changes; the whole page at the start, on resize, every 10 s only when idle. `fineRun`
   alone owns the marks (`data-haint-fine/fill/fpse/flift`), `fineStyle` and those filters; a look
   change only flips the per-look rules. "b" lines also name up to 12 split boxes with own paint
-  (`hover docs b: split start|change …`: classes, position, z, size, why split, why own paint). Test: `tests/home-look-test.py`. Docs' and Word's home pages send `hover <docs|word> <mode>: …` lines
+  (`hover docs b: split start|change …`: classes, position, z, size, why split, why own paint). After the
+  first pass, `split flip|bare+|bare- n/30` lines name each box that goes whole → split (its try's
+  why) or whose bare state comes or goes, and what it holds; a pass's first exception is one
+  `error in` line, and a pass that throws puts its parts' marks back first (QA on 1.81.33, A3, A4). Test: `tests/home-look-test.py`. Docs' and Word's home pages send `hover <docs|word> <mode>: …` lines
   (frame intervals, Event Timing for pointerover/mouseover, long animation frames, which look) per
   5 s of pointer movement, 30 a page; the panel logs them (600 a run).
   In "b", Docs' home page also sends its structure at three moments (QA on 1.81.33, A1: no test can
