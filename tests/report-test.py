@@ -230,7 +230,17 @@ answers[:] = [200]
 p.save_report({"text": "Half a thought, finished"})
 check(p.report_draft() == "", "sending it clears the draft")
 html_js = (ROOT / "package/usr/lib/carrel/panel.html").read_text()
-check('addEventListener("input", keepDraft)' in html_js and "r.draft" in html_js, "the page keeps the draft as it's typed and brings it back")
+check('addEventListener("input", () => { draftTyped = true; keepDraft(); })' in html_js and "r.draft" in html_js,
+      "the page keeps the draft as it's typed and brings it back")
+# BN (QA on 1.81.33): every way the window closes but the page's own message, the page's window.close()
+# and a crash goes through close_panel, which lets the page save the draft first (haintClose), with
+# a 600 ms cap. (The page's side: tests/panel-draft-test.py, in CI's look-real.yml.)
+win = (ROOT / "package/usr/lib/carrel/bin/carrel-panel-window").read_text()
+quits = [l.strip() for l in win.split("\n") if "self.quit()" in l]
+check("window.haintClose = closePanel" in html_js and "haintClose()" in win and "GLib.timeout_add(600" in win
+      and "self.close_panel()" in win.split("def on_key", 1)[1].split("def ", 1)[0]
+      and "self.close_panel()" in win.split("def close_if_away", 1)[1].split("def ", 1)[0]
+      and len(quits) == 6, f"the panel window: Esc and a click away close through the page's draft save ({len(quits)} quits)")
 
 # Long words are cut to what the service takes.
 answers[:] = [200]

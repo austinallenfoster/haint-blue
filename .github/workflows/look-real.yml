@@ -3,7 +3,8 @@ on:
   push:
     branches: ["test/**"]
     paths: ["assets/paper-ext/**", "tests/look-real.py", "tests/look-tabs.py", "tests/look-film.py", "tests/addon-update-e2e.py", "tests/docs-open-test.py", "tests/home-look-test.py",
-            "package/usr/lib/carrel/bin/carrel-addon-ready", ".github/workflows/look-real.yml"]
+            "package/usr/lib/carrel/bin/carrel-addon-ready", ".github/workflows/look-real.yml",
+            "package/usr/lib/carrel/panel.html", "package/usr/lib/carrel/bin/carrel-panel-window", "tests/panel-draft-test.py"]
   workflow_dispatch:
 permissions:
   contents: write
@@ -50,10 +51,15 @@ jobs:
           xvfb-run -a -s "-screen 0 1280x900x24" python3 tests/home-look-test.py look-real/home-look 2>&1 | tee home-look.log
           exit ${PIPESTATUS[0]}
         shell: bash
+      # Report a problem's draft across the panel closing (QA, BN on 1.81.33).
+      - if: always()
+        name: The panel's report draft
+        run: python3 tests/panel-draft-test.py 2>&1 | tee panel-draft.log; exit ${PIPESTATUS[0]}
+        shell: bash
       - if: always()
         name: Keep the pictures (branch look-results)
         run: |
-          mkdir -p /tmp/res && cp -r look-real look-real.log look-tabs.log look-film.log docs-open.log home-look.log /tmp/res/ 2>/dev/null || true
+          mkdir -p /tmp/res && cp -r look-real look-real.log look-tabs.log look-film.log docs-open.log home-look.log panel-draft.log /tmp/res/ 2>/dev/null || true
           cd /tmp/res && git init -q && git checkout -q -b look-results
           git -c user.name=ci -c user.email=ci@localhost add -A
           git -c user.name=ci -c user.email=ci@localhost commit -q -m "look-real ${GITHUB_SHA::7}"

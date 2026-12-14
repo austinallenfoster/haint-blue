@@ -335,10 +335,18 @@
 
 <script>
 // Close the panel window: through its message handler (carrel-panel-window), or the plain way.
-function closePanel() {
+// What's typed in Report a problem is saved first (QA, BN on 1.81.33): the window used to quit
+// at once, and a draft still being sent, or words typed while it was, were lost. Every way the
+// window closes (Esc, a click away, the ✕) comes here: carrel-panel-window calls haintClose and
+// quits on its message, or by itself after 600 ms.
+async function closePanel() {
+  if (draftTyped) {
+    try { await Promise.race([keepDraft(), new Promise((ok) => setTimeout(ok, 500))]); } catch (e) { /* closes all the same */ }
+  }
   try { window.webkit.messageHandlers.carrel.postMessage("close"); } catch (e) { /* not in the panel window */ }
   window.close();
 }
+window.haintClose = closePanel;
 const HEADERS = { "X-Writerdeck": "1", "Content-Type": "application/json" };
 const $ = (id) => document.getElementById(id);
 let busy = false;
@@ -538,21 +546,32 @@ async function refreshReport() {
     if (!$("reporttext").value && r.draft) $("reporttext").value = r.draft;   // a half-written one
   } catch (e) { /* the page still works; the count fills in next time */ }
 }
-// Kept as it's typed: the panel closes when you click away, and the words come back.
-let draftBusy = false, draftAgain = false;
-async function keepDraft() {
-  if (draftBusy) { draftAgain = true; return; }
-  draftBusy = true;
-  try { await api("/api/report", { draft: $("reporttext").value }); } catch (e) { /* next keystroke */ }
-  draftBusy = false;
-  if (draftAgain) { draftAgain = false; keepDraft(); }
+// Kept as it's typed: the panel closes when you click away, and the words come back. One writer
+// per page, one send at a time: words typed during a send go in the next one, and keepDraft()
+// settles once the text as it is now is saved (closePanel and Send wait on it). Only once
+// something was typed here: a panel opened and closed must never write over a saved draft.
+let draftRun = null, draftAgain = false, draftSaved = null, draftTyped = false;
+function keepDraft() {
+  draftAgain = true;
+  if (!draftRun) draftRun = (async () => {
+    while (draftAgain) {
+      draftAgain = false;
+      const text = $("reporttext").value;
+      if (text === draftSaved) continue;
+      try { await api("/api/report", { draft: text }); draftSaved = text; } catch (e) { break; /* the next keystroke, or the close */ }
+    }
+    draftRun = null;
+  })();
+  return draftRun;
 }
-$("reporttext").addEventListener("input", keepDraft);
+$("reporttext").addEventListener("input", () => { draftTyped = true; keepDraft(); });
+window.addEventListener("blur", () => { if (draftTyped) keepDraft(); });
 $("reportgo").onclick = async () => {
   const text = $("reporttext").value.trim();
   if (!text) { msg("Write a few words about what happened first.", true); $("reporttext").focus(); return; }
   $("reportgo").disabled = true; msg("Sending…");
   try {
+    if (draftRun) await draftRun;          // (a draft landing after the report would bring it back)
     const r = await api("/api/report", { text });
     if (!r.ok) { msg(r.error || "Couldn't save the report. Try again.", true); return; }
     $("reporttext").value = "";

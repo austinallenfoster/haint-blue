@@ -33,6 +33,7 @@ class PanelApp(Gtk.Application):
     def __init__(self):
         super().__init__(application_id="io.carrel.panel")
         self.win = None
+        self.closing = False
 
     def do_activate(self):
         if self.win is not None:
@@ -104,8 +105,31 @@ class PanelApp(Gtk.Application):
 
     def close_if_away(self):
         if not self.popup and not self.focused():
-            self.quit()
+            self.close_panel()
         return False
+
+    def close_panel(self):
+        """Every way the panel closes but the page's own: the page saves what's typed in Report a
+        problem first (haintClose, which ends with its close message), or the window goes after
+        600 ms all the same (a hung page; Esc always works). QA, BN on 1.81.33: quitting at once
+        lost a draft still on its way to the panel."""
+        if self.closing:
+            return
+        self.closing = True
+        GLib.timeout_add(600, lambda: self.quit() or False)
+        try:
+            self.view.evaluate_javascript("typeof haintClose === 'function' && (haintClose(), true)", -1,
+                                          None, None, None, self.on_close_asked)
+        except Exception:                       # (WebKitGTK before 2.40: as before)
+            self.quit()
+
+    def on_close_asked(self, view, result):
+        try:
+            if view.evaluate_javascript_finish(result).to_boolean():
+                return                          # the page's close message quits
+        except Exception:
+            pass
+        self.quit()
 
     @staticmethod
     def focused():
@@ -145,7 +169,7 @@ class PanelApp(Gtk.Application):
 
     def on_key(self, _win, event):
         if event.keyval == Gdk.KEY_Escape:
-            self.quit()
+            self.close_panel()
             return True
         return False
 
