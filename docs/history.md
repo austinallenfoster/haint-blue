@@ -4,6 +4,14 @@ What `STATUS.md` no longer carries, kept for when a detail matters: each version
 every check that verified it, and the research behind "Later" items. Newest first; `git log`
 has the rest. `STATUS.md` stays short and current; move lines here when they stop being.
 
+## 1.81.33 (2026-12-13): QA on 1.81.32
+
+- `test/next`: **1.81.33** (add-on 2.29, **green**): QA on 1.81.32: item 1 (split lines), BE (rows
+  tried whole; split boxes' hover/selected colours read live; ::before/::after filtered alone), BB
+  (attribute changes), BF (subtree passes, idle 10 s fallback, BC). CI: Haint Blue 49157498137, Look 49157498103 (703dd06).
+- QA on the 11" (#23, Paper + Dark): b event p50 48–72 ms (a 256–280); rows not split; subtree passes
+  p50 0–3 ms; ⋮ click keeps the row dark. Open after it: BK, BL, BM, BJ, BG, BH (QA's block on 1.81.33).
+
 ## 1.81.32 (2026-12-13): QA on 1.81.31
 
 - `test/next`: **1.81.32** (add-on 2.28, **green**): QA on 1.81.31: H-D (hover mode "b": Docs'

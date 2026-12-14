@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-13 (1.81.33). What's released, verified, open, waiting: current facts only.
+Updated 2026-12-14 (1.81.34). What's released, verified, open, waiting: current facts only.
 **Hard cap: 80 lines.** A version gets 3 lines here (what, CI run ids, what's left for Austin);
 the per-item detail lives in its commits, and the previous version's block moves to
 `docs/history.md` when the next one lands. Lasting lessons go in the right `CLAUDE.md`.
@@ -8,10 +8,10 @@ the per-item detail lives in its commits, and the previous version's block moves
 ## Versions
 
 - `main`: **1.66** (official, on R2 `latest/`). Customers update from 1.7.
-- `test/next`: **1.81.33** (add-on 2.29, **green**): QA on 1.81.32: item 1 (split lines), BE (rows
-  tried whole; split boxes' hover/selected colours read live; ::before/::after filtered alone), BB
-  (attribute changes), BF (subtree passes, idle 10 s fallback, BC). CI: Haint Blue 49157498137, Look 49157498103 (703dd06; Writer lab not triggered).
-- 1.81.32 (H-D: "b" first cut), 1.81.31, 1.81.30: `docs/history.md`.
+- `test/next`: **1.81.34** (add-on 2.30, **CI running**): QA on 1.81.33, version A: A1 (Docs' home
+  page snapshot in "b": rest, hover, menu, by itself), BN (report draft saved before the panel closes),
+  BI (a pass that throws puts marks back; error line), BM's split flip/bare lines. CI: (pending).
+- 1.81.33, 1.81.32 (H-D: "b" first cut), 1.81.31: `docs/history.md`.
 - Stay on 1.81.x until 2.0; Austin decides when `main` gets it.
 
 ## Verified (current facts; per-version checks in `docs/history.md`)
@@ -29,14 +29,15 @@ the per-item detail lives in its commits, and the previous version's block moves
 
 0. **R2 stays free (10 GB):** `tools/r2-prune.sh` keeps this build, newest final (1.66), `latest/`.
    Older .dmgs say "out of date". `ops/r2-prune` reruns it only with Austin's yes.
-1. **Next: QA's review of 1.81.33 + Austin on the 11"** (update from the panel, restart): hover test
-   "b" as before (keyholder: `echo b | sudo tee /var/lib/carrel/hover-test`; `echo a` for the control;
-   `sudo rm` it after): hover Docs' home page's rows, click a row's ⋮, Paper and Dark, photo each (must
-   match "a"). Journal: `sudo journalctl -b -u carrel-panel -o cat | grep 'hover '`: target "0 bare",
-   subtree passes p50 < 8 ms; the `split start|change` lines say which boxes stay split and why (that
-   tells the next step if rows still are). CI only: stand-in rows (state layer, ⋮ held by the list,
-   a ⋮ that would move, a z-index badge, a selected row, a menu by class): b = a hovered and selected,
-   marks right in the first frame; subtree passes ~1 ms there. Real Docs' home DOM never seen by a test.
+1. **Next: Austin runs the snapshot on the 11" (1.81.34), then version B in a new chat.** Steps: update
+   + Restart; `echo b | sudo tee /var/lib/carrel/hover-test`; Docs' home page (tag "Hover test: b"), wait
+   3 s; hover one row 2 s; click a row's ⋮, menu open 2 s; Esc; panel → Report a problem (Paper or Dark,
+   ideally one each); `sudo rm /var/lib/carrel/hover-test`. Read the issue: `gh api
+   repos/austinallenfoster/haint-blue-reports/issues/N --jq .body` (attach that repo read-only).
+   Then QA's version B (block on 1.81.33): B0 rebuild home-look-test's stand-in from the snapshot (say
+   which parts came from it), then BK (no unlooked frame), BL (⋮ menu behind the row, Dark), BM, BJ
+   (pass cost), BG (fills' background-size etc.), BH (restack check). Journal also: `split flip|bare`
+   and `error in` lines (A4, A3).
 2. **V (white from another origin into a document): QA's call, nothing built.** Real clicks show
    no white; Google's post-sign-in redirects (no user activation) remain. Evidence: `docs/history.md`
    (1.81.31 block) and `assets/paper-ext/CLAUDE.md`.
