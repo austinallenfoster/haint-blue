@@ -30,13 +30,11 @@ the per-item detail lives in its commits, and the previous version's block moves
 
 0. **R2 stays free (10 GB):** `tools/r2-prune.sh` keeps this build, newest final (1.66), `latest/`.
    Older .dmgs say "out of date". `ops/r2-prune` reruns it only with Austin's yes.
-1. **Next: Austin runs the snapshot on the 11" (1.81.35), then version B in a new chat.** Update + Restart;
-   `echo b | sudo tee /var/lib/carrel/hover-test`; Dark: Docs' home page, 5 s untouched; pointer 2 s on a
-   row in a group of 4+; its ⋮, menu open 2 s, Esc; `sudo journalctl -b -u carrel-panel -o cat | grep 'home page
-   snapshot'`: rest, hover, menu; rows depth a number in all 3, menu's in menu (else reload, redo); Report a problem (BN: type, click away mid-word, reopen); Send; Paper
-   optional; `sudo rm /var/lib/carrel/hover-test`. A report + its 3 snapshot reports = 4 of the service's
-   10 a day (429 keeps the rest); the report names its `-snap` ids. Then version B (QA's block on 1.81.33): B0 stand-in from the snapshot (say which parts), BK, BL, BM,
-   BJ, BG, BH. Journal also: `split flip|bare`, `error in`, `fallback whole` (non-zero: say so).
+1. **Next: fix the lost snapshot (1.81.36), then Austin reruns 1.81.35's steps (git log), then version B.**
+   Report #24 (11", 1.81.35): no snapshot ever kept. Cause: panel do_POST reads at most 16,384 bytes of
+   any body; a snapshot (~20-40 KB) is cut, its JSON fails, 400, and bg.js's .catch hides it. So since
+   1.81.34; CI missed it (home-look-test's panel stand-in has no cap). Waiting on Austin's go-ahead.
+   Version B after: QA's block on 1.81.33 (B0 stand-in from the snapshot, BK, BL, BM, BJ, BG, BH).
 2. **V (white from another origin into a document): QA's call, nothing built.** Real clicks show
    no white; Google's post-sign-in redirects (no user activation) remain. Evidence: `docs/history.md`
    (1.81.31 block) and `assets/paper-ext/CLAUDE.md`.
