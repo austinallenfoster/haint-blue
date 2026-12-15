@@ -8,10 +8,9 @@ the per-item detail lives in its commits, and the previous version's block moves
 ## Versions
 
 - `main`: **1.66** (official, on R2 `latest/`). Customers update from 1.7.
-- `test/next`: **1.81.36** (add-on 2.31, **not green: macapp got no runner**): report #24: the panel took POST bodies
-  up to 16 KB only; /api/home-snap now 48 KB (others 16 KB, checked before reading), a journal line per refused
-  snapshot, tests/panel-post-test.py + home-look stand-in on the real limits. CI on 7f7898b: Haint Blue 49589377645
-  (all green but macapp: no macOS runner twice, 15 min queue, no steps), Look 49589377739 green.
+- `test/next`: **1.81.36** (add-on 2.31, **not green: macapp got no runner**): report #24: /api/home-snap takes 48 KB
+  (other routes 16 KB, checked before reading), a journal line per refused snapshot, panel-post-test.py, home-look
+  stand-in on the real limits. CI 7f7898b: Haint Blue 49589377645 (all but macapp green; no runner twice), Look 49589377739.
 - 1.81.35, 1.81.34, 1.81.33 (H-D: "b" first cut): `docs/history.md`.
 - Stay on 1.81.x until 2.0; Austin decides when `main` gets it.
 
@@ -36,8 +35,8 @@ the per-item detail lives in its commits, and the previous version's block moves
    `sudo journalctl -b -u carrel-panel -o cat | grep 'home page snapshot'`: three lines (rest, hover, menu) with
    "kept:" and rows' depth a number; any "snapshot refused: ..." names why (too big, kind, not JSON): tell QA.
    Report a problem; Send; `sudo rm /var/lib/carrel/hover-test`. A report + its 3 snapshot reports = 4 of the
-   service's 10 a day. Read with `gh api` (that repo read-only). Close report #24 only when he confirms.
-   Version B after: QA's block on 1.81.33 (B0 stand-in from the snapshot, BK, BL, BM, BJ, BG, BH).
+   service's 10 a day. Read with `gh api` (that repo read-only); #24 closes when he confirms.
+   Then version B: QA's block on 1.81.33 (B0 stand-in from the snapshot, BK, BL, BM, BJ, BG, BH).
 2. **V (white from another origin into a document): QA's call, nothing built.** Real clicks show
    no white; Google's post-sign-in redirects (no user activation) remain. Evidence: `docs/history.md`
    (1.81.31 block) and `assets/paper-ext/CLAUDE.md`.
