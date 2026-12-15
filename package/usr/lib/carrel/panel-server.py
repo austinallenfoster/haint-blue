@@ -1661,6 +1661,17 @@ class Bluetooth:
 BT = Bluetooth()
 
 
+# The most a POST body may be (1.81.36, report #24: every body was cut at 16,384 bytes, so Docs' home
+# page snapshots, 20-40 KB, failed as bad JSON). A report's words fit 16 KB; a home page snapshot is
+# up to 40,000 characters plus what JSON escapes. One owner: do_POST asks post_limit before reading.
+POST_LIMIT = 16384
+POST_LIMITS = {"/api/home-snap": 49152}
+
+
+def post_limit(path):
+    return POST_LIMITS.get(path, POST_LIMIT)
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "carrel"
 
@@ -1756,14 +1767,16 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.trusted(api=True):
             return self.send(403, {"error": "forbidden"})
+        path = urlsplit(self.path).path
         try:
-            length = max(0, min(int(self.headers.get("Content-Length") or 0), 16384))   # a report's words
+            length = max(0, int(self.headers.get("Content-Length") or 0))
+            if length > post_limit(path):      # checked before reading: a cut body is bad JSON, a silent 400
+                return self.send(413, {"error": "too large"})
             body = json.loads(self.rfile.read(length) or b"{}")
             if not isinstance(body, dict):
                 raise ValueError
         except ValueError:
             return self.send(400, {"error": "bad request"})
-        path = urlsplit(self.path).path
         ssid = str(body.get("ssid", ""))
         if path == "/api/connect":
             return self.send(200, connect(ssid, str(body.get("password", ""))))
