@@ -12,4 +12,4 @@ carrel: installing Haint Blue into the new system
 carrel: Haint Blue installed
 carrel: the firmware's memory: 30 variables
 carrel: carrel-startup-disk: not a Mac: nothing to do
-carrel-screen: passed over signal 15 
+carrel-screen: left up for the restart (drawn over 0 times; bterm never ran) 
