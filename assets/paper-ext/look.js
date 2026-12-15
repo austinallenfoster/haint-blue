@@ -278,7 +278,7 @@
   const FINE_ATTRS = ["class", "style", "hidden", "open", "aria-hidden", "aria-selected"];
   const fineStyle = document.createElement("style");
   const fineColours = [], fineIndex = new Map();
-  const fineMarks = { fine: new Map(), fill: new Map(), pse: new Map(), lift: new Set(), menu: new Map() };
+  const fineMarks = { fine: new Map(), fill: new Map(), pse: new Map(), lift: new Set(), menu: new Map(), hide: new Set() };
   const fineMenuZ = new Set(), FINE_BUBBLE = ".jfk-bubble";
   // Each box as last looked at (what its children were looked at with, what escapes it); the split
   // boxes (their colour and why: hover, diagnostics); the small boxes tried whole (escapes, kept or not).
@@ -566,6 +566,7 @@
     }
     for (const e of [...fineMarks.lift]) if (!lift.has(e) && inRoot(e)) { e.removeAttribute("data-haint-flift"); fineMarks.lift.delete(e); }
     for (const e of lift) { if (!e.hasAttribute("data-haint-flift")) e.setAttribute("data-haint-flift", ""); fineMarks.lift.add(e); }
+    for (const e of [...fineMarks.hide]) if (inRoot(e)) { e.removeAttribute("data-haint-fhide"); fineMarks.hide.delete(e); }
     for (const e of [...fineSplit.keys()]) if (inRoot(e)) fineSplit.delete(e);
     for (const [e, s] of out.split) fineSplit.set(e, s);
     if (!watch) return;
@@ -603,7 +604,7 @@
   function fineRules() {
     fineStyle.textContent = ["paper", "dark"].map((look) => {
       const h = `html[data-haint-look="${look}"]`;
-      return `${h} [data-haint-fpse*="b"]:not([data-haint-fine] *)::before, ${h} [data-haint-fpse*="a"]:not([data-haint-fine] *)::after { filter: url(#haint-f-${look}-pa) !important; }`
+      return `${h} [data-haint-fhide] { visibility: hidden !important; }\n${h} [data-haint-fpse*="b"]:not([data-haint-fine] *)::before, ${h} [data-haint-fpse*="a"]:not([data-haint-fine] *)::after { filter: url(#haint-f-${look}-pa) !important; }`
         + [...fineMenuZ].map((z) => `\nhtml[data-haint-look] [data-haint-fmenu="${z}"] { position: relative !important; z-index: ${z} !important; }`).join("")
         + fineColours.map((cc, j) => {
           const c = fineColour(cc, look);
@@ -659,9 +660,25 @@
     for (const r of roots) {
       const now = performance.now();
       if (now - fineWin > 16) { fineWin = now; fineSpent = 0; }
-      if (fineSpent > 12) { fineDue.add(r); if (!fineFrame) fineFrame = requestAnimationFrame(fineFrameDone); continue; }
+      if (fineSpent > 12) { fineDue.add(r); fineHide(r); if (!fineFrame) fineFrame = requestAnimationFrame(fineFrameDone); continue; }
       fineTimed(r);
     }
+  }
+  // BK: a box that came in and is left to the next frame (the 12 ms of a 16 ms window are spent) is
+  // hidden (visibility, data-haint-fhide) until its pass has looked at it: a frame never shows added
+  // content in Docs' own colours. Only boxes never looked at (a looked-at box keeps showing, filtered);
+  // set here, taken off by fineApply (the pass that covers it), by an exception (fineGuard), or after
+  // 800 ms at the latest (a page that can't catch up shows its content before it shows nothing).
+  let fineHideT = 0;
+  function fineHide(r) {
+    if (fineSeen.has(r) || !r.isConnected || fineMarks.hide.has(r)) return;
+    r.setAttribute("data-haint-fhide", "");
+    fineMarks.hide.add(r);
+    if (!fineHideT) fineHideT = setTimeout(() => { fineHideT = 0; fineUnhide(); }, 800);
+  }
+  function fineUnhide() {
+    for (const e of fineMarks.hide) e.removeAttribute("data-haint-fhide");
+    fineMarks.hide.clear();
   }
   function fineFrameDone() {
     fineFrame = 0; fineWin = performance.now(); fineSpent = 0;
@@ -765,6 +782,7 @@
   let fineErr = false;
   function fineGuard(where, f) {
     try { f(); } catch (x) {
+      fineUnhide();
       if (fineErr) return;
       fineErr = true;
       const at = String((x && x.stack) || "").split("\n").find((l) => /look\.js:\d+/.test(l)) || "";
@@ -828,7 +846,7 @@
     }, { timeout: 3000 }) || 1;
   }
   // The look's style for "b" (paint, each answer): the first pass, or the whole page after a resize.
-  function fineCss(look) {
+  function fineCss(look, v) {
     if (document.body) {
       put(fineStyle, true);
       fineWatchOn();
@@ -838,8 +856,13 @@
       // (Guarded like the page's passes: a throw here would leave paint's other steps undone. QA on 1.81.34.)
       if (fineDirty) fineGuard("fineCss", () => fineTimed(document.body));
     }
+    // BK (QA on 1.81.36, the flash of Docs' own colours coming back to the home page): until "b"'s first
+    // whole pass is done, "a"'s one filter on html holds the page (the look went in, the pre-paint file
+    // stepped aside, and nothing was filtered yet: Docs' real colours, white in Dark). The pass and this
+    // style change in one task (the caller puts the text in right after), so no frame has both.
+    const gate = fineFirst < 0 ? `html { filter: ${v} !important; }` + (LOOK_WHITE[look] ? ` html { min-height: 100vh !important; }` : "") + "\n" : "";
     // (The parts' filters are in fineStyle: data-haint-fine names lookKind's "fine".)
-    return `[data-haint-flift] { z-index: 1 !important; } /* data-haint-fine */`;
+    return gate + `[data-haint-flift] { z-index: 1 !important; } /* data-haint-fine */`;
   }
   // For the hover lines: the parts and the passes' times since the last line.
   function fineInfo() {
@@ -1258,7 +1281,7 @@
     // (The hover test's "none" on Docs' home page: as now, without the look's filter there: QA, H.)
     if (DOCS_HOME && hoverMode === "none") return "";
     // (Its "b": small parts, no filter over the window: QA, H-D.)
-    if (DOCS_HOME && hoverMode === "b") return fineCss(look);
+    if (DOCS_HOME && hoverMode === "b") return fineCss(look, v);
     const whole = `html { filter: ${v} !important; }` + (LOOK_WHITE[look] ? ` html { min-height: 100vh !important; }` : "");
     // Never Word's frame handling on a Docs page: a big frame there (Share, a file picker) made
     // the part holding it go unfiltered, bright in Dark (QA, 1.81.14; since add-on 2.7).

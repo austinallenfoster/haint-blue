@@ -427,9 +427,108 @@ def check_idle(r):
     check(len(r["idle3"]) == len(r["idle2"]) == 1, f"BJ: and then no more ({len(r['idle3'])} idle passes after the change)")
 
 
+# BK (QA on 1.81.36): a frame must never show content Docs added that the look has not been put on. (1) "b"
+# keeps "a"'s one filter on html until its first whole pass is done: the look went in (the pre-paint file
+# stepped aside) with no body yet, and nothing was filtered. (2) Content added in bulk, more than a
+# frame's 12 ms can look at: what is left is hidden until looked at. Filmed at 60 fps (ffmpeg x11grab).
+WHITE, LIMIT = 235, 0.05
+BULK = """() => { const main = document.querySelector('main'), first = main.firstChild;
+  for (let i = 0; i < 120; i++) {
+    const b = document.createElement('div'); b.className = 'bulk'; b.style.cssText = 'background:#fff;height:40px;color:#202124;overflow:hidden';
+    for (let j = 0; j < 60; j++) { const x = document.createElement('span'); x.textContent = 'cell ' + i + '-' + j; x.style.cssText = 'display:inline-block;width:18px;height:6px'; b.appendChild(x); }
+    main.insertBefore(b, first);
+  }
+  window.__bulkAt = performance.now(); }"""
+BULK_STATE = """() => [document.querySelectorAll('[data-haint-fhide]').length, document.querySelectorAll('.bulk[data-haint-fine]').length,
+                       document.querySelectorAll('.bulk').length]"""
+
+
+def white_frames(video, box):
+    x, y, w, h = box
+    frames = Path(tempfile.mkdtemp()) / "f"; frames.mkdir()
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-i", str(video), "-vf", f"crop={w}:{h}:{x}:{y},scale={w // 4}:{h // 4}",
+                    str(frames / "%04d.png")], check=True)
+    out = []
+    for f in sorted(frames.glob("*.png")):
+        g = Image.open(f).convert("L"); hist = g.histogram()
+        out.append(sum(hist[WHITE:]) / (g.width * g.height))
+    shutil.rmtree(frames.parent, ignore_errors=True)
+    return out
+
+
+def run_bulk(ctx, look="dark"):
+    state.update(hover="b", look=look)
+    page = ctx.new_page()
+    page.set_viewport_size({"width": W, "height": H})
+    page.goto(HOME)
+    page.wait_for_function("(document.querySelector('.haint-hover-tag') || {}).textContent === 'Hover test: b'", timeout=20000)
+    settle(page, look)
+    page.wait_for_timeout(1500)
+    box = page.evaluate("[screenX, screenY + outerHeight - innerHeight, innerWidth, innerHeight]")
+    box = [max(0, box[0]), max(0, box[1]), box[2] - box[2] % 4, box[3] - box[3] % 4]
+    video = OUT / "bulk.mp4"
+    rec = subprocess.Popen(["ffmpeg", "-loglevel", "error", "-y", "-f", "x11grab", "-framerate", "60",
+                            "-video_size", f"{W}x{H + 100}", "-i", os.environ.get("DISPLAY", ":99") + "+0,0",
+                            "-c:v", "libx264", "-preset", "ultrafast", "-qp", "0", str(video)], stdin=subprocess.PIPE)
+    time.sleep(1.0)
+    still = page.evaluate("1")
+    t0 = time.monotonic()
+    page.evaluate(BULK)
+    marks = []
+    for _ in range(40):
+        marks.append(page.evaluate(BULK_STATE)); page.wait_for_timeout(25)
+    page.wait_for_timeout(1500)
+    rec.communicate(b"q", timeout=30)
+    shares = white_frames(video, box)
+    final = page.evaluate(BULK_STATE)
+    page.close()
+    return {"shares": shares, "marks": marks, "final": final}
+
+
+def run_gate(ctx, look="dark"):
+    """(1): the page's body comes 2.5 s after its head; the look has gone in by then."""
+    state.update(hover="b", look=look)
+    page = ctx.new_page()
+    page.set_viewport_size({"width": W, "height": H})
+    page.goto(HOME.replace("/u/0/", "/u/4/"), wait_until="commit")
+    seen, end = None, time.monotonic() + 8
+    while time.monotonic() < end:
+        try: r = page.evaluate("() => [document.documentElement.getAttribute('data-haint-look'), !!document.body, getComputedStyle(document.documentElement).filter]")
+        except Exception: page.wait_for_timeout(40); continue
+        if r[1]: break
+        if r[0]: seen = r; break
+        page.wait_for_timeout(40)
+    page.wait_for_function("document.querySelectorAll('[data-haint-fine]').length > 5", timeout=15000)
+    after = page.evaluate("getComputedStyle(document.documentElement).filter")
+    page.close()
+    return {"seen": seen, "after": after}
+
+
+def check_bk(g, b):
+    s = g["seen"]
+    check(bool(s) and not s[1] and "haint-" in s[2],
+          f"BK: the look is in before the body is: html carries a's one filter meanwhile ({s})")
+    check(g["after"] == "none", f"BK: and "
+          f"b's first whole pass takes it off, in the same task ({g['after']})")
+    sh = b["shares"]
+    top = max(sh) if sh else 1
+    check(len(sh) > 40 and top <= LIMIT, f"BK: filmed at 60 fps, {len(sh)} frames: none shows added content in Docs' own white (worst {top:.3f} of the window near white; limit {LIMIT}; without the fix 0.15)")
+    held = [m for m in b["marks"] if m[0] > 0]
+    check(held and b["final"][0] == 0 and b["final"][1] == b["final"][2],
+          f"BK: the 120 added boxes were held back while the frame's time ran out, and all are looked at now ({len(held)} samples with hidden boxes; final {b['final']})")
+
+
 class Docs(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         path = urllib.parse.urlparse(self.path).path
+        if path.startswith("/document/u/4"):
+            page = home_page(False).encode()
+            cut = page.index(b"<body>")
+            self.send_response(200); self.send_header("Content-Type", "text/html; charset=utf-8"); self.end_headers()
+            try:
+                self.wfile.write(page[:cut]); self.wfile.flush(); time.sleep(2.5); self.wfile.write(page[cut:])
+            except OSError: pass
+            return
         b = (menu_page() if path.startswith("/document/u/3") else deep_page() if path.startswith("/document/u/2")
              else home_page(path.startswith("/document/u/1"))).encode() \
             if path.startswith(("/document/u/0", "/document/u/1", "/document/u/2", "/document/u/3")) else b""
@@ -668,6 +767,8 @@ def main():
         mn = run_menu(ctx)
         mn["page"].close()
         idle = run_idle(ctx)
+        gate = run_gate(ctx)
+        bulk = run_bulk(ctx)
         ctx.close()
     print("  a:", json.dumps(sa)); print("  b:", json.dumps(sb))
     check(sa["html"].startswith("url") and sa["parts"] == 0, f"a: one filter on html (control) ({sa['html']}, {sa['parts']} parts)")
@@ -701,6 +802,7 @@ def main():
     check_deep(dict(sb.get("deep", [])))
     check_menu_snap(dict(mn["snaps"]))
     check_idle(idle)
+    check_bk(gate, bulk)
     shutil.rmtree(tmp, ignore_errors=True)
     print("FAILED: " + "; ".join(fails) if fails else "all passed")
     sys.exit(1 if fails else 0)
