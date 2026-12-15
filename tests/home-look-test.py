@@ -589,6 +589,13 @@ def check_boxes(r):
     check(r["c"][0] is not None and r["c_after"] is None,
           f"BH: a pop-up outside the window is not kept for good unchecked: once in the window, with a cover over it, the row is split ({r['c']} -> {r['c_after']})")
 
+    # BM (logs only): a flip (C above, whole then split) is followed by a look line: the hovered row's and the
+    # bubble's computed colour and filter and our marks, same counter, 250 characters at most.
+    flips = [l for l in hover_lines if l and "split flip" in l and "look |" not in l]
+    looks = [l for l in hover_lines if l and "/30 look | row " in l and " | bubble " in l]
+    check(bool(flips) and bool(looks) and all(len(l) <= 250 for l in looks),
+          f"BM: each flip has its look line, hovered row and bubble ({len(flips)} flips, {len(looks)} look lines)")
+
 
 class Docs(http.server.BaseHTTPRequestHandler):
     def do_GET(self):

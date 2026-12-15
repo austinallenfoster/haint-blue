@@ -611,6 +611,25 @@
     const parts = e.querySelectorAll("[data-haint-fine]").length, fills = e.querySelectorAll("[data-haint-fill]").length;
     send({ q: "hover", line: ("hover docs b: split " + kind + " " + fineChanges + "/30 " + fineName(e) + " " + s.pos + " z" + s.z + " "
       + (s.area * 100).toFixed(1) + "% | " + (now || fineWhy(s)) + " | holds " + parts + " parts " + fills + " fills").slice(0, 250) });
+    fineChangeLook(kind);
+  }
+  // BM (QA on 1.81.36, logs only, no fix): at each flip, what the hovered row and the open bubble paint
+  // (computed background colour and filter, and whether our marks are on them), one more line with the
+  // same counter. No text, titles or ids.
+  function fineChangeLook(kind) {
+    let row = null, bub = null;
+    try {
+      const hov = [...document.querySelectorAll(":hover")].pop();
+      row = snapRowOf(hov);
+      for (const b of document.querySelectorAll(FINE_BUBBLE)) if (getComputedStyle(b).display !== "none") bub = b;
+    } catch (_) { return; }
+    const one = (e) => {
+      if (!e) return "none";
+      const cs = getComputedStyle(e);
+      return fineName(e).slice(0, 40) + " bg " + cs.backgroundColor.slice(0, 40) + " filter " + (cs.filter === "none" ? "none" : "set")
+        + " marks " + ["fine", "fill", "fmenu"].filter((m) => e.hasAttribute("data-haint-" + m)).join("+");
+    };
+    send({ q: "hover", line: ("hover docs b: split " + kind + " " + fineChanges + "/30 look | row " + one(row) + " | bubble " + one(bub)).slice(0, 250) });
   }
   // A colour's index; a new one gets its rules and its parts' filters (each look, each cut).
   function fineIdx(c) {
