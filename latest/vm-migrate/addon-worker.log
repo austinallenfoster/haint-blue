@@ -1,11 +1,11 @@
 carrel-panel: look add-on 2.31 worker: browser start: onStartup fired
-carrel-panel: look add-on 2.31 worker: worker: first start in this browser session (a browser start, or the add-on updated)
 carrel-panel: look add-on 2.31 worker: docs redirect: on
+carrel-panel: look add-on 2.31 worker: worker: first start in this browser session (a browser start, or the add-on updated)
 carrel-panel: look add-on 2.31 worker: pre-paint paper/on: registered: pre-doc, pre-frame, pre-top
-carrel-panel: look add-on 2.31 worker: nav tab 759999262: same page, history -> accounts.google.com/*/signin/identifier?continue&followup&ltmpl&osid&passive&service
-carrel-panel: look add-on 2.31 worker: nav tab 759999262: docs.google.com/document/u/*/ -> accounts.google.com/*/signin/identifier?continue&followup&ltmpl&osid&passive&service (start_page; server_redirect) pre: pre-top; start->commit 332 ms, commit->complete 457 ms
+carrel-panel: look add-on 2.31 worker: nav tab 1088955642: same page, history -> accounts.google.com/*/signin/identifier?continue&followup&ltmpl&osid&passive&service
+carrel-panel: look add-on 2.31 worker: nav tab 1088955642: docs.google.com/document/u/*/ -> accounts.google.com/*/signin/identifier?continue&followup&ltmpl&osid&passive&service (start_page; server_redirect) pre: pre-top; start->commit 365 ms, commit->complete 540 ms
 carrel-panel: look add-on 2.31: 1 app page open 10 s after the browser's start; all run its script
-carrel-panel: look add-on 2.31 worker: nav tab 759999264: same page, history -> docs.google.com/document/d/*/view?rm=minimal&tab
-carrel-panel: look add-on 2.31 worker: probe tab 759999264: minimal: pre none, html none; at 466: pre paper-desk, html #e3e3e3; start 460, raf 647, mark 485, parts 647, docs 1229
-carrel-panel: look add-on 2.31 worker: probe tab 759999264: minimal: light: not checked (paper)
-carrel-panel: look add-on 2.31 worker: nav tab 759999264: docs.google.com/document/d/*/edit -> docs.google.com/document/d/*/view?rm=minimal (start_page; server_redirect) pre: pre-doc; start->commit 437 ms, commit->complete 3068 ms
+carrel-panel: look add-on 2.31 worker: nav tab 1088955644: same page, history -> docs.google.com/document/d/*/view?rm=minimal&tab
+carrel-panel: look add-on 2.31 worker: probe tab 1088955644: minimal: pre none, html none; at 375: pre paper-desk, html #e3e3e3; start 373, raf 584, mark 410, parts 584, docs 1066
+carrel-panel: look add-on 2.31 worker: probe tab 1088955644: minimal: light: not checked (paper)
+carrel-panel: look add-on 2.31 worker: nav tab 1088955644: docs.google.com/document/d/*/edit -> docs.google.com/document/d/*/view?rm=minimal (start_page; server_redirect) pre: pre-doc; start->commit 341 ms, commit->complete 2560 ms
