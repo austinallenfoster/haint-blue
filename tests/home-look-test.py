@@ -518,6 +518,75 @@ def check_bk(g, b):
           f"BK: the 120 added boxes were held back while the frame's time ran out, and all are looked at now ({len(held)} samples with hidden boxes; final {b['final']})")
 
 
+# BG and BH (QA on 1.81.36): boxes the look splits or measures, on a plain page.
+# BG: a big box (split: an absolute child escapes it) with its own background image keeps it; a big box with
+#     its colour alone, whose page sets background-size/position/repeat/origin, is covered by its fill all over.
+# BH: a z-index pop-up in a small row (placed where it would be in the flow, so the row's filter does not move
+#     it) is kept whole only when nothing is painted between it and the row: a scrim with pointer-events none
+#     counts (A; B is the control, no scrim); a pop-up outside the window is not kept for good unchecked
+#     (C, scrolled into the window with a cover over it later).
+TILE = "data:image/svg+xml," + urllib.parse.quote('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="#fbbc04"/></svg>')
+def boxes_page():
+  esc = '<b class="esc" style="position:absolute;left:12px;top:%dpx;width:20px;height:20px;background:#d93025"></b>'
+  return f"""<!doctype html><html><head><title>Google Docs</title><style>
+body {{ margin: 0; font: 14px Arial, sans-serif; color: #3c4043; background: #fff; min-height: 2300px; }}
+.holder {{ position: relative; margin: 0; }}
+.big {{ width: 1000px; height: 260px; position: static; box-sizing: border-box; }}
+.big.img {{ background-color: #fff; background-image: url("{TILE}"); background-size: 40px 40px; background-repeat: no-repeat; background-position: 20px 20px; }}
+.big.col {{ background-color: #e8f0fe; background-size: 10px 10px; background-repeat: no-repeat; background-position: 5px 5px; background-origin: content-box; padding: 30px; }}
+.zrow {{ width: 600px; height: 50px; background: #fff; position: static; }}
+.pop {{ position: absolute; z-index: 5; width: 80px; height: 30px; background: #1a73e8; }}
+.scrim, .cover {{ position: absolute; z-index: 1; left: 0; width: 700px; height: 70px; background: rgba(0,0,0,.2); pointer-events: none; }}
+</style></head><body><div class="holder">
+<div class="big img"><span>one</span>{esc % 10}</div>
+<div class="big col"><span>two</span>{esc % 10}</div>
+<div class="zrow za"><span>A</span><i class="pop"></i></div><div class="scrim" style="top:520px"></div>
+<div style="height:150px"></div>
+<div class="zrow zb"><span>B</span><i class="pop"></i></div>
+<div style="height:150px"></div>
+<div class="zrow zc"><span>C</span><i class="pop"></i></div><div class="cover" style="top:920px"></div>
+</div></body></html>"""
+
+
+def run_boxes(ctx, look="dark"):
+    state.update(hover="b", look=look)
+    page = ctx.new_page()
+    page.set_viewport_size({"width": W, "height": H})
+    page.goto(HOME.replace("/u/0/", "/u/5/"))
+    page.wait_for_function("(document.querySelector('.haint-hover-tag') || {}).textContent === 'Hover test: b'", timeout=20000)
+    settle(page, look)
+    page.wait_for_timeout(800)
+    for _ in range(2):                  # a second and a third pass at the boxes: the first one's choices must hold
+        page.evaluate("document.querySelectorAll('.big').forEach((b) => b.classList.toggle('again'))"); page.wait_for_timeout(500)
+    r = page.evaluate("""() => {
+      const q = (s) => document.querySelector(s), cs = (s) => getComputedStyle(q(s)), mark = (s) => [q(s).getAttribute('data-haint-fine'), q(s).getAttribute('data-haint-fill')];
+      return { img: cs('.big.img').backgroundImage.slice(0, 40), imgMark: mark('.big.img'), col: [cs('.big.col').backgroundSize, cs('.big.col').backgroundPosition,
+               cs('.big.col').backgroundRepeat, cs('.big.col').backgroundOrigin], colMark: mark('.big.col'), a: mark('.za'), b: mark('.zb'), c: mark('.zc') }; }""")
+    # The fill covers its box: the colour at its corners and its middle is the same (no tile of the page's size).
+    box = page.evaluate("(() => { const r = document.querySelector('.big.col').getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; })()")
+    page.screenshot(path=str(OUT / f"boxes-{look}.png"))
+    im = Image.open(OUT / f"boxes-{look}.png").convert("RGB")
+    pts = [(box[0] + 3, box[1] + 3), (box[0] + box[2] - 4, box[1] + 3), (box[0] + 3, box[1] + box[3] - 4), (box[0] + box[2] / 2, box[1] + box[3] / 2)]
+    r["col_px"] = [im.getpixel((int(x), int(y))) for x, y in pts]
+    # C: the pop-up's place scrolled into the window, then a change at its parent: looked at again
+    page.evaluate("scrollTo(0, 700)"); page.wait_for_timeout(300)
+    page.evaluate("document.querySelector('.holder').classList.add('again')"); page.wait_for_timeout(600)
+    r["c_after"] = page.evaluate("document.querySelector('.zc').getAttribute('data-haint-fine')")
+    page.close()
+    return r
+
+
+def check_boxes(r):
+    check(r["img"].startswith("url(") and r["imgMark"][1] is None,
+          f"BG: a box with its own background image keeps it at the second and third pass, no fill on it ({r['img'][:20]}, marks {r['imgMark']})")
+    check(r["colMark"][1] is not None and r["col"] == ["auto", "0px 0px", "repeat", "padding-box"],
+          f"BG: a fill does not take the page's background-size/position/repeat/origin ({r['col']})")
+    px = r["col_px"]
+    check(all(max(abs(a - b) for a, b in zip(px[0], p)) <= 2 for p in px[1:]),
+          f"BG: and covers its box, corners and middle the same colour ({px})")
+
+
+
 class Docs(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         path = urllib.parse.urlparse(self.path).path
@@ -529,9 +598,9 @@ class Docs(http.server.BaseHTTPRequestHandler):
                 self.wfile.write(page[:cut]); self.wfile.flush(); time.sleep(2.5); self.wfile.write(page[cut:])
             except OSError: pass
             return
-        b = (menu_page() if path.startswith("/document/u/3") else deep_page() if path.startswith("/document/u/2")
+        b = (boxes_page() if path.startswith("/document/u/5") else menu_page() if path.startswith("/document/u/3") else deep_page() if path.startswith("/document/u/2")
              else home_page(path.startswith("/document/u/1"))).encode() \
-            if path.startswith(("/document/u/0", "/document/u/1", "/document/u/2", "/document/u/3")) else b""
+            if path.startswith(("/document/u/0", "/document/u/1", "/document/u/2", "/document/u/3", "/document/u/5")) else b""
         self.send_response(200 if b else 404); self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
 
@@ -769,6 +838,7 @@ def main():
         idle = run_idle(ctx)
         gate = run_gate(ctx)
         bulk = run_bulk(ctx)
+        boxes = run_boxes(ctx)
         ctx.close()
     print("  a:", json.dumps(sa)); print("  b:", json.dumps(sb))
     check(sa["html"].startswith("url") and sa["parts"] == 0, f"a: one filter on html (control) ({sa['html']}, {sa['parts']} parts)")
@@ -803,6 +873,7 @@ def main():
     check_menu_snap(dict(mn["snaps"]))
     check_idle(idle)
     check_bk(gate, bulk)
+    check_boxes(boxes)
     shutil.rmtree(tmp, ignore_errors=True)
     print("FAILED: " + "; ".join(fails) if fails else "all passed")
     sys.exit(1 if fails else 0)

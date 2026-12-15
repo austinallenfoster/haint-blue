@@ -322,8 +322,18 @@
     if (cs.display === "list-item") why.push("list-item");
     for (const n of e.childNodes) if (n.nodeType === 3 && /\S/.test(n.data)) { why.push("text"); break; }
     if (!bg) why.push("colour");
-    // (A fill is ours, an image over the page's colour.)
-    if (cs.backgroundImage !== "none" && !e.hasAttribute("data-haint-fill")) why.push("bg-image");
+    // BG (QA on 1.81.36): a fill is ours, an image over the page's colour, and it hides the page's own
+    // image (the cascade: ours is !important), so from the second pass on a box with its own image looked
+    // as if it had none. Read with our fill off for a moment (the same task: no frame), so the page's own
+    // image is named at every pass, and such a box keeps it (fineVisit gives it no fill).
+    let img = cs.backgroundImage;
+    if (img !== "none" && e.hasAttribute("data-haint-fill")) {
+      const v = e.getAttribute("data-haint-fill");
+      e.removeAttribute("data-haint-fill");
+      img = getComputedStyle(e).backgroundImage;
+      e.setAttribute("data-haint-fill", v);
+    }
+    if (img !== "none") why.push("bg-image");
     if (cs.boxShadow !== "none") why.push("shadow");
     for (const s of ["Top", "Right", "Bottom", "Left"]) {
       const st = cs["border" + s + "Style"], col = rgbaOf(cs["border" + s + "Color"]);
@@ -608,7 +618,7 @@
         + [...fineMenuZ].map((z) => `\nhtml[data-haint-look] [data-haint-fmenu="${z}"] { position: relative !important; z-index: ${z} !important; }`).join("")
         + fineColours.map((cc, j) => {
           const c = fineColour(cc, look);
-          return `\n${h}[data-haint-fill="${j}"], ${h} [data-haint-fill="${j}"]:not([data-haint-fine] *) { background-image: linear-gradient(${c}, ${c}) !important; }`
+          return `\n${h}[data-haint-fill="${j}"], ${h} [data-haint-fill="${j}"]:not([data-haint-fine] *) { background-image: linear-gradient(${c}, ${c}) !important; background-size: auto !important; background-position: 0 0 !important; background-repeat: repeat !important; background-origin: padding-box !important; }`
             + ["s", "a"].map((cut) => `\n${h} [data-haint-fine="${j}${cut}"]:not([data-haint-fine] *) { filter: url(#haint-f-${look}-${j}${cut}) !important; }`).join("");
         }).join("");
     }).join("\n");
