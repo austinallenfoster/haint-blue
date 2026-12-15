@@ -247,7 +247,14 @@ SNAP_PART_FILE = re.compile(r"-snap[0-9]+\.json$")
 
 def keep_home_snap(body):
     kind, text = body.get("kind"), body.get("text")
-    if kind not in SNAP_KINDS or not isinstance(text, str) or not 0 < len(text) <= 40000:
+    if kind not in SNAP_KINDS:
+        refuse_post("/api/home-snap", "kind " + re.sub(r"[^ -~]", "?", str(kind))[:20] + " isn't one of " + ", ".join(SNAP_KINDS))
+        return {"ok": False}
+    if not isinstance(text, str):
+        refuse_post("/api/home-snap", f"({kind}) the text isn't a string")
+        return {"ok": False}
+    if not 0 < len(text) <= 40000:
+        refuse_post("/api/home-snap", f"({kind}) {len(text)} characters, not 1 to 40000")
         return {"ok": False}
     text = re.sub(r'[^\x20-\x7e\n]|["\\]', "'", text)
     HOME_SNAPS[kind] = time.strftime("%H:%M:%S ") + text
@@ -1672,6 +1679,16 @@ def post_limit(path):
     return POST_LIMITS.get(path, POST_LIMIT)
 
 
+def refuse_post(path, why):
+    """One journal line for a POST refused before its route ran (1.81.36: bg.js hides a 400, so the
+    journal is where a refused snapshot shows). Printable ASCII only; the route is one of ours or cut."""
+    if path == "/api/home-snap":
+        print(f"carrel-panel: look add-on: Docs' home page snapshot refused: {why}", file=sys.stderr, flush=True)
+    else:
+        route = re.sub(r"[^ -~]", "?", path)[:60]
+        print(f"carrel-panel: refused POST {route}: {why}", file=sys.stderr, flush=True)
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "carrel"
 
@@ -1771,11 +1788,14 @@ class Handler(BaseHTTPRequestHandler):
         try:
             length = max(0, int(self.headers.get("Content-Length") or 0))
             if length > post_limit(path):      # checked before reading: a cut body is bad JSON, a silent 400
+                refuse_post(path, f"a body of {length} bytes is over its {post_limit(path)}-byte limit")
                 return self.send(413, {"error": "too large"})
             body = json.loads(self.rfile.read(length) or b"{}")
             if not isinstance(body, dict):
                 raise ValueError
         except ValueError:
+            if path == "/api/home-snap":
+                refuse_post(path, "the body isn't a JSON object (or its length can't be read)")
             return self.send(400, {"error": "bad request"})
         ssid = str(body.get("ssid", ""))
         if path == "/api/connect":
