@@ -584,7 +584,10 @@ def check_boxes(r):
     px = r["col_px"]
     check(all(max(abs(a - b) for a, b in zip(px[0], p)) <= 2 for p in px[1:]),
           f"BG: and covers its box, corners and middle the same colour ({px})")
-
+    check(r["a"][0] is None, f"BH: a z-index pop-up with a pointer-events none scrim over it (painted between it and its row) is not kept whole ({r['a']})")
+    check(r["b"][0] is not None, f"BH: the control, no scrim, stays whole ({r['b']})")
+    check(r["c"][0] is not None and r["c_after"] is None,
+          f"BH: a pop-up outside the window is not kept for good unchecked: once in the window, with a cover over it, the row is split ({r['c']} -> {r['c_after']})")
 
 
 class Docs(http.server.BaseHTTPRequestHandler):

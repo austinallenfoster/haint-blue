@@ -437,7 +437,7 @@
           }
           out.split.push([e, { bg, why, ps, bare: why.length > 0, area: area / vw, pos, z: cs.zIndex, esc: looseEsc, tried: tried ? fineTry.get(e) : null }]);
         }
-        if (bg && bg[3] > 0) out.fill.push([e, over(bg, under)]);
+        if (bg && bg[3] > 0 && !why.includes("bg-image")) out.fill.push([e, over(bg, under)]);
       }
       if ((pos === "fixed" || pos === "sticky") && z === "auto") out.lift.push([e, out.fine.length]);
       if (pos === "fixed" || pos === "sticky") out.bars.push([e, z === "auto" ? 0 : parseInt(z) || 0, z === "auto"]);
@@ -452,7 +452,7 @@
   // (measured this pass) or "no" (moved or restacked before; a fixed one; a negative z-index).
   function fineTried(e, escs) {
     const t = fineTry.get(e);
-    if (t && t.esc.length === escs.length && t.esc.every((x, i) => x === escs[i][0])) return t.ok ? "ok" : "no";
+    if (t && t.esc.length === escs.length && t.esc.every((x, i) => x === escs[i][0])) return t.ok ? (t.unseen ? "try" : "ok") : "no";
     let why = escs.length > 12 ? "many" : "";
     for (const [x, b] of escs) {
       if (why) break;
@@ -468,7 +468,7 @@
   // z-index (as it scrolls), or anything outside painted between it and the box here.
   function fineWhere(e, escs, before) {
     const r = e.getBoundingClientRect(), at = [];
-    let why = "";
+    let why = "", unseen = false;
     for (const [x, b] of escs) {
       const q = x.getBoundingClientRect();
       if (b & 1) at.push([x, [q.left - r.left, q.top - r.top, q.width, q.height]]);
@@ -479,8 +479,12 @@
         const s = bar.getBoundingClientRect();
         if (s.width && s.left < q.right && q.left < s.right) { why = "under " + fineName(bar); break; }
       }
-      const cx = q.left + q.width / 2, cy = q.top + q.height / 2;
-      if (why || !(cx >= 0 && cy >= 0 && cx < innerWidth && cy < innerHeight)) continue;
+      if (why) continue;
+      // BH (QA on 1.81.36): the part of it in the window (its centre was used, and one outside the
+      // window passed unchecked, then was kept for good); none in the window: not checked yet.
+      const x0 = Math.max(q.left, 0), x1 = Math.min(q.right, innerWidth), y0 = Math.max(q.top, 0), y1 = Math.min(q.bottom, innerHeight);
+      if (!(x1 > x0 && y1 > y0)) { unseen = true; continue; }
+      const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
       const list = document.elementsFromPoint(cx, cy);
       for (let i = list.findIndex((y) => x.contains(y)) + 1; i > 0 && i < list.length; i++) {
         const y = list[i];
@@ -488,7 +492,15 @@
         if (!e.contains(y)) { why = "over " + fineName(y); break; }
       }
     }
-    return { at, why };
+    return { at, why, unseen };
+  }
+  // A style that lets every box be hit (elementsFromPoint skips pointer-events: none, and a scrim or
+  // overlay painted between a pop-up and its box is just that), on while the tries are measured.
+  function fineHittable() {
+    const st = document.createElement("style");
+    st.textContent = "* { pointer-events: auto !important; }";
+    (document.head || document.documentElement).appendChild(st);
+    return st;
   }
   // A pass over root (body: the whole page; else a box whose parent was looked at). Boxes tried
   // whole are measured with none of root's parts in the way, then as parts: an escape that moved
@@ -509,8 +521,9 @@
         for (const [e, v] of fineMarks.menu) if (all || root.contains(e)) { e.removeAttribute("data-haint-fmenu"); offMenu.push([e, v]); }
         // (An exception while measuring puts the marks back before it goes on: left off, those
         // parts showed unlooked, white in Dark, until a later pass. QA, BI on 1.81.33.)
+        const hit = tries.some(([, escs]) => escs.some(([, b]) => b & 4)) ? fineHittable() : null;
         try { before = tries.map(([e, escs]) => fineWhere(e, escs, true)); }
-        finally { if (!before) { for (const e of off) e.setAttribute("data-haint-fine", fineMarks.fine.get(e)); for (const [e, v] of offMenu) e.setAttribute("data-haint-fmenu", v); } }
+        finally { if (hit) hit.remove(); if (!before) { for (const e of off) e.setAttribute("data-haint-fine", fineMarks.fine.get(e)); for (const [e, v] of offMenu) e.setAttribute("data-haint-fmenu", v); } }
       }
       fineApply(out, root);
       if (!tries.length) break;
@@ -522,7 +535,7 @@
           const k = before[i].at.findIndex(([, p], j) => p.some((v, n) => Math.abs(v - now[j][1][n]) > 0.5));
           if (k >= 0) why = "moved " + fineName(before[i].at[k][0]);
         }
-        fineTry.set(e, { esc: escs.map((x) => x[0]), ok: !why, why: why || "kept" });
+        fineTry.set(e, { esc: escs.map((x) => x[0]), ok: !why, why: why || "kept", unseen: !why && before[i].unseen });
         if (why) again = true;
       });
       if (!again) break;
