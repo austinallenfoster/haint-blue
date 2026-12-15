@@ -8,7 +8,7 @@ the per-item detail lives in its commits, and the previous version's block moves
 ## Versions
 
 - `main`: **1.66** (official, on R2 `latest/`). Customers update from 1.7.
-- `test/next`: **1.81.37** (add-on 2.32; CI: see the last line of this block): QA's version B on 1.81.36's reports
+- `test/next`: **1.81.37** (add-on 2.32; CI af0f879: all green but macapp, no runner (cancelled): Haint Blue 49673975073, Look 49673974818): QA's version B on 1.81.36's reports
   #26/#27: BQ menu snapshot names its element and stack, BL bubble row lifted (`data-haint-fmenu`), BJ idle whole
   pass only when something changed (no memoizing: a second cache would be a stale writer), BK html gate until
   b's first pass + unlooked boxes hidden (`fhide`), BG fills keep a box's own image and reset size/position,
