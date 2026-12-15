@@ -179,7 +179,7 @@ post-sign-in page to Docs; `noai-rules.json` blocks Docs' Gemini requests.
   flooded); class/style/hidden/open/aria-hidden/aria-selected changes outside a part re-look at the
   nearest box whose parent was looked at (`fineRecords`, before the frame), its parents only while
   what escapes changes; the whole page at the start, on resize, every 10 s only when idle. `fineRun`
-  alone owns the marks (`data-haint-fine/fill/fpse/flift`), `fineStyle` and those filters; a look
+  alone owns the marks (`data-haint-fine/fill/fpse/flift/fmenu/fhide`; the whole pass runs idle only when a change counter moved; an html gate holds a's filter until b's first pass), `fineStyle` and those filters; a look
   change only flips the per-look rules. "b" lines also name up to 12 split boxes with own paint
   (`hover docs b: split start|change …`: classes, position, z, size, why split, why own paint). After the
   first pass, `split flip|bare+|bare- n/30` lines name each box that goes whole → split (its try's

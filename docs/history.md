@@ -666,3 +666,9 @@ As STATUS had it: Docs' Gemini requests blocked from docs.google.com (`noai-rule
 - Renaming the `carrel` command.
 - `nomodeset` on both installer routes or neither (USB only now): open question for QA.
 - Austin can delete the leftover branches `test/installer` and `hold/addon-2.3` on GitHub. `look-dev` and `writer-dev` are scratch branches for test-only runs (see `tests/CLAUDE.md`).
+
+## 1.81.36 (report #24)
+- **1.81.36** (add-on 2.31, **not green: macapp got no runner**): report #24: /api/home-snap takes 48 KB
+  (other routes 16 KB, checked before reading), a journal line per refused snapshot, panel-post-test.py, home-look
+  stand-in on the real limits. CI 7f7898b: Haint Blue 49589377645 (all but macapp green; no runner twice), Look 49589377739.
+

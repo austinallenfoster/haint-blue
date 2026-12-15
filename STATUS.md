@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-15 (1.81.36). What's released, verified, open, waiting: current facts only.
+Updated 2026-12-15 (1.81.37). What's released, verified, open, waiting: current facts only.
 **Hard cap: 80 lines.** A version gets 3 lines here (what, CI run ids, what's left for Austin);
 the per-item detail lives in its commits, and the previous version's block moves to
 `docs/history.md` when the next one lands. Lasting lessons go in the right `CLAUDE.md`.
@@ -8,9 +8,13 @@ the per-item detail lives in its commits, and the previous version's block moves
 ## Versions
 
 - `main`: **1.66** (official, on R2 `latest/`). Customers update from 1.7.
-- `test/next`: **1.81.36** (add-on 2.31, **not green: macapp got no runner**): report #24: /api/home-snap takes 48 KB
-  (other routes 16 KB, checked before reading), a journal line per refused snapshot, panel-post-test.py, home-look
-  stand-in on the real limits. CI 7f7898b: Haint Blue 49589377645 (all but macapp green; no runner twice), Look 49589377739.
+- `test/next`: **1.81.37** (add-on 2.32; CI: see the last line of this block): QA's version B on 1.81.36's reports
+  #26/#27: BQ menu snapshot names its element and stack, BL bubble row lifted (`data-haint-fmenu`), BJ idle whole
+  pass only when something changed (no memoizing: a second cache would be a stale writer), BK html gate until
+  b's first pass + unlooked boxes hidden (`fhide`), BG fills keep a box's own image and reset size/position,
+  BH restack sees pointer-events:none and unseen pop-ups, BM logs only. Own commits; stand-in `/u/3/ /u/4/ /u/5/`.
+  Only the 11" shows: BM on real Docs, whether BK is the 0.5 s flash, BJ's real idle triggers. macapp: no runner.
+- 1.81.36 (report #24: snapshot 48 KB, panel-post-test): `docs/history.md`.
 - 1.81.35, 1.81.34, 1.81.33 (H-D: "b" first cut): `docs/history.md`.
 - Stay on 1.81.x until 2.0; Austin decides when `main` gets it.
 
@@ -29,14 +33,10 @@ the per-item detail lives in its commits, and the previous version's block moves
 
 0. **R2 stays free (10 GB):** `tools/r2-prune.sh` keeps this build, newest final (1.66), `latest/`.
    Older .dmgs say "out of date". `ops/r2-prune` reruns it only with Austin's yes.
-1. **Next: macapp green on 7f7898b (rerun it when runners are back), then Austin runs the snapshot on the 11"
-   (1.81.36), then version B.** 11" steps: update + Restart; `echo b | sudo tee /var/lib/carrel/hover-test`; Dark:
-   Docs' home page, 5 s untouched; pointer 2 s on a row in a group of 4+; its ⋮, menu open 2 s, Esc;
-   `sudo journalctl -b -u carrel-panel -o cat | grep 'home page snapshot'`: three lines (rest, hover, menu) with
-   "kept:" and rows' depth a number; any "snapshot refused: ..." names why (too big, kind, not JSON): tell QA.
-   Report a problem; Send; `sudo rm /var/lib/carrel/hover-test`. A report + its 3 snapshot reports = 4 of the
-   service's 10 a day. Read with `gh api` (that repo read-only); #24 closes when he confirms.
-   Then version B: QA's block on 1.81.33 (B0 stand-in from the snapshot, BK, BL, BM, BJ, BG, BH).
+1. **Next: Austin runs 1.81.37 on the 11" (update + Restart; `echo b | sudo tee /var/lib/carrel/hover-test`; Docs' home
+   page, Dark, 5 s untouched; hover 4+ rows; a ⋮ menu down and up, Esc; `sudo journalctl -b -u carrel-panel -o cat |
+   grep 'home page snapshot'`; Report a problem; Send; `sudo rm` the file) and relays it to QA; a report + 3 snapshots
+   = 4 of 10 a day; read with `gh api`; #24 closes when he confirms. macapp green when a runner is back.**
 2. **V (white from another origin into a document): QA's call, nothing built.** Real clicks show
    no white; Google's post-sign-in redirects (no user activation) remain. Evidence: `docs/history.md`
    (1.81.31 block) and `assets/paper-ext/CLAUDE.md`.

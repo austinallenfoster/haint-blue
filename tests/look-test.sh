@@ -990,8 +990,8 @@ setTimeout(() => {
   setTimeout(() => {
     row.style.height = "40px"; list.classList.remove("a");
     setTimeout(() => {
-      const got = lines.slice(at).filter((l) => / split (flip|bare[+-]) /.test(l)).map((l) => l.replace(/^hover docs b: split /, "").replace(/ static z\S+ [\d.]+% /, " "));
-      document.getElementById("out").textContent = "FLIP start=" + lines.slice(0, at).filter((l) => / split (flip|bare)/.test(l)).length + " " + got.join(" ; ");
+      const got = lines.slice(at).filter((l) => / split (flip|bare[+-]) /.test(l) && !/\/30 look \|/.test(l)).map((l) => l.replace(/^hover docs b: split /, "").replace(/ static z\S+ [\d.]+% /, " "));
+      document.getElementById("out").textContent = "FLIP start=" + lines.slice(0, at).filter((l) => / split (flip|bare)/.test(l) && !/\/30 look \|/.test(l)).length + " " + got.join(" ; ");
     }, 300);
   }, 300);
 }, 3000);</script></body></html>
