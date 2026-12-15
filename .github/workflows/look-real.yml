@@ -4,7 +4,8 @@ on:
     branches: ["test/**"]
     paths: ["assets/paper-ext/**", "tests/look-real.py", "tests/look-tabs.py", "tests/look-film.py", "tests/addon-update-e2e.py", "tests/docs-open-test.py", "tests/home-look-test.py",
             "package/usr/lib/carrel/bin/carrel-addon-ready", ".github/workflows/look-real.yml",
-            "package/usr/lib/carrel/panel.html", "package/usr/lib/carrel/bin/carrel-panel-window", "tests/panel-draft-test.py"]
+            "package/usr/lib/carrel/panel.html", "package/usr/lib/carrel/bin/carrel-panel-window", "tests/panel-draft-test.py",
+            "package/usr/lib/carrel/panel-server.py", "tests/panel-post-test.py"]
   workflow_dispatch:
 permissions:
   contents: write

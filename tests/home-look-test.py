@@ -26,8 +26,16 @@ import http.server, json, os, shutil, ssl, subprocess, sys, tempfile, threading,
 from pathlib import Path
 from PIL import Image, ImageChops
 from playwright.sync_api import sync_playwright
+import importlib.machinery, importlib.util
 
 ROOT = Path(__file__).resolve().parent.parent
+# The real panel's limits and snapshot rules for the stand-in (1.81.36, report #24: a stand-in with no
+# cap let a 16 KB limit through CI): its POST limits per route and keep_home_snap, from panel-server.py.
+_state_dir = Path(tempfile.mkdtemp())
+os.environ["CARREL_LIB_DIR"] = os.environ["CARREL_STATE_DIR"] = str(_state_dir)
+panel = importlib.util.module_from_spec(importlib.util.spec_from_loader(
+    "panel_server", importlib.machinery.SourceFileLoader("panel_server", str(ROOT / "package/usr/lib/carrel/panel-server.py"))))
+panel.__spec__.loader.exec_module(panel)
 OUT = Path(sys.argv[1] if len(sys.argv) > 1 else "home-look"); OUT.mkdir(parents=True, exist_ok=True)
 PANEL_PORT, W, H = 8099, 1100, 800
 HOME = "https://docs.google.com/document/u/0/"
@@ -35,6 +43,7 @@ LEVEL, SHARE = 8, 0.0005                # at most SHARE of the pixels differ by 
 state = {"look": "paper", "focus": False, "tour": "seen", "hover": "a", "hoverSet": True}
 hover_lines = []
 snaps = []                              # (kind, text) as the panel got them (QA on 1.81.33, A1)
+refused = []                            # (route, why) the stand-in refused by the real panel's rules
 fails = []
 
 
@@ -56,17 +65,23 @@ class Panel(http.server.BaseHTTPRequestHandler):
         self.answer({**state, "stamp": stamp(), "addon": "0"})
 
     def do_POST(self):
-        body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        path, n = urllib.parse.urlparse(self.path).path, int(self.headers.get("Content-Length") or 0)
+        if n > panel.post_limit(path):  # the real panel's limit for the route, checked before reading
+            refused.append((path, f"{n} bytes over {panel.post_limit(path)}"))
+            return self.answer({"error": "too large"}, 413)
+        body = self.rfile.read(n)
         try:
             d = json.loads(body or b"{}")
             if d.get("event") == "hover": hover_lines.append(d.get("line"))
-            if self.path == "/api/home-snap": snaps.append((d.get("kind"), d.get("text") or ""))
-        except ValueError: pass
+            if path == "/api/home-snap":    # the real panel's rules: kind, size, type
+                if panel.keep_home_snap(d).get("ok"): snaps.append((d.get("kind"), d.get("text") or ""))
+                else: refused.append((path, "keep_home_snap refused it"))
+        except ValueError: refused.append((path, "not JSON"))
         self.answer({"ok": True})
 
-    def answer(self, d):
+    def answer(self, d, code=200):
         b = json.dumps(d).encode()
-        self.send_response(200); self.send_header("Content-Type", "application/json")
+        self.send_response(code); self.send_header("Content-Type", "application/json")
         try:
             self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
         except OSError: pass
@@ -353,6 +368,7 @@ def check_snaps(sn):
     for kind, t in sn.items(): (OUT / f"snapshot-{kind}.txt").write_text(t)
     for kind, t in sorted(sn.items()): print(f"  snapshot {kind}: {len(t)} characters\n    " + "\n    ".join(t.split("\n")[:8]), flush=True)
     check(sorted(sn) == ["hover", "menu", "rest"], f"6. the snapshot's three moments reach the panel by themselves (QA on 1.81.33, A1) ({sorted(sn)})")
+    check(not refused, f"6. none was refused by the real panel's limits and rules (1.81.36, report #24) ({refused[:3]})")
     for kind, t in sn.items():
         lines = t.split("\n")
         n = next((int(l.split()[0]) for l in lines[:12] if l.endswith(" ms") and " elements, " in l), 10**6)
