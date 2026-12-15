@@ -201,9 +201,9 @@ def menu_page():
 body {{ margin: 0; font: 14px Arial, sans-serif; color: #3c4043; background: #fff; }}
 .gb_Za {{ position: fixed; top: 0; left: 0; right: 0; height: 64px; background: #fff; z-index: 986; box-shadow: 0 1px 2px rgba(60,64,67,.3); }}
 .docs-homescreen-itemholder-content {{ padding-top: 64px; }}
-.docs-homescreen-list-container {{ width: 900px; margin: 0 auto; }}
+.docs-homescreen-list-container {{ width: 900px; margin: 0 0 0 60px; }}
 .docs-homescreen-item-section {{ display: block; }}
-h3 {{ width: 900px; margin: 24px auto 8px; font-weight: 500; }}
+h3 {{ width: 900px; margin: 24px 0 8px 60px; font-weight: 500; }}
 .docs-homescreen-list-item {{ display: flex; align-items: center; width: 900px; height: 50px; background: #fff; }}
 .docs-homescreen-list-item:hover {{ background: color-mix(in srgb, #ffffff 88%, #1a73e8 12%); }}
 .list-item-cells {{ flex: 1; padding-left: 16px; }}
@@ -295,8 +295,11 @@ def run_menu(ctx, look="dark"):
     page.wait_for_function("(document.querySelector('.haint-hover-tag') || {}).textContent === 'Hover test: b'", timeout=20000)
     settle(page, look)
     page.wait_for_timeout(2500)
-    open_menu(page, 8, 700)             # the last row of the upper list near the window's foot: opens upward, as in #26
+    open_menu(page, 20, 700)            # a row near the window's foot: opens upward, as in #26
     out = {"snaps": snaps[k:], "page": page}
+    page.keyboard.press("Escape"); page.mouse.click(W - 40, 300); page.wait_for_timeout(500)
+    menu_way(page, 1, 150, "down", look)    # a row near the top: over the later rows (QA's BL: painted under them)
+    menu_way(page, 20, 700, "up", look)      # a row near the foot: over earlier ones
     return out
 
 
@@ -318,6 +321,61 @@ def check_menu_snap(sn):
     at = {l.split(":")[0]: l for l in lines if l.startswith("at ")}
     check(sorted(at) == ["at bottom left", "at bottom right", "at centre", "at top left", "at top right"] and "nothing" not in at.get("at centre", "nothing"),
           f"BQ: what is at the bubble's centre and four corners ({[l[:60] for l in at.values()][:2]})")
+
+
+# BL (QA on 1.81.36, #26/#27): a bubble in a filtered row paints under every later row unless the row is
+# lifted to the bubble's own z-index. Both ways: down over later rows, up over earlier ones.
+BUBBLE_HITS = """() => {
+  const b = [...document.querySelectorAll('.jfk-bubble')].find((x) => x.closest('.docs-homescreen-list-item') && getComputedStyle(x).display !== 'none');
+  if (!b) return null;
+  const r = b.getBoundingClientRect(), row = b.closest('.docs-homescreen-list-item');
+  const at = [[0.5, 0.5], [0, 0], [1, 0], [0, 1], [1, 1]].map(([u, v]) => {
+    const x = r.left + Math.min(Math.max(r.width * u, 3), r.width - 3), y = r.top + Math.min(Math.max(r.height * v, 3), r.height - 3);
+    const h = document.elementFromPoint(x, y);
+    return !!h && b.contains(h);
+  });
+  const cs = getComputedStyle(row);
+  return { way: b.getAttribute('data-way'), at, bg: cs.backgroundColor, filter: cs.filter, z: cs.zIndex, pos: cs.position,
+           marked: document.querySelectorAll('[data-haint-fmenu]').length, rowMarked: row.getAttribute('data-haint-fmenu'),
+           bz: getComputedStyle(b).zIndex, rect: [r.left, r.top, r.right, r.bottom] };
+}"""
+# What is painted at the centre of every row (not under the bubble): its paint order against the others.
+ROW_ORDER = """(skip) => [...document.querySelectorAll('.docs-homescreen-list-item')].map((r, i) => {
+  const q = r.getBoundingClientRect(), x = q.left + 40, y = q.top + q.height / 2;
+  if (!skip || y < 70 || y >= innerHeight || (x >= skip[0] && x <= skip[2] && y >= skip[1] && y <= skip[3])) return null;
+  const h = document.elementFromPoint(x, y);
+  return h ? (h.closest('.docs-homescreen-list-item') === r ? 'own' : 'other:' + h.className) : 'nothing';
+})"""
+
+
+def menu_way(page, i, at, want, look):
+    """Open row i's ⋮ with the row at y=at: the bubble opens `want`, whole, over the rows it covers."""
+    page.mouse.move(W - 5, 140); page.wait_for_timeout(300)
+    page.evaluate(OVERFLOW, [i, at]); page.wait_for_timeout(400)
+    before = page.evaluate(ROW_ORDER, [0, 0, 0, 0])      # (the window as the menu will find it)
+    open_menu(page, i, at)
+    h = page.evaluate(BUBBLE_HITS)
+    check(h is not None and h["way"] == want, f"BL {look}, {want}: Docs' bubble opens {want} ({h and h['way']})")
+    if not h: return
+    check(all(h["at"]), f"BL {look}, {want}: the bubble's centre and four corners are the bubble's, not a row's ({h['at']})")
+    check(h["bg"].startswith("color(") and "haint-f-" in h["filter"],
+          f"BL {look}, {want}: the hovered row keeps its hover colour (bg-other) and its filter ({h['bg'][:30]}, {h['filter'][:24]})")
+    check(h["marked"] == 1 and h["rowMarked"] == h["bz"] == "1201" and h["z"] == "1201" and h["pos"] == "relative",
+          f"BL {look}, {want}: only the hovered row is lifted, to the bubble's z-index ({h['marked']} marked, {h['rowMarked']}, z {h['z']} {h['pos']})")
+    now = page.evaluate(ROW_ORDER, h["rect"])
+    check(all(n == "own" for n in now if n), f"BL {look}, {want}: every row not under the bubble still paints its own point ({[n for n in now if n != 'own' and n][:3]})")
+    page.keyboard.press("Escape"); page.wait_for_timeout(500)
+    g = page.evaluate("[document.querySelectorAll('[data-haint-fmenu]').length, getComputedStyle(document.querySelectorAll('.docs-homescreen-list-item')[%d]).position]" % i)
+    check(g == [0, "static"], f"BL {look}, {want}: Esc hides the bubble and the lift goes ({g})")
+    after = page.evaluate(ROW_ORDER, [0, 0, 0, 0])
+    check(after == before, f"BL {look}, {want}: with the bubble gone the rows paint as they did before")
+    # An outside click removes it (Docs does either).
+    open_menu(page, i, at)
+    check(page.evaluate("document.querySelectorAll('[data-haint-fmenu]').length") == 1, f"BL {look}, {want}: opened again, lifted again")
+    page.mouse.click(W - 40, 300); page.wait_for_timeout(500)
+    g = page.evaluate("""[document.querySelectorAll('[data-haint-fmenu]').length,
+      [...document.querySelectorAll('.jfk-bubble')].filter((x) => x.closest('.docs-homescreen-list-item') && getComputedStyle(x).display !== 'none').length]""")
+    check(g == [0, 0], f"BL {look}, {want}: an outside click removes the bubble and the lift ({g})")
 
 
 class Docs(http.server.BaseHTTPRequestHandler):

@@ -278,7 +278,8 @@
   const FINE_ATTRS = ["class", "style", "hidden", "open", "aria-hidden", "aria-selected"];
   const fineStyle = document.createElement("style");
   const fineColours = [], fineIndex = new Map();
-  const fineMarks = { fine: new Map(), fill: new Map(), pse: new Map(), lift: new Set() };
+  const fineMarks = { fine: new Map(), fill: new Map(), pse: new Map(), lift: new Set(), menu: new Map() };
+  const fineMenuZ = new Set(), FINE_BUBBLE = ".jfk-bubble";
   // Each box as last looked at (what its children were looked at with, what escapes it); the split
   // boxes (their colour and why: hover, diagnostics); the small boxes tried whole (escapes, kept or not).
   const fineSeen = new WeakMap(), fineSplit = new Map();
@@ -357,8 +358,9 @@
     if (FINE_SKIP.test(e.tagName)) return NONE;
     const cs = getComputedStyle(e);
     if (cs.display === "none") return NONE;
-    const pos = cs.position, isBox = cs.display !== "contents";
-    const z = e.hasAttribute("data-haint-flift") ? "auto" : cs.zIndex;           // (not our lift)
+    const mine = e.hasAttribute("data-haint-fmenu");                              // (our menu lift: a static box with no z-index)
+    const pos = mine ? "static" : cs.position, isBox = cs.display !== "contents";
+    const z = mine || e.hasAttribute("data-haint-flift") ? "auto" : cs.zIndex;   // (not our lift)
     const cbFix = fineCbFix(cs);
     const cbAbs = pos !== "static" || cbFix;
     const zSet = z !== "auto" && (pos !== "static" || flexParent);
@@ -367,7 +369,7 @@
       || /opacity/.test(cs.willChange);
     const bg = isBox ? fineBg(e, cs) : [0, 0, 0, 0];
     const kidUnder = bg && bg[3] > 0 ? over(bg, under) : under;
-    const start = [out.fine.length, out.fill.length, out.lift.length, out.pse.length, out.split.length, out.trials.length];
+    const start = [out.fine.length, out.fill.length, out.lift.length, out.pse.length, out.split.length, out.trials.length, out.menu.length];
     const flexKids = /flex|grid/.test(cs.display);
     let flags = 0, esc = NO_ESC;
     if (!FINE_LEAF.test(e.tagName)) for (const c of e.children) {
@@ -394,8 +396,17 @@
       }
       if (whole) {
         out.fine.length = out.flow.length = start[0]; out.fill.length = start[1]; out.lift.length = start[2];
-        out.pse.length = start[3]; out.split.length = start[4]; out.trials.length = start[5];
+        out.pse.length = start[3]; out.split.length = start[4]; out.trials.length = start[5]; out.menu.length = start[6];
         out.fine.push([e, under, /fixed|absolute|sticky/.test(pos) || pse ? "a" : "s"]);
+        // BL (QA on 1.81.36, #26/#27): a whole box is a stacking context (its filter), so a menu bubble in
+        // it (absolute, z-index 1201, placed by Docs) paints under every later box of its own kind. A static
+        // box with no z-index that holds one lifts to the bubble's z-index: the order against the header
+        // and Docs' other layers stays what Docs gave the bubble. Written by fineApply (fineRun) only.
+        if (pos === "static" && z === "auto") {
+          let mz = 0;
+          for (const [x, b] of escs) if ((b & 4) && x.matches(FINE_BUBBLE)) mz = Math.max(mz, Math.min(2147483000, parseInt(getComputedStyle(x).zIndex) || 0));
+          if (mz > 0) out.menu.push([e, mz]);
+        }
         out.flow.push(pos === "static" && !ctx);
         if (tried) out.trials.push([e, escs, tried]);
       } else {
@@ -468,18 +479,19 @@
     const all = root === document.body;
     let up = 0;
     for (let round = 0; round < 4; round++) {
-      const out = { fine: [], flow: [], fill: [], pse: [], lift: [], split: [], trials: [], bars: [] };
+      const out = { fine: [], flow: [], fill: [], pse: [], lift: [], split: [], trials: [], bars: [], menu: [] };
       up = fineWalk(root, out);
       fineBars = all ? out.bars : fineBars.filter(([b]) => b.isConnected && !root.contains(b)).concat(out.bars);
       const tries = out.trials.filter((t) => t[2] === "try");
       let before = null;
       if (tries.length) {
-        const off = [];
+        const off = [], offMenu = [];
         for (const e of fineMarks.fine.keys()) if (all || root.contains(e)) { e.removeAttribute("data-haint-fine"); off.push(e); }
+        for (const [e, v] of fineMarks.menu) if (all || root.contains(e)) { e.removeAttribute("data-haint-fmenu"); offMenu.push([e, v]); }
         // (An exception while measuring puts the marks back before it goes on: left off, those
         // parts showed unlooked, white in Dark, until a later pass. QA, BI on 1.81.33.)
         try { before = tries.map(([e, escs]) => fineWhere(e, escs, true)); }
-        finally { if (!before) for (const e of off) e.setAttribute("data-haint-fine", fineMarks.fine.get(e)); }
+        finally { if (!before) { for (const e of off) e.setAttribute("data-haint-fine", fineMarks.fine.get(e)); for (const [e, v] of offMenu) e.setAttribute("data-haint-fmenu", v); } }
       }
       fineApply(out, root);
       if (!tries.length) break;
@@ -527,8 +539,10 @@
       fine: new Map(out.fine.map(([e, u, cut]) => [e, fineIdx(u) + cut])),
       fill: new Map(out.fill.map(([e, c]) => [e, fineIdx(c)])),
       pse: new Map(out.pse),
+      menu: new Map(out.menu.map(([e, z]) => [e, String(z)])),
     };
-    for (const [k, attr] of [["fine", "data-haint-fine"], ["fill", "data-haint-fill"], ["pse", "data-haint-fpse"]]) {
+    for (const z of want.menu.values()) if (!fineMenuZ.has(z)) { fineMenuZ.add(z); fineRules(); }
+    for (const [k, attr] of [["fine", "data-haint-fine"], ["fill", "data-haint-fill"], ["pse", "data-haint-fpse"], ["menu", "data-haint-fmenu"]]) {
       const have = fineMarks[k], now = want[k];
       for (const e of [...have.keys()]) if (!now.has(e) && inRoot(e)) { e.removeAttribute(attr); have.delete(e); }
       for (const [e, v] of now) { if (e.getAttribute(attr) !== v) e.setAttribute(attr, v); have.set(e, v); }
@@ -581,6 +595,7 @@
     fineStyle.textContent = ["paper", "dark"].map((look) => {
       const h = `html[data-haint-look="${look}"]`;
       return `${h} [data-haint-fpse*="b"]:not([data-haint-fine] *)::before, ${h} [data-haint-fpse*="a"]:not([data-haint-fine] *)::after { filter: url(#haint-f-${look}-pa) !important; }`
+        + [...fineMenuZ].map((z) => `\nhtml[data-haint-look] [data-haint-fmenu="${z}"] { position: relative !important; z-index: ${z} !important; }`).join("")
         + fineColours.map((cc, j) => {
           const c = fineColour(cc, look);
           return `\n${h}[data-haint-fill="${j}"], ${h} [data-haint-fill="${j}"]:not([data-haint-fine] *) { background-image: linear-gradient(${c}, ${c}) !important; }`
@@ -677,7 +692,7 @@
     if (p !== "absolute" && p !== "fixed") return true;
     for (let a = x.parentElement; a; a = a.parentElement) {
       const cs = getComputedStyle(a);
-      if (fineCbFix(cs) || (p === "absolute" && cs.position !== "static")) return true;
+      if (fineCbFix(cs) || (p === "absolute" && cs.position !== "static" && !a.hasAttribute("data-haint-fmenu"))) return true;
       if (a === part) return false;
     }
     return false;
@@ -691,6 +706,9 @@
       if (!t || !t.isConnected) continue;
       const part = t.closest("[data-haint-fine]");
       if (part) {
+        // (BL: a part holding a bubble is looked at again when anything in it changes, and one whose bubble
+        // is shown or hidden: the lift goes with the bubble, which Docs hides or removes on Esc or a click.)
+        if (!ts.includes(part) && (part.hasAttribute("data-haint-fmenu") || (rec.type === "attributes" && t.matches(FINE_BUBBLE)))) { ts.push(part); continue; }
         if (rec.type === "childList" && !ts.includes(part)) for (const n of rec.addedNodes) {
           if (n.nodeType === 1 && [n, ...n.querySelectorAll("*")].slice(0, 64).some((x) => !fineHeld(x, part))) { ts.push(part); break; }
         }
@@ -887,7 +905,7 @@
     if (im !== "none") f.push("img-" + (/url\(/.test(im) ? "url" : /gradient/.test(im) ? "gradient" : "other") + (e.hasAttribute("data-haint-fill") ? "(fill)" : ""));
     const r = e.getBoundingClientRect();
     f.push("@" + [r.left, r.top, r.width, r.height].map(Math.round).join(","));
-    const m = [["fine", "data-haint-fine"], ["fill", "data-haint-fill"], ["fpse", "data-haint-fpse"]]
+    const m = [["fine", "data-haint-fine"], ["fill", "data-haint-fill"], ["fpse", "data-haint-fpse"], ["fmenu", "data-haint-fmenu"]]
       .filter(([, a]) => e.hasAttribute(a)).map(([k, a]) => k + "=" + e.getAttribute(a).replace(/[^\w]/g, ""));
     if (e.hasAttribute("data-haint-flift")) m.push("lift");
     if (m.length) f.push("m:" + m.join(","));
