@@ -287,6 +287,15 @@
   let fineWatch = null, fineDue = new Set(), fineFrame = 0, fineWin = 0, fineSpent = 0;
   let fineDirty = true, fineLast = -1e9, fineInput = -1e9, fineIdle = 0;
   let fineStats = "", fineTimes = [], fineSaid = "", fineWhole = 0;
+  // BJ (QA on 1.81.36, #25): the idle whole pass ran about every 10 s on an untouched page (111-185 ms
+  // each, a 100-167 ms frame with it). It is for sizes that changed with nothing marked changed
+  // (pictures loading), so it runs only when something that can change them happened since the last
+  // whole pass: a counter, not a timer. fineMoved counts those (by kind, for the log); fineWholeAt is
+  // its value when the last whole pass finished.
+  let fineMoved = 0, fineWholeAt = 0, fineSkipped = 0, fineRan = 0, fineFirst = -1, fineFirstAt = 0, fineIdleLines = 0;
+  let fineMovedBy = {}, fineTimesW = [], fineTimesS = [], fineRoRan = false;
+  const fineScrolls = new WeakMap();
+  const fineBump = (kind) => { fineMoved++; fineMovedBy[kind] = (fineMovedBy[kind] || 0) + 1; };
   // A computed colour as [r, g, b, a] (0..255, alpha 0..1); null for one in another form (a colour
   // space): not given directly, its element is filtered whole when it can be.
   function rgbaOf(c) {
@@ -678,6 +687,11 @@
     const t = performance.now() - t0;
     fineSpent += t;
     if (fineTimes.length < 500) fineTimes.push(t);
+    if (r === body) {
+      if (fineTimesW.length < 200) fineTimesW.push(t);
+      if (fineFirst < 0) { fineFirst = t; fineFirstAt = performance.now(); }
+      fineWholeAt = fineMoved; fineMovedBy = {};
+    } else if (fineTimesS.length < 200) fineTimesS.push(t);
     let bare = 0;
     for (const s of fineSplit.values()) if (s.bare) bare++;
     const st = fineMarks.fine.size + " parts " + fineMarks.fill.size + " fills " + bare + " bare";
@@ -724,7 +738,7 @@
       }
       if (parent && t !== document.body) ts.push(t);
     }
-    if (ts.length) fineRoots(ts);
+    if (ts.length) { fineBump("change"); fineRoots(ts); }
   }
   // The pointer or focus moved (a: where it is, b: where it was): split boxes whose hover or
   // focus-within changed whose own colour changed are looked at again, before the frame.
@@ -765,7 +779,7 @@
     fineWatch = new MutationObserver((recs) => fineGuard("fineRecords", () => fineRecords(recs)));
     fineWatch.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: FINE_ATTRS });
     addEventListener("resize", () => {
-      fineDirty = true; fineTry = new WeakMap();
+      fineDirty = true; fineTry = new WeakMap(); fineBump("resize");
       fineDue.add(document.body);
       if (!fineFrame) fineFrame = requestAnimationFrame(fineFrameDone);
     });
@@ -776,7 +790,24 @@
     addEventListener("pointerout", (ev) => { if (!ev.relatedTarget) hov(null, ev.target); }, true);
     addEventListener("focusin", (ev) => hov(ev.target, ev.relatedTarget), true);
     addEventListener("focusout", (ev) => { if (!ev.relatedTarget) hov(null, ev.target); }, true);
-    setInterval(() => { if (performance.now() - fineLast >= 10000) fineIdleSoon(); }, 2000);
+    // What can change a size or a stacking decision without a change we look at: a picture or frame
+    // loading, a font, the page's own size, a scroll of half a window or more (the first callback of the
+    // size observer is the page's start, not a change).
+    // (A load event is never passed on to the window: DOM, "get the parent" of a document: the document it is.)
+    document.addEventListener("load", (ev) => { if (ev.target && ev.target.nodeType === 1) fineBump("load"); }, true);
+    if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener("loadingdone", () => fineBump("fonts"));
+    if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => { if (fineRoRan) fineBump("size"); fineRoRan = true; }).observe(document.documentElement);
+    addEventListener("scroll", (ev) => {
+      const t = ev.target, el = t && t.nodeType === 1 ? t : null, y = el ? el.scrollTop : scrollY, h = el ? el.clientHeight : innerHeight;
+      const was = el ? fineScrolls.get(el) : fineScrolls.get(document);
+      if (was === undefined) { fineScrolls.set(el || document, y); return; }
+      if (Math.abs(y - was) >= h / 2) { fineScrolls.set(el || document, y); fineBump("scroll"); }
+    }, { capture: true, passive: true });
+    setInterval(() => {
+      if (performance.now() - fineLast < 10000) return;
+      if (fineMoved === fineWholeAt) { fineSkipped++; fineLast = performance.now(); return; }
+      fineIdleSoon();
+    }, 2000);
     snapArm();
   }
   // The whole page every 10 s (sizes that changed with nothing marked changed: pictures loading),
@@ -788,7 +819,12 @@
       const quiet = performance.now() - fineInput;
       if (quiet < 1000) { fineIdle = setTimeout(() => { fineIdle = 0; fineIdleSoon(); }, 1010 - quiet); return; }
       fineIdle = 0;
+      if (fineMoved === fineWholeAt) { fineSkipped++; fineLast = performance.now(); return; }
+      const why = Object.entries(fineMovedBy).map(([k, n]) => k + " " + n).join(" "), since = (performance.now() - fineLast) / 1000;
       fineGuard("fineIdleSoon", () => fineTimed(document.body));
+      fineRan++;
+      if (fineIdleLines++ < 30) send({ q: "hover", line: ("hover docs b: idle whole ran " + Math.round(fineTimesW[fineTimesW.length - 1] || 0) + " ms | why " + (why || "-")
+        + " | " + since.toFixed(1) + " s since the last | ran " + fineRan + " skipped " + fineSkipped).slice(0, 250) });
     }, { timeout: 3000 }) || 1;
   }
   // The look's style for "b" (paint, each answer): the first pass, or the whole page after a resize.
@@ -813,6 +849,18 @@
     fineWhole = 0;
     return fineStats + " | passes " + t.length + (t.length ? " p50 " + Math.round(t[Math.floor(t.length / 2)]) + " max " + Math.round(t[t.length - 1]) : "")
       + " fallback whole " + whole;
+  }
+  // BJ's numbers for the hover lines: the first whole pass (its cost, and when "b" was in: ms since the
+  // page's navigation), whole and subtree passes since the last line, idle passes run and skipped.
+  function fineCost() {
+    const q = (a) => {
+      const b = a.slice().sort((x, y) => x - y);
+      return a.length + (a.length ? " p50 " + Math.round(b[Math.floor(b.length / 2)]) + " max " + Math.round(b[b.length - 1]) : "");
+    };
+    const text = "cost first " + (fineFirst < 0 ? "-" : Math.round(fineFirst) + " ms, b in at " + Math.round(fineFirstAt) + " ms") + " | whole " + q(fineTimesW)
+      + " | subtree " + q(fineTimesS) + " | idle ran " + fineRan + " skipped " + fineSkipped;
+    fineTimesW = []; fineTimesS = [];
+    return text;
   }
   // An element for the diagnostics: tag and class names only (never text or ids).
   function fineName(e) {
@@ -2017,6 +2065,7 @@
           + " | event " + (types.includes("event") ? stats(events) : "n/a")
           + " | loaf " + (types.includes("long-animation-frame") ? loafs.length + " style+layout " + Math.round(sl) + " ms script " + Math.round(sc) + " ms" : "n/a")
           + " | look " + lookKind()).slice(0, 250) });
+        if (hoverMode === "b" && fineWatch) send({ q: "hover", line: ("hover " + HOVER_PAGE + " b: " + fineCost()).slice(0, 250) });
       }
       frames = []; events = []; loafs = []; spanStart = t;
     }

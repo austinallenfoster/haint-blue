@@ -378,6 +378,55 @@ def menu_way(page, i, at, want, look):
     check(g == [0, 0], f"BL {look}, {want}: an outside click removes the bubble and the lift ({g})")
 
 
+# BJ (QA on 1.81.36, #25): an untouched page ran a whole pass about every 10 s (111-185 ms, a long frame each).
+# Now an idle whole pass runs only when something that can change a size happened since the last one
+# (a picture loading, a resize, a scroll of half a window, a change outside the parts), and the lines
+# say what ran and what was skipped.
+IMG_IN = """() => { const i = new Image(); i.width = 20; i.height = 26; i.alt = '';
+  i.src = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="20" height="26"><rect width="20" height="26" fill="#4285f4"/></svg>');
+  document.querySelector('.band .inner').appendChild(i); }"""
+
+
+def run_idle(ctx, look="dark"):
+    state.update(hover="b", look=look)
+    page = ctx.new_page()
+    page.set_viewport_size({"width": W, "height": H})
+    page.goto(HOME)
+    page.wait_for_function("(document.querySelector('.haint-hover-tag') || {}).textContent === 'Hover test: b'", timeout=20000)
+    settle(page, look)
+    page.wait_for_timeout(14000)               # (the stand-in's own pictures load after the first pass: one idle pass is right)
+    k = len(hover_lines)
+    page.wait_for_timeout(26000)               # untouched: no pointer, no scroll, no key
+    idle1 = [l for l in hover_lines[k:] if l and " idle whole ran " in l]
+    hover_rows(page, 6.5)                      # (a line is sent only while the pointer moves)
+    page.mouse.move(W - 5, 140); page.wait_for_timeout(1500)
+    before = [l for l in hover_lines[k:] if l and l.startswith("hover docs b:")]
+    page.evaluate(IMG_IN)                      # a picture loads: sizes may have changed with nothing marked
+    page.mouse.move(W - 5, 140)
+    end, idle2 = time.monotonic() + 18, []
+    while time.monotonic() < end and not idle2:
+        page.wait_for_timeout(500)
+        idle2 = [l for l in hover_lines[k:] if l and " idle whole ran " in l]
+    page.wait_for_timeout(13000)               # and nothing more once it has been looked at
+    idle3 = [l for l in hover_lines[k:] if l and " idle whole ran " in l]
+    page.close()
+    return {"idle1": idle1, "before": before, "idle2": idle2, "idle3": idle3}
+
+
+def check_idle(r):
+    check(not r["idle1"], f"BJ: an untouched page runs no idle whole pass in 26 s after its pictures loaded ({r['idle1'][:1]})")
+    raf = [l for l in r["before"] if " raf " in l]
+    cost = [l for l in r["before"] if " cost first " in l]
+    ran = int(cost[0].split(" idle ran ")[1].split()[0]) if cost else 99
+    check(cost and ran <= 1 and int(cost[0].split(" skipped ")[1].split()[0]) >= 2,
+          f"BJ: in 40 s the pictures' one idle pass ran and the rest were skipped (before: one every 10 s) ({cost[:1]})")
+    check(cost and " first " in cost[0] and " b in at " in cost[0] and " | whole " in cost[0] and " | subtree " in cost[0],
+          "   and the first pass's cost, when b was in, whole and subtree costs")
+    check(len(r["idle2"]) >= 1 and " why " in r["idle2"][0] and "load" in r["idle2"][0],
+          f"BJ: a picture loading brings one idle whole pass, saying why ({r['idle2'][:1]})")
+    check(len(r["idle3"]) == len(r["idle2"]) == 1, f"BJ: and then no more ({len(r['idle3'])} idle passes after the change)")
+
+
 class Docs(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         path = urllib.parse.urlparse(self.path).path
@@ -618,6 +667,7 @@ def main():
         sb, lb = run_mode(ctx, "b", shots, fb)
         mn = run_menu(ctx)
         mn["page"].close()
+        idle = run_idle(ctx)
         ctx.close()
     print("  a:", json.dumps(sa)); print("  b:", json.dumps(sb))
     check(sa["html"].startswith("url") and sa["parts"] == 0, f"a: one filter on html (control) ({sa['html']}, {sa['parts']} parts)")
@@ -650,6 +700,7 @@ def main():
     check_snaps(dict(sb["snaps"]))
     check_deep(dict(sb.get("deep", [])))
     check_menu_snap(dict(mn["snaps"]))
+    check_idle(idle)
     shutil.rmtree(tmp, ignore_errors=True)
     print("FAILED: " + "; ".join(fails) if fails else "all passed")
     sys.exit(1 if fails else 0)
