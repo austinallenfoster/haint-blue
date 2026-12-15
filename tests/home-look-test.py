@@ -181,6 +181,78 @@ document.addEventListener("click", (e) => {{
 </body></html>"""
 
 
+# QA on 1.81.36 (#26/#27, structure only): the home page's list as real Docs builds it. Rows are
+# div.docs-homescreen-list-item (flex, static, 900x50, white; our filter on every row), then the ⋮
+# (div.docs-homescreen-item-overflow, 36x36) and an absolute 0x0 div.docs-homescreen-dummyanchor, in
+# div.docs-homescreen-item-section (role=listbox) inside div.docs-homescreen-list-container, two of
+# them, in a tall item container. The ⋮'s click adds div.jfk-bubble.docsshared-menu-bubble (absolute,
+# z-index 1201, white, 242x172) as the last child of the HOVERED ROW, placed by measuring against its own
+# containing block (Docs' placement is right with the row's filter: the stand-in's is too), opening up
+# when there is no room below. Hidden bubbles of the same class sit in two dropdowns (display none).
+# The header is fixed at z-index 986. The hover colour is a colour() value (the snapshot's "bg-other").
+def menu_page():
+  def row(i):
+    return (f'<div class="docs-homescreen-list-item goog-control"><div class="list-item-cells"><span class="t">Draft {i}</span></div>'
+            f'<div class="docs-homescreen-item-overflow" role="button" aria-expanded="false" tabindex="0"></div>'
+            f'<div class="docs-homescreen-dummyanchor"></div></div>')
+  hidden = ('<div class="goog-menu-button"><div class="jfk-bubble docsshared-menu-bubble" style="display:none"><div class="jfk-bubble-content-id">'
+            '<div class="goog-menu goog-menu-vertical" role="menu"><div class="goog-menuitem">x</div></div></div></div></div>')
+  return f"""<!doctype html><html><head><title>Google Docs</title><style>
+body {{ margin: 0; font: 14px Arial, sans-serif; color: #3c4043; background: #fff; }}
+.gb_Za {{ position: fixed; top: 0; left: 0; right: 0; height: 64px; background: #fff; z-index: 986; box-shadow: 0 1px 2px rgba(60,64,67,.3); }}
+.docs-homescreen-itemholder-content {{ padding-top: 64px; }}
+.docs-homescreen-list-container {{ width: 900px; margin: 0 auto; }}
+.docs-homescreen-item-section {{ display: block; }}
+h3 {{ width: 900px; margin: 24px auto 8px; font-weight: 500; }}
+.docs-homescreen-list-item {{ display: flex; align-items: center; width: 900px; height: 50px; background: #fff; }}
+.docs-homescreen-list-item:hover {{ background: color-mix(in srgb, #ffffff 88%, #1a73e8 12%); }}
+.list-item-cells {{ flex: 1; padding-left: 16px; }}
+.docs-homescreen-item-overflow {{ width: 36px; height: 36px; border-radius: 50%; background: #e8eaed; margin-right: 8px; }}
+.docs-homescreen-dummyanchor {{ position: absolute; width: 0; height: 0; }}
+.jfk-bubble {{ position: absolute; z-index: 1201; width: 242px; height: 172px; background: #fff; box-shadow: 0 2px 8px rgba(60,64,67,.45); }}
+.jfk-bubble .goog-menu {{ position: relative; z-index: 1003; background: #fff; }}
+.jfk-bubble .goog-menuitem {{ height: 40px; line-height: 40px; padding-left: 16px; }}
+.jfk-bubble-arrow {{ position: absolute; bottom: -8px; left: 114px; width: 12px; height: 12px; background: #fff; }}
+</style></head><body>
+<div class="gb_Za gb_Xb"></div>
+<div class="docs-homescreen-itemholder-content"><div class="docs-homescreen-item-container">
+<div class="docs-homescreen-list-container"><div class="docs-homescreen-item-section" role="listbox">{"".join(row(i) for i in range(9))}</div></div>
+<h3>Earlier</h3>
+<div class="docs-homescreen-list-container"><div class="docs-homescreen-item-section" role="listbox">{"".join(row(i) for i in range(9, 47))}</div></div>
+</div></div>
+{hidden}{hidden}
+<script>
+let bubble = null;
+function closeBubble(how) {{
+  if (!bubble) return;
+  if (how === "hide") bubble.style.display = "none"; else bubble.remove();
+  bubble.parentElement && bubble.parentElement.querySelector(".docs-homescreen-item-overflow").setAttribute("aria-expanded", "false");
+  bubble = null;
+}}
+document.addEventListener("click", (e) => {{
+  const o = e.target.closest(".docs-homescreen-item-overflow");
+  if (bubble && !bubble.contains(e.target)) closeBubble("remove");
+  if (!o) return;
+  const row = o.closest(".docs-homescreen-list-item");
+  bubble = document.createElement("div");
+  bubble.className = "jfk-bubble docsshared-menu-bubble";
+  bubble.innerHTML = '<div class="jfk-bubble-content-id"><div class="goog-menu goog-menu-vertical docs-homescreen-iconmenu" role="menu">'
+    + '<div class="goog-menuitem">a</div><div class="goog-menuitem">b</div><div class="goog-menuitem">c</div>'
+    + '<div class="goog-menuitem goog-option"><span class="goog-option-selected"></span>d</div></div></div>'
+    + '<div class="jfk-bubble-arrow-id jfk-bubble-arrow jfk-bubble-arrowdown"></div>';
+  row.appendChild(bubble);
+  o.setAttribute("aria-expanded", "true");
+  // Placement against whatever the bubble's containing block is (the row, once it is filtered).
+  bubble.style.left = "0px"; bubble.style.top = "0px";
+  const b0 = bubble.getBoundingClientRect(), r = o.getBoundingClientRect(), up = r.bottom + 190 > innerHeight;
+  bubble.style.left = (r.left + r.width / 2 - 121 - b0.left) + "px";
+  bubble.style.top = ((up ? r.top - 172 - 8 : r.bottom + 8) - b0.top) + "px";
+  bubble.setAttribute("data-way", up ? "up" : "down");
+}}, true);
+addEventListener("keydown", (e) => {{ if (e.key === "Escape") closeBubble("hide"); }});
+</script></body></html>"""
+
+
 # QA on 1.81.34, A5: a stand-in whose list sits after 700 elements (a drawer with Docs-length class
 # names, before it in body order) and 20 levels deep, with a pre-rendered hidden Closure menu: the
 # list's rows, the hovered row, the ⋮ clicked and the open menu must still be in each moment whole.
@@ -197,11 +269,63 @@ def deep_page():
   return page[:a] + "".join(f'<div class="lv{k}">' for k in range(20)) + page[a:b] + "</div>" * 20 + page[b:]
 
 
+# The stand-in's list as real Docs gives it (menu_page): the ⋮ of row i, with row i's centre scrolled to y.
+OVERFLOW = """([i, at]) => { const r = document.querySelectorAll('.docs-homescreen-list-item')[i];
+  scrollTo(0, scrollY + r.getBoundingClientRect().top + 25 - at);
+  const o = r.querySelector('.docs-homescreen-item-overflow').getBoundingClientRect();
+  return [o.left + o.width / 2, o.top + o.height / 2]; }"""
+
+
+def open_menu(page, i, at):
+    """Row i's centre at y=at, the pointer held on it 1.2 s, then its ⋮ clicked: the way Docs' menu opens."""
+    page.mouse.move(W - 5, 140); page.wait_for_timeout(200)
+    x, y = page.evaluate(OVERFLOW, [i, at])
+    page.wait_for_timeout(300)
+    page.mouse.move(300, y, steps=3); page.wait_for_timeout(1200)
+    page.mouse.click(x, y); page.wait_for_timeout(700)
+
+
+def run_menu(ctx, look="dark"):
+    """QA on 1.81.36 (#26/#27): Docs' real list as a stand-in, in "b": the menu moment's snapshot (BQ)."""
+    state.update(hover="b", look=look)
+    page = ctx.new_page()
+    page.set_viewport_size({"width": W, "height": H})
+    k = len(snaps)
+    page.goto(HOME.replace("/u/0/", "/u/3/"))
+    page.wait_for_function("(document.querySelector('.haint-hover-tag') || {}).textContent === 'Hover test: b'", timeout=20000)
+    settle(page, look)
+    page.wait_for_timeout(2500)
+    open_menu(page, 8, 700)             # the last row of the upper list near the window's foot: opens upward, as in #26
+    out = {"snaps": snaps[k:], "page": page}
+    return out
+
+
+def check_menu_snap(sn):
+    """BQ: the menu moment names the bubble's menu, not a list of rows; and says what stacks it."""
+    m = sn.get("menu", "")
+    lines = m.split("\n")
+    menu = next((l for l in lines if l.startswith("menu (")), "")
+    matched = next((l for l in lines if l.startswith("menu matched: ")), "")
+    check(sorted(sn) == ["hover", "menu", "rest"], f"BQ: the three moments on the Docs-like list ({sorted(sn)})")
+    check("jfk-bubble" in menu and not menu.endswith("item-section") and "item-section" not in menu.split(" > ")[-1],
+          f"BQ: the menu is the bubble's goog-menu, not the row list ({menu[-110:]})")
+    check("menu matched: div.goog-menu.goog-menu-vertical.docs-homescreen-iconmenu role=menu in div.jfk-bubble.docsshared-menu-bubble" in matched,
+          f"BQ: the matched element's class and role are printed ({matched[:160]})")
+    stack = [l for l in lines if l.startswith("stack ")]
+    check(stack and stack[0].startswith("stack 0: div.jfk-bubble") and " z1201" in stack[0] and stack[-1].endswith(": html")
+          and any("docs-homescreen-list-item" in l and "flhaint-f-" in l for l in stack),
+          f"BQ: the bubble's stack up to html, the row's filter in it ({len(stack)} lines: {' / '.join(l[:50] for l in stack[:3])})")
+    at = {l.split(":")[0]: l for l in lines if l.startswith("at ")}
+    check(sorted(at) == ["at bottom left", "at bottom right", "at centre", "at top left", "at top right"] and "nothing" not in at.get("at centre", "nothing"),
+          f"BQ: what is at the bubble's centre and four corners ({[l[:60] for l in at.values()][:2]})")
+
+
 class Docs(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         path = urllib.parse.urlparse(self.path).path
-        b = (deep_page() if path.startswith("/document/u/2") else home_page(path.startswith("/document/u/1"))).encode() \
-            if path.startswith(("/document/u/0", "/document/u/1", "/document/u/2")) else b""
+        b = (menu_page() if path.startswith("/document/u/3") else deep_page() if path.startswith("/document/u/2")
+             else home_page(path.startswith("/document/u/1"))).encode() \
+            if path.startswith(("/document/u/0", "/document/u/1", "/document/u/2", "/document/u/3")) else b""
         self.send_response(200 if b else 404); self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
 
@@ -371,7 +495,7 @@ def check_snaps(sn):
     check(not refused, f"6. none was refused by the real panel's limits and rules (1.81.36, report #24) ({refused[:3]})")
     for kind, t in sn.items():
         lines = t.split("\n")
-        n = next((int(l.split()[0]) for l in lines[:12] if l.endswith(" ms") and " elements, " in l), 10**6)
+        n = next((int(l.split()[0]) for l in lines[:60] if l.endswith(" ms") and " elements, " in l), 10**6)
         deep = max((int(l.split()[0]) for l in lines if l.split()[0].isdigit() and " elements, " not in l), default=99)
         said = [w for w in WORDS if w in t]
         check(n <= 600 and deep <= 17 and len(t) <= 40000 and not said,
@@ -434,6 +558,8 @@ def main():
         sa, la = run_mode(ctx, "a", shots, {})
         fb = {}
         sb, lb = run_mode(ctx, "b", shots, fb)
+        mn = run_menu(ctx)
+        mn["page"].close()
         ctx.close()
     print("  a:", json.dumps(sa)); print("  b:", json.dumps(sb))
     check(sa["html"].startswith("url") and sa["parts"] == 0, f"a: one filter on html (control) ({sa['html']}, {sa['parts']} parts)")
@@ -465,6 +591,7 @@ def main():
             check(f0 is not None and f0 == f1, f"   {look}, {name}: b's marks right in the first frame")
     check_snaps(dict(sb["snaps"]))
     check_deep(dict(sb.get("deep", [])))
+    check_menu_snap(dict(mn["snaps"]))
     shutil.rmtree(tmp, ignore_errors=True)
     print("FAILED: " + "; ".join(fails) if fails else "all passed")
     sys.exit(1 if fails else 0)

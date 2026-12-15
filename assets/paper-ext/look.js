@@ -1022,11 +1022,29 @@
     return { lines, n, cut };
   }
   // What's at a point: the element, whether it's in the menu, and the part it's in.
-  function snapHit(x, y, menu) {
+  function snapHit(x, y, menu, bubble) {
     const h = document.elementFromPoint(x, y);
     if (!h) return "nothing";
     const part = h.closest("[data-haint-fine]");
-    return fineName(h) + (menu && menu.contains(h) ? " (in the menu)" : "") + (part ? " in part " + fineName(part) + " fine=" + part.getAttribute("data-haint-fine") : " not in a part");
+    return fineName(h) + (menu && menu.contains(h) ? " (in the menu)" : bubble && bubble.contains(h) ? " (in the bubble)" : "") + (part ? " in part " + fineName(part) + " fine=" + part.getAttribute("data-haint-fine") : " not in a part");
+  }
+  // The stacking chain of an element up to html: each ancestor's name and only the values that aren't
+  // the default (position, z-index, filter, transform, opacity, isolation, will-change). BQ: what traps
+  // a bubble under later rows is found in this chain, so it is written for the menu moment.
+  function snapStack(e) {
+    const out = [];
+    for (let x = e, i = 0; x && i < 40; x = x.parentElement, i++) {
+      const cs = getComputedStyle(x), f = [fineName(x).slice(0, 40)];
+      if (cs.position !== "static") f.push(cs.position);
+      if (cs.zIndex !== "auto") f.push("z" + cs.zIndex);
+      if (cs.filter !== "none") f.push("fl" + (ours(cs.filter) ? cs.filter.replace(/^.*#|["')]/g, "") : snapNums(cs.filter)));
+      if (cs.transform !== "none") f.push("tf" + snapNums(cs.transform));
+      if (cs.opacity !== "1") f.push("o" + cs.opacity);
+      if (cs.isolation !== "auto") f.push("iso-" + cs.isolation);
+      if (cs.willChange !== "auto") f.push("wc-" + cs.willChange.replace(/\s/g, ""));
+      out.push("stack " + i + ": " + f.join(" "));
+    }
+    return out;
   }
   function snapTake(kind, at) {
     if (snapDone.has(kind) || !document.body) return;
@@ -1043,19 +1061,25 @@
       head.push("clicked: " + (at && at.trigger ? snapPath(at.trigger) : "-"));
       if (!m || !m.isConnected) head.push("menu: none open now" + (at && at.via ? " (seen: " + at.via + ")" : ""));
       else {
+        // (BQ, QA on 1.81.36: the bubble round the menu, not a list of rows, is what gets looked at.)
+        const bubble = m.closest(".jfk-bubble") || m;
         const r = m.getBoundingClientRect(), cs = getComputedStyle(m);
         head.push("menu (" + at.via + "): " + snapPath(m));
+        head.push("menu matched: " + fineName(m) + " role=" + (m.getAttribute("role") || "-") + (bubble !== m ? " in " + fineName(bubble) : ""));
         head.push("menu box: " + snapLine(m, 0, cs));
-        const pts = [["centre", r.left + r.width / 2, r.top + r.height / 2], ["top left", r.left + 2, r.top + 2], ["top right", r.right - 3, r.top + 2],
-                     ["bottom left", r.left + 2, r.bottom - 3], ["bottom right", r.right - 3, r.bottom - 3]];
-        for (const [w, x, y] of pts) head.push("at " + w + ": " + snapHit(x, y, m));
+        if (bubble !== m) head.push("bubble box: " + snapLine(bubble, 0, getComputedStyle(bubble)));
+        for (const l of snapStack(bubble)) head.push(l);
+        const b = bubble.getBoundingClientRect();
+        const pts = [["centre", b.left + b.width / 2, b.top + b.height / 2], ["top left", b.left + 2, b.top + 2], ["top right", b.right - 3, b.top + 2],
+                     ["bottom left", b.left + 2, b.bottom - 3], ["bottom right", b.right - 3, b.bottom - 3]];
+        for (const [w, x, y] of pts) head.push("at " + w + ": " + snapHit(x, y, m, bubble));
       }
     }
     // What the snapshot is for (A5): the open menu, the hovered row, what was clicked, the list's first rows.
     const list = snapList(), first = list && list.children[Math.min(3, list.children.length - 1)];
     const rows = list ? [...list.children].filter((c) => fineName(c) === fineName(first)).slice(0, 3) : [];
     const hovRow = (at && at.row) || snapRowOf([...hov].pop());
-    const menu = kind === "menu" && at && at.menu && at.menu.isConnected ? at.menu : null;
+    const menu = kind === "menu" && at && at.menu && at.menu.isConnected ? at.menu.closest(".jfk-bubble") || at.menu : null;
     const t = snapTree(keep, [[menu, "the menu"], [hovRow, "the hovered row"], [at && at.trigger, "what was clicked"]]
       .concat(rows.map((r) => [r, "the list's rows"])), head.join("\n").length + 300);
     const depth = (e) => (e ? String(snapDepth(e)) : "none");
@@ -1090,12 +1114,26 @@
       }
     }
   }
+  // A menu's rows are what the page draws a menu with, but SNAP_SEL also matches a list of rows, which
+  // the last version took for the menu (BQ, QA on 1.81.36: Docs' lower row list, off-screen at its
+  // centre, "held the menu"). A match counts only when it is shown, holds neither the trigger nor a
+  // list's rows, and has its centre in the window; one inside a .jfk-bubble is preferred.
+  const snapHoldsRow = (x) => !!x.querySelector(".docs-homescreen-list-item") || [...x.children].some((c) => snapRowOf(c) === c && x.children.length >= 4);
+  function snapPick(m, trigger) {
+    const ok = (x) => {
+      if (!x.isConnected || !x.getClientRects().length || getComputedStyle(x).visibility === "hidden") return false;
+      if ((trigger && x.contains(trigger)) || snapHoldsRow(x)) return false;
+      const r = x.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      return cx >= 0 && cy >= 0 && cx < innerWidth && cy < innerHeight;
+    };
+    const all = [...document.querySelectorAll(SNAP_SEL)].filter(ok), inBubble = all.filter((x) => x.closest(".jfk-bubble"));
+    return (inBubble.length ? inBubble : all).pop() || (m && ok(m) ? m : null);
+  }
   function snapMenuSoon(m, via) {
     const trigger = snapPressed;
     snapMenuT = setTimeout(() => {
-      const open = [...document.querySelectorAll(SNAP_SEL)].filter((x) => x.getClientRects().length && getComputedStyle(x).visibility !== "hidden").pop();
-      const menu = open || (m && m.isConnected && m.getClientRects().length ? m : null);
-      snapTake("menu", { menu, via: open && open !== m ? "class or role, open now" : via, trigger });
+      const menu = snapPick(m, trigger), open = menu && menu !== m;
+      snapTake("menu", { menu, via: open ? "class or role, open now" : via, trigger });
     }, 300);
   }
   const snapPressOn = (ev) => { snapPress = performance.now(); snapPressed = ev.target && ev.target.nodeType === 1 ? ev.target : null; };
