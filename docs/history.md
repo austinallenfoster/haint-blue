@@ -4,6 +4,13 @@ What `STATUS.md` no longer carries, kept for when a detail matters: each version
 every check that verified it, and the research behind "Later" items. Newest first; `git log`
 has the rest. `STATUS.md` stays short and current; move lines here when they stop being.
 
+## 1.81.35 (2026-12-14): QA on 1.81.34, A5/BO
+
+Docs' home page snapshot in up to 3 reports of its own (`<id>-snap<n>`, each moment whole); the report back
+to 48 KB of journal; what matters never cut by snapTree's caps; "kept:" in the journal line; fallback whole N
+in the hover lines; fineCss guarded (add-on 2.31). CI: Haint Blue 49213949516, Look 49213949588 (2367324).
+11" (report #24): no snapshot kept: the panel cut every POST at 16,384 bytes (fixed in 1.81.36).
+
 ## 1.81.34 (2026-12-14): QA on 1.81.33, version A
 
 - `test/next`: **1.81.34** (add-on 2.30, **green**): A1 (Docs' home page snapshot in "b": rest, hover,

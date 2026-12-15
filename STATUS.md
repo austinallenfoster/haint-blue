@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-14 (1.81.35). What's released, verified, open, waiting: current facts only.
+Updated 2026-12-15 (1.81.36). What's released, verified, open, waiting: current facts only.
 **Hard cap: 80 lines.** A version gets 3 lines here (what, CI run ids, what's left for Austin);
 the per-item detail lives in its commits, and the previous version's block moves to
 `docs/history.md` when the next one lands. Lasting lessons go in the right `CLAUDE.md`.
@@ -8,11 +8,11 @@ the per-item detail lives in its commits, and the previous version's block moves
 ## Versions
 
 - `main`: **1.66** (official, on R2 `latest/`). Customers update from 1.7.
-- `test/next`: **1.81.35** (add-on 2.31, **green**): QA on 1.81.34: A5/BO (snapshot in up to 3 reports
-  of its own, `<id>-snap<n>`, each moment whole; the report back to 48 KB of journal; what matters never
-  cut by snapTree's caps; "kept:" in the journal line), fallback whole N in hover lines, fineCss guarded.
-  CI: Haint Blue 49213949516, Look 49213949588 (2367324; update job green first time).
-- 1.81.34, 1.81.33, 1.81.32 (H-D: "b" first cut): `docs/history.md`.
+- `test/next`: **1.81.36** (add-on 2.31, **not green: macapp got no runner**): report #24: the panel took POST bodies
+  up to 16 KB only; /api/home-snap now 48 KB (others 16 KB, checked before reading), a journal line per refused
+  snapshot, tests/panel-post-test.py + home-look stand-in on the real limits. CI on 7f7898b: Haint Blue 49589377645
+  (all green but macapp: no macOS runner twice, 15 min queue, no steps), Look 49589377739 green.
+- 1.81.35, 1.81.34, 1.81.33 (H-D: "b" first cut): `docs/history.md`.
 - Stay on 1.81.x until 2.0; Austin decides when `main` gets it.
 
 ## Verified (current facts; per-version checks in `docs/history.md`)
@@ -30,10 +30,13 @@ the per-item detail lives in its commits, and the previous version's block moves
 
 0. **R2 stays free (10 GB):** `tools/r2-prune.sh` keeps this build, newest final (1.66), `latest/`.
    Older .dmgs say "out of date". `ops/r2-prune` reruns it only with Austin's yes.
-1. **Next: fix the lost snapshot (1.81.36), then Austin reruns 1.81.35's steps (git log), then version B.**
-   Report #24 (11", 1.81.35): no snapshot ever kept. Cause: panel do_POST reads at most 16,384 bytes of
-   any body; a snapshot (~20-40 KB) is cut, its JSON fails, 400, and bg.js's .catch hides it. So since
-   1.81.34; CI missed it (home-look-test's panel stand-in has no cap). Waiting on Austin's go-ahead.
+1. **Next: macapp green on 7f7898b (rerun it when runners are back), then Austin runs the snapshot on the 11"
+   (1.81.36), then version B.** 11" steps: update + Restart; `echo b | sudo tee /var/lib/carrel/hover-test`; Dark:
+   Docs' home page, 5 s untouched; pointer 2 s on a row in a group of 4+; its ⋮, menu open 2 s, Esc;
+   `sudo journalctl -b -u carrel-panel -o cat | grep 'home page snapshot'`: three lines (rest, hover, menu) with
+   "kept:" and rows' depth a number; any "snapshot refused: ..." names why (too big, kind, not JSON): tell QA.
+   Report a problem; Send; `sudo rm /var/lib/carrel/hover-test`. A report + its 3 snapshot reports = 4 of the
+   service's 10 a day. Read with `gh api` (that repo read-only). Close report #24 only when he confirms.
    Version B after: QA's block on 1.81.33 (B0 stand-in from the snapshot, BK, BL, BM, BJ, BG, BH).
 2. **V (white from another origin into a document): QA's call, nothing built.** Real clicks show
    no white; Google's post-sign-in redirects (no user activation) remain. Evidence: `docs/history.md`
