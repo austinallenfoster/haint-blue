@@ -294,6 +294,11 @@
   // its value when the last whole pass finished.
   let fineMoved = 0, fineWholeAt = 0, fineSkipped = 0, fineRan = 0, fineFirst = -1, fineFirstAt = 0, fineIdleLines = 0;
   let fineMovedBy = {}, fineTimesW = [], fineTimesS = [], fineRoRan = false;
+  // BT (QA on 1.81.37, #28/#29/#30, the Mac): fineKeep is what a pass must leave as it is (read from the
+  // marks when the pass begins, never kept between passes: the marks are the one owner); fineKept the
+  // decisions it held (for the line).
+  let fineKeep = new Map(), fineKept = [], fineKeptLines = 0;
+  const fineKeptSaid = new Set();   // (diagnostics only: a box named once is not named again)
   const fineScrolls = new WeakMap();
   const fineBump = (kind) => { fineMoved++; fineMovedBy[kind] = (fineMovedBy[kind] || 0) + 1; };
   // A computed colour as [r, g, b, a] (0..255, alpha 0..1); null for one in another form (a colour
@@ -413,6 +418,14 @@
         tried = fineTried(e, escs);
         whole = tried !== "no";
       }
+      // BT: a box that holds a shown bubble keeps the decision it had (whole or split); nothing is measured
+      // for it (a measure takes its filter off, and Closure placed the bubble against the offsetParent it
+      // had when it was shown). One that would have been decided otherwise is named in a line.
+      const keep = fineKeep.get(e);
+      if (keep) {
+        if (whole !== (keep === "whole") || tried === "no") fineKept.push(fineName(e) + " " + keep);
+        whole = keep === "whole"; tried = "";
+      }
       if (whole) {
         out.fine.length = out.flow.length = start[0]; out.fill.length = start[1]; out.lift.length = start[2];
         out.pse.length = start[3]; out.split.length = start[4]; out.trials.length = start[5]; out.menu.length = start[6];
@@ -469,7 +482,15 @@
   function fineWhere(e, escs, before) {
     const r = e.getBoundingClientRect(), at = [];
     let why = "", unseen = false;
+    // BT (QA on 1.81.37, #28/#29/#30; basis c, d): a shown bubble in a box the lift can take (static, no
+    // z-index: the lift gives it the bubble's own z-index, above every bar), or a box inside the bubble (its
+    // menu has a z-index of its own, 1003: the trials of the boxes between carry it up), is not compared with the bars
+    // or what is painted over it (its order stays what Docs gave it), nor with where it would sit without
+    // the box's filter: Docs placed it with the filter on (Closure measured the offsetParent then). Skipped
+    // in the "before" and the "now" alike, so the two lists line up.
+    const ecs = getComputedStyle(e), liftable = e.hasAttribute("data-haint-fmenu") || (ecs.position === "static" && ecs.zIndex === "auto");
     for (const [x, b] of escs) {
+      if (liftable && x.closest(FINE_BUBBLE)) continue;
       const q = x.getBoundingClientRect();
       if (b & 1) at.push([x, [q.left - r.left, q.top - r.top, q.width, q.height]]);
       if (!before || !(b & 4) || why) continue;
@@ -502,6 +523,34 @@
     (document.head || document.documentElement).appendChild(st);
     return st;
   }
+  // BT (QA on 1.81.37, #28/#29/#30, the Mac; basis a, b, d): while a bubble is shown, the boxes that hold
+  // it (and it) keep the decision they have (whole: our filter on it or in a box above; split), and so
+  // keep the bubble's offsetParent and its rect. Closure's positionAtAnchor measures the offsetParent
+  // once, as the bubble is shown; a box that gains or loses our filter afterwards (a filter is a
+  // containing block) moves the bubble by the distance between that box and the next positioned one.
+  // Read from the marks at the start of each round (the marks stay the one owner); a bubble hidden
+  // (display none) or removed holds nothing, and the next pass decides freely again.
+  function fineHolding() {
+    const keep = new Map();
+    for (const b of document.querySelectorAll(FINE_BUBBLE)) {
+      if (!b.getClientRects().length) continue;
+      for (let e = b; e && e !== document.body; e = e.parentElement) {
+        const was = fineMarks.fine.has(e) ? "whole" : fineSplit.has(e) ? "split" : "";
+        if (was) keep.set(e, was);
+      }
+    }
+    return keep;
+  }
+  // The one line when a pass kept a decision it would have changed ("hover docs b: bubble kept ..."): which
+  // boxes, so the page's own state can be told from our changes. At most 10 a page.
+  function fineKeptSay() {
+    if (!fineKept.length) return;
+    const list = [...new Set(fineKept)].filter((x) => !fineKeptSaid.has(x));
+    fineKept = [];
+    if (!list.length) return;
+    list.forEach((x) => fineKeptSaid.add(x));
+    if (fineKeptLines++ < 10) send({ q: "hover", line: ("hover docs b: bubble kept " + list.length + " as decided: " + list.slice(0, 4).join(", ")).slice(0, 250) });
+  }
   // A pass over root (body: the whole page; else a box whose parent was looked at). Boxes tried
   // whole are measured with none of root's parts in the way, then as parts: an escape that moved
   // splits its box and the pass runs again, all in the same task (no frame sees a try).
@@ -509,9 +558,13 @@
   function fineRun(root) {
     const all = root === document.body;
     let up = 0;
+    // (What a shown bubble's boxes had when this pass began: a box with no decision yet is tried as usual, and
+    // the rounds below may still change it; one that had one keeps it in every round.)
+    fineKeep = fineHolding();
     for (let round = 0; round < 4; round++) {
       const out = { fine: [], flow: [], fill: [], pse: [], lift: [], split: [], trials: [], bars: [], menu: [] };
       up = fineWalk(root, out);
+      fineKeptSay();
       fineBars = all ? out.bars : fineBars.filter(([b]) => b.isConnected && !root.contains(b)).concat(out.bars);
       const tries = out.trials.filter((t) => t[2] === "try");
       let before = null;

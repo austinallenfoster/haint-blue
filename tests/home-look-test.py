@@ -301,6 +301,11 @@ function loadMore() {{          // (Docs adds rows as the list is scrolled)
   t.innerHTML = {json.dumps("".join(group(k) for k in range(1000, 1010)))};
   box.appendChild(t.content);
 }}
+function grow() {{              // (rows loaded into the open menu's own list: its boxes are no longer small)
+  const sec = bubble.closest(".docs-homescreen-item-section"), t = document.createElement("template");
+  t.innerHTML = {json.dumps("".join(row(k) for k in range(2000, 2014)))};
+  sec.appendChild(t.content);
+}}
 function closeBubble(how) {{
   if (!bubble) return;
   if (how === "hide") bubble.style.display = "none"; else bubble.remove();
@@ -313,11 +318,13 @@ function pageOffset(el) {{
   const r = el.getBoundingClientRect();
   return [r.left + scrollX + el.clientLeft, r.top + scrollY + el.clientTop];
 }}
+// What happens to our marks while a menu is shown (the add-on writes them; the page sees every change).
+window.__flips = [];
+new MutationObserver((rs) => {{ for (const r of rs) window.__flips.push([r.attributeName.replace("data-haint-", ""), r.oldValue === null ? "set" : r.target.hasAttribute(r.attributeName) ? "changed" : "removed",
+    name(r.target).replace("docs-homescreen-", "").slice(0, 30), !!r.target.closest("[data-new]")]); }})
+  .observe(document, {{ attributes: true, subtree: true, attributeOldValue: true, attributeFilter: ["data-haint-fine", "data-haint-fmenu", "data-haint-fill"] }});
 const name = (e) => !e ? "none" : e.tagName.toLowerCase() + (e.className ? "." + String(e.className).split(" ").join(".") : "");
-document.addEventListener("click", (e) => {{
-  const o = e.target.closest(".docs-homescreen-item-overflow");
-  if (bubble && !bubble.contains(e.target)) closeBubble("remove");
-  if (!o) return;
+function addBubble(o) {{
   const row = o.closest(".docs-homescreen-list-item");
   bubble = document.createElement("div");
   bubble.className = "jfk-bubble docsshared-menu-bubble";
@@ -327,7 +334,8 @@ document.addEventListener("click", (e) => {{
     + '<div class="jfk-bubble-arrow-id jfk-bubble-arrow jfk-bubble-arrowdown"></div>';
   row.appendChild(bubble);
   o.setAttribute("aria-expanded", "true");
-  // positionAtAnchor: once, against the offsetParent as it is now.
+}}
+function placeBubble(o) {{          // positionAtAnchor: once, against the offsetParent as it is now.
   const t = o.getBoundingClientRect(), up = t.bottom + 190 > innerHeight;
   const L = t.left + scrollX + t.width / 2 - 121, T = up ? t.top + scrollY - 172 - 8 : t.bottom + scrollY + 8;
   const op = bubble.offsetParent, off = pageOffset(op);
@@ -335,7 +343,25 @@ document.addEventListener("click", (e) => {{
   bubble.setAttribute("data-way", up ? "up" : "down");
   window.__show = {{ L, T, op: name(op), at: performance.now() }};
   requestAnimationFrame(() => {{ bubble && (bubble.style.opacity = "1"); }});   // the fade
+}}
+document.addEventListener("click", (e) => {{
+  const o = e.target.closest(".docs-homescreen-item-overflow");
+  if (bubble && !bubble.contains(e.target)) closeBubble("remove");
+  if (!o) return;
+  addBubble(o); placeBubble(o);
 }}, true);
+// A row that comes in with its menu already open (never looked at before it holds a shown bubble); the
+// bubble is placed one task later, as Docs measures after it shows it.
+function showNew() {{
+  const box = document.getElementById("items"), t = document.createElement("template");
+  t.innerHTML = {json.dumps("".join(group(k) for k in range(3000, 3001)))};
+  box.appendChild(t.content);
+  box.lastElementChild.setAttribute("data-new", "");
+  const o = [...box.querySelectorAll(".docs-homescreen-item-overflow")].pop();
+  addBubble(o);
+  scrollTo(0, scrollY + o.getBoundingClientRect().top - 300);
+  setTimeout(() => placeBubble(o), 0);
+}}
 addEventListener("keydown", (e) => {{ if (e.key === "Escape") closeBubble("hide"); }});
 </script></body></html>"""
 
@@ -697,7 +723,8 @@ CLOSURE_SAMPLE = """() => {
   const b = [...document.querySelectorAll('.jfk-bubble')].find((x) => x.closest('.docs-homescreen-list-item') && getComputedStyle(x).display !== 'none');
   if (!b) return null;
   const r = b.getBoundingClientRect(), row = b.closest('.docs-homescreen-list-item');
-  return { x: r.left + scrollX, y: r.top + scrollY, w: r.width, op: name(b.offsetParent), filter: getComputedStyle(row).filter, show: window.__show,
+  const part = row.closest('[data-haint-fine]');       // (the row, or the box above it that carries our filter)
+  return { x: r.left + scrollX, y: r.top + scrollY, w: r.width, op: name(b.offsetParent), filter: part ? getComputedStyle(part).filter : 'none', show: window.__show,
            way: b.getAttribute('data-way'), opacity: getComputedStyle(b).opacity, rect: [r.left, r.top, r.right, r.bottom] };
 }"""
 
@@ -717,6 +744,7 @@ def closure_menu(page, i, at, want, look, big=False):
     page.wait_for_timeout(500)
     page.mouse.move(300, y, steps=3); page.wait_for_timeout(1200)
     before = page.evaluate(CLOSURE_MARKS, i)
+    page.evaluate("window.__flips = []")
     page.mouse.click(x, y)
     samples = []
     for ms in (100, 900):                       # +100 ms, +1 s
@@ -740,10 +768,12 @@ def closure_menu(page, i, at, want, look, big=False):
     check(all(d <= 1 for d in drift), f"{tag}: no drift between samples ({drift})")
     ops = {s["op"] for s in live} | {s0["show"]["op"]}
     check(len(ops) == 1, f"{tag}: the bubble's offsetParent never changes ({sorted(ops)})")
-    check(all("haint-f-" in s["filter"] for s in live), f"{tag}: the row keeps its filter while the menu is open ({[s['filter'][:18] for s in live]})")
+    check(all("haint-f-" in s["filter"] for s in live), f"{tag}: the row keeps our filter (its own or its part's) while the menu is open ({[s['filter'][:18] for s in live]})")
     keys, added, lost = marks_diff(before, during)
     check(len(keys) == 1 and keys[0] in during["anc"] and added[keys[0]] == {"fmenu=1201"} and not lost[keys[0]],
           f"{tag}: the marks while the menu is open are those before it plus the one lift, on the box that holds the bubble and our filter (changed {keys[:6]}, +{[sorted(v) for v in added.values()][:3]} -{[sorted(v) for v in lost.values()][:3]})")
+    flips = page.evaluate("window.__flips")
+    check(not [f for f in flips if f[1] == "removed"], f"{tag}: while the menu is open no filter, fill or lift of a box goes off, not even for a moment ({[f for f in flips if f[1] == 'removed'][:3]})")
     # Esc, then again with an outside click: the lift goes, the marks are as before.
     for how in ("Esc", "outside"):
         if how == "Esc": page.keyboard.press("Escape")
@@ -756,6 +786,54 @@ def closure_menu(page, i, at, want, look, big=False):
         if how == "Esc":
             page.mouse.move(300, y, steps=3); page.wait_for_timeout(600)
             page.mouse.click(x, y); page.wait_for_timeout(700)
+
+def closure_grow(page, i, at, look):
+    """BT, fix 2's invariant: rows load into the open menu's own list, so its boxes would no longer be small and a pass
+    would split them (the filter off, the offsetParent moved); while the bubble is shown the decision is kept."""
+    tag = f"BT {look}, row {i}, rows loaded into the list while the menu is open"
+    page.mouse.move(W - 5, 140); page.wait_for_timeout(300)
+    x, y = page.evaluate(OVERFLOW, [i, at])
+    page.wait_for_timeout(500)
+    page.mouse.move(300, y, steps=3); page.wait_for_timeout(1200)
+    page.mouse.click(x, y); page.wait_for_timeout(700)
+    s = [page.evaluate(CLOSURE_SAMPLE)]
+    page.evaluate("grow()")
+    for ms in (600, 1500):
+        page.wait_for_timeout(ms); s.append(page.evaluate(CLOSURE_SAMPLE))
+    if not all(s):
+        check(False, f"{tag}: the bubble stays open ({s})"); return
+    L, T = s[0]["show"]["L"], s[0]["show"]["T"]
+    off = [round(max(abs(v["x"] - L), abs(v["y"] - T)), 1) for v in s]
+    check(all(o <= 2 for o in off), f"{tag}: the bubble stays next to its trigger (off by {off} px)")
+    check(len({v["op"] for v in s} | {s[0]["show"]["op"]}) == 1 and all("haint-f-" in v["filter"] for v in s),
+          f"{tag}: the same offsetParent and our filter ({sorted({v['op'] for v in s})}, {[v['filter'][:16] for v in s]})")
+    page.keyboard.press("Escape"); page.mouse.click(W - 20, 300); page.wait_for_timeout(600)
+
+def closure_new(page, look):
+    """BT, fix 1: a row that comes in with its menu open has no decision yet. Its boxes are decided with the bubble in
+    them: whole, lifted (the order against the header stays the bubble's own), the bubble where Closure put it."""
+    tag = f"BT {look}, a new row with its menu already open"
+    page.evaluate("scrollTo(0, document.body.scrollHeight)"); page.wait_for_timeout(800)
+    page.evaluate("window.__flips = []")
+    page.evaluate("showNew()")
+    samples = []
+    for ms in (100, 900):
+        page.wait_for_timeout(ms); samples.append(page.evaluate(CLOSURE_SAMPLE))
+    marks = page.evaluate(CLOSURE_MARKS, 0)
+    page.mouse.move(300, 300, steps=3); page.wait_for_timeout(500); samples.append(page.evaluate(CLOSURE_SAMPLE))
+    if not all(samples):
+        check(False, f"{tag}: the bubble is shown ({samples})"); return
+    L, T = samples[0]["show"]["L"], samples[0]["show"]["T"]
+    off = [round(max(abs(v["x"] - L), abs(v["y"] - T)), 1) for v in samples]
+    check(all(o <= 2 for o in off), f"{tag}: the bubble is next to its trigger (off by {off} px)")
+    check(len({v["op"] for v in samples}) == 1, f"{tag}: its offsetParent does not change ({sorted({v['op'] for v in samples})})")
+    held = [k for k in marks["anc"] if "fine=" in (marks["m"].get(str(k)) or "")]
+    lifted = [k for k in marks["anc"] if "fmenu=1201" in (marks["m"].get(str(k)) or "")]
+    check(len(held) == 1 and held == lifted, f"{tag}: the box that holds the bubble carries our filter and the one lift ({held}, {lifted})")
+    flips = page.evaluate("window.__flips")
+    gone = [f for f in flips if f[3] and f[1] == "removed"]
+    check(not gone, f"{tag}: decided once, whole: no filter or lift goes on and then off again ({gone[:3]})")
+    page.keyboard.press("Escape"); page.wait_for_timeout(500)
 
 
 def run_closure(ctx, look, variant="6"):
@@ -772,8 +850,17 @@ def run_closure(ctx, look, variant="6"):
     for i in ((44, 90) if variant == "6" else (44,)):                              # 40+ rows down; one added after the scroll
         closure_menu(page, i, 150, "down", look, variant == "7")
         closure_menu(page, i, 700, "up", look, variant == "7")
-    for l in hover_lines[n:]:
-        if l and l.startswith("hover docs b:") and ("split" in l or "error" in l): print("  " + l[:240], flush=True)
+    if variant == "6":
+        closure_grow(page, 44, 150, look)
+        n2 = len(hover_lines)
+        closure_new(page, look)
+    mine_all = [l for l in hover_lines[n:] if l and l.startswith("hover docs b:")]
+    mine = [l for l in hover_lines[n:n2 if variant == "6" else len(hover_lines)] if l and l.startswith("hover docs b:")]   # (before the new row: placed a task after it shows)
+    for l in mine_all:
+        if any(k in l for k in ("split", "error", "bubble", "uncovered", "cost")): print("  " + l[:240], flush=True)
+    kept = [l for l in mine_all if l.startswith("hover docs b: bubble kept")]
+    if variant == "6":
+        check(len(kept) == 1 and "list-container whole" in kept[0], f"BT {look}: one line says the decision for the list's box was kept while rows loaded ({kept})")
     page.close()
 
 
