@@ -681,6 +681,12 @@ def run_boxes(ctx, look="dark"):
     im = Image.open(OUT / f"boxes-{look}.png").convert("RGB")
     pts = [(box[0] + 3, box[1] + 3), (box[0] + box[2] - 4, box[1] + 3), (box[0] + 3, box[1] + box[3] - 4), (box[0] + box[2] / 2, box[1] + box[3] / 2)]
     r["col_px"] = [im.getpixel((int(x), int(y))) for x, y in pts]
+    # BS (QA on 1.81.37): C's pop-up is outside the window, so its row is tried again at every pass; the cost line
+    # says how many boxes were tried again only for that, and the time they took.
+    n = len(hover_lines)
+    for _ in range(3): page.evaluate("document.querySelector('.holder').classList.toggle('again2')"); page.wait_for_timeout(300)
+    hover_rows(page, 6)
+    r["cost"] = [l for l in hover_lines[n:] if l and "cost first" in l]
     # C: the pop-up's place scrolled into the window, then a change at its parent: looked at again
     page.evaluate("scrollTo(0, 700)"); page.wait_for_timeout(300)
     page.evaluate("document.querySelector('.holder').classList.add('again')"); page.wait_for_timeout(600)
@@ -699,6 +705,10 @@ def check_boxes(r):
           f"BG: and covers its box, corners and middle the same colour ({px})")
     check(r["a"][0] is None, f"BH: a z-index pop-up with a pointer-events none scrim over it (painted between it and its row) is not kept whole ({r['a']})")
     check(r["b"][0] is not None, f"BH: the control, no scrim, stays whole ({r['b']})")
+    import re
+    un = [int(m.group(1)) for l in r["cost"] for m in [re.search(r" unseen retried (\d+) (\d+) ms", l)] if m]
+    check(bool(un) and max(un) >= 3 and all(len(l) <= 250 for l in r["cost"]),
+          f"BS: the cost line counts the boxes tried again only because their pop-up was outside the window, and their ms ({un}; {[l[-40:] for l in r['cost']][:2]})")
     check(r["c"][0] is not None and r["c_after"] is None,
           f"BH: a pop-up outside the window is not kept for good unchecked: once in the window, with a cover over it, the row is split ({r['c']} -> {r['c_after']})")
 

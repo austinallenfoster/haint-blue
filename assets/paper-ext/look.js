@@ -296,8 +296,8 @@
   let fineMovedBy = {}, fineTimesW = [], fineTimesS = [], fineRoRan = false;
   // BT (QA on 1.81.37, #28/#29/#30, the Mac): fineKeep is what a pass must leave as it is (read from the
   // marks when the pass begins, never kept between passes: the marks are the one owner); fineKept the
-  // decisions it held (for the line).
-  let fineKeep = new Map(), fineKept = [], fineKeptLines = 0;
+  // decisions it held (for the line); fineUnseenN/Ms BS's count of boxes tried again only for being unseen.
+  let fineKeep = new Map(), fineKept = [], fineKeptLines = 0, fineUnseenN = 0, fineUnseenMs = 0;
   const fineKeptSaid = new Set();   // (diagnostics only: a box named once is not named again)
   const fineScrolls = new WeakMap();
   const fineBump = (kind) => { fineMoved++; fineMovedBy[kind] = (fineMovedBy[kind] || 0) + 1; };
@@ -462,10 +462,11 @@
     return [up, upEsc];
   }
   // A small box with escapes, tried whole (QA, BE): "ok" (kept before, the same escapes), "try"
-  // (measured this pass) or "no" (moved or restacked before; a fixed one; a negative z-index).
+  // (measured this pass; "unseen": measured again only because its pop-up was outside the window last time, BS)
+  // or "no" (moved or restacked before; a fixed one; a negative z-index).
   function fineTried(e, escs) {
     const t = fineTry.get(e);
-    if (t && t.esc.length === escs.length && t.esc.every((x, i) => x === escs[i][0])) return t.ok ? (t.unseen ? "try" : "ok") : "no";
+    if (t && t.esc.length === escs.length && t.esc.every((x, i) => x === escs[i][0])) return t.ok ? (t.unseen ? "unseen" : "ok") : "no";
     let why = escs.length > 12 ? "many" : "";
     for (const [x, b] of escs) {
       if (why) break;
@@ -566,7 +567,7 @@
       up = fineWalk(root, out);
       fineKeptSay();
       fineBars = all ? out.bars : fineBars.filter(([b]) => b.isConnected && !root.contains(b)).concat(out.bars);
-      const tries = out.trials.filter((t) => t[2] === "try");
+      const tries = out.trials.filter((t) => t[2] === "try" || t[2] === "unseen");
       let before = null;
       if (tries.length) {
         const off = [], offMenu = [];
@@ -575,7 +576,13 @@
         // (An exception while measuring puts the marks back before it goes on: left off, those
         // parts showed unlooked, white in Dark, until a later pass. QA, BI on 1.81.33.)
         const hit = tries.some(([, escs]) => escs.some(([, b]) => b & 4)) ? fineHittable() : null;
-        try { before = tries.map(([e, escs]) => fineWhere(e, escs, true)); }
+        try {
+          before = tries.map(([e, escs, k]) => {
+            const t0 = performance.now(), r = fineWhere(e, escs, true);
+            if (k === "unseen") { fineUnseenN++; fineUnseenMs += performance.now() - t0; }
+            return r;
+          });
+        }
         finally { if (hit) hit.remove(); if (!before) { for (const e of off) e.setAttribute("data-haint-fine", fineMarks.fine.get(e)); for (const [e, v] of offMenu) e.setAttribute("data-haint-fmenu", v); } }
       }
       fineApply(out, root);
@@ -1046,8 +1053,9 @@
       return a.length + (a.length ? " p50 " + Math.round(b[Math.floor(b.length / 2)]) + " max " + Math.round(b[b.length - 1]) : "");
     };
     const text = "cost first " + (fineFirst < 0 ? "-" : Math.round(fineFirst) + " ms, b in at " + Math.round(fineFirstAt) + " ms") + " | whole " + q(fineTimesW)
-      + " | subtree " + q(fineTimesS) + " | idle ran " + fineRan + " skipped " + fineSkipped;
-    fineTimesW = []; fineTimesS = [];
+      + " | subtree " + q(fineTimesS) + " | idle ran " + fineRan + " skipped " + fineSkipped
+      + " | unseen retried " + fineUnseenN + " " + Math.round(fineUnseenMs) + " ms";
+    fineTimesW = []; fineTimesS = []; fineUnseenN = 0; fineUnseenMs = 0;
     return text;
   }
   // An element for the diagnostics: tag and class names only (never text or ids).
