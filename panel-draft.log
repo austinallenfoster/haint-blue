@@ -1,0 +1,6 @@
+ok    1. every word saved before the panel's close message (266 ms; saved: 'The ghost went white after going into a doc and back out, twice, in Dark.')
+ok       the saves in typing order, the newest last (4 sends)
+ok       reopened: the report holds every character, in order ('The ghost went white after going into a doc and back out, twice, in Dark.')
+ok    2. opened and closed without typing: no draft written, the saved one stays (3 ms)
+ok    3. Send with a draft on its way: the report last, no draft left (['draft', 'draft', 'report'])
+all passed
