@@ -4,6 +4,14 @@ What `STATUS.md` no longer carries, kept for when a detail matters: each version
 every check that verified it, and the research behind "Later" items. Newest first; `git log`
 has the rest. `STATUS.md` stays short and current; move lines here when they stop being.
 
+## 1.81.37 (2026-12-15): QA's version B on reports #26/#27
+- **1.81.37** (add-on 2.32; CI af0f879: all green but macapp, no runner (cancelled): Haint Blue 49673975073, Look 49673974818): QA's version B on 1.81.36's reports
+  #26/#27: BQ menu snapshot names its element and stack, BL bubble row lifted (`data-haint-fmenu`), BJ idle whole
+  pass only when something changed (no memoizing: a second cache would be a stale writer), BK html gate until
+  b's first pass + unlooked boxes hidden (`fhide`), BG fills keep a box's own image and reset size/position,
+  BH restack sees pointer-events:none and unseen pop-ups, BM logs only. Own commits; stand-in `/u/3/ /u/4/ /u/5/`.
+  Only the 11" shows: BM on real Docs, whether BK is the 0.5 s flash, BJ's real idle triggers. macapp: no runner.
+
 ## 1.81.35 (2026-12-14): QA on 1.81.34, A5/BO
 
 Docs' home page snapshot in up to 3 reports of its own (`<id>-snap<n>`, each moment whole); the report back

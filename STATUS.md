@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-15 (1.81.37). What's released, verified, open, waiting: current facts only.
+Updated 2026-12-16 (1.81.38). What's released, verified, open, waiting: current facts only.
 **Hard cap: 80 lines.** A version gets 3 lines here (what, CI run ids, what's left for Austin);
 the per-item detail lives in its commits, and the previous version's block moves to
 `docs/history.md` when the next one lands. Lasting lessons go in the right `CLAUDE.md`.
@@ -8,12 +8,11 @@ the per-item detail lives in its commits, and the previous version's block moves
 ## Versions
 
 - `main`: **1.66** (official, on R2 `latest/`). Customers update from 1.7.
-- `test/next`: **1.81.37** (add-on 2.32; CI af0f879: all green but macapp, no runner (cancelled): Haint Blue 49673975073, Look 49673974818): QA's version B on 1.81.36's reports
-  #26/#27: BQ menu snapshot names its element and stack, BL bubble row lifted (`data-haint-fmenu`), BJ idle whole
-  pass only when something changed (no memoizing: a second cache would be a stale writer), BK html gate until
-  b's first pass + unlooked boxes hidden (`fhide`), BG fills keep a box's own image and reset size/position,
-  BH restack sees pointer-events:none and unseen pop-ups, BM logs only. Own commits; stand-in `/u/3/ /u/4/ /u/5/`.
-  Only the 11" shows: BM on real Docs, whether BK is the 0.5 s flash, BJ's real idle triggers. macapp: no runner.
+- `test/next`: **1.81.38** (add-on 2.33; CI: <fill>): QA's version C, BT (reports #28-#30): a shown ⋮ bubble keeps its
+  boxes' decision (whole/split) and its offsetParent; "under" skipped for a liftable box holding a bubble; one lift on
+  the filtered part; "hover docs b: bubble" lines, "row uncovered at click", BS count, BR fail-safe. Stand-in `/u/6/ /u/7/`.
+  Only the Mac shows: the ⋮ menu placed right, the row keeping its filter, the new lines, BR untested.
+- 1.81.37 (BQ/BL/BJ/BK/BG/BH/BM; macapp had no runner): `docs/history.md`.
 - 1.81.36 (report #24: snapshot 48 KB, panel-post-test): `docs/history.md`.
 - 1.81.35, 1.81.34, 1.81.33 (H-D: "b" first cut): `docs/history.md`.
 - Stay on 1.81.x until 2.0; Austin decides when `main` gets it.
@@ -33,7 +32,7 @@ the per-item detail lives in its commits, and the previous version's block moves
 
 0. **R2 stays free (10 GB):** `tools/r2-prune.sh` keeps this build, newest final (1.66), `latest/`.
    Older .dmgs say "out of date". `ops/r2-prune` reruns it only with Austin's yes.
-1. **Next: Austin runs 1.81.37 on the 11" (update + Restart; `echo b | sudo tee /var/lib/carrel/hover-test`; Docs' home
+1. **Next: Austin runs 1.81.38 on the 11" (update + Restart; `echo b | sudo tee /var/lib/carrel/hover-test`; Docs' home
    page, Dark, 5 s untouched; hover 4+ rows; a ⋮ menu down and up, Esc; `sudo journalctl -b -u carrel-panel -o cat |
    grep 'home page snapshot'`; Report a problem; Send; `sudo rm` the file) and relays it to QA; a report + 3 snapshots
    = 4 of 10 a day; read with `gh api`; #24 closes when he confirms. macapp green when a runner is back.**

@@ -182,6 +182,10 @@ post-sign-in page to Docs; `noai-rules.json` blocks Docs' Gemini requests.
   alone owns the marks (`data-haint-fine/fill/fpse/flift/fmenu/fhide`; the whole pass runs idle only when a change counter moved; an html gate holds a's filter until b's first pass), `fineStyle` and those filters; a look
   change only flips the per-look rules. "b" lines also name up to 12 split boxes with own paint
   (`hover docs b: split start|change …`: classes, position, z, size, why split, why own paint). After the
+  BT (1.81.38): while a ⋮ bubble is shown, the boxes holding it keep their whole/split decision (`fineHolding`, derived
+  from the marks at the start of each pass, never stored) so its offsetParent stays what Closure measured; a
+  liftable box holding it skips the "under"/measure tests (`fineWhere`); lines `hover docs b: bubble show|+300ms|+1s`,
+  `bubble kept`, `row uncovered at click`. A failed first pass takes the part marks off (`fineMarksOff`).
   first pass, `split flip|bare+|bare- n/30` lines name each box that goes whole → split (its try's
   why) or whose bare state comes or goes, and what it holds; a pass's first exception is one
   `error in` line, and a pass that throws puts its parts' marks back first (QA on 1.81.33, A3, A4). Test: `tests/home-look-test.py`. Docs' and Word's home pages send `hover <docs|word> <mode>: …` lines
