@@ -1,11 +1,11 @@
-carrel-panel: look add-on 2.32 worker: browser start: onStartup fired
-carrel-panel: look add-on 2.32 worker: docs redirect: on
-carrel-panel: look add-on 2.32 worker: worker: first start in this browser session (a browser start, or the add-on updated)
-carrel-panel: look add-on 2.32 worker: pre-paint paper/on: registered: pre-doc, pre-frame, pre-top
-carrel-panel: look add-on 2.32 worker: nav tab 1494693286: same page, history -> accounts.google.com/*/signin/identifier?continue&followup&ltmpl&osid&passive&service
-carrel-panel: look add-on 2.32 worker: nav tab 1494693286: docs.google.com/document/u/*/ -> accounts.google.com/*/signin/identifier?continue&followup&ltmpl&osid&passive&service (start_page; server_redirect) pre: pre-top; start->commit 512 ms, commit->complete 801 ms
-carrel-panel: look add-on 2.32: 1 app page open 10 s after the browser's start; all run its script
-carrel-panel: look add-on 2.32 worker: nav tab 1494693288: same page, history -> docs.google.com/document/d/*/view?rm=minimal&tab
-carrel-panel: look add-on 2.32 worker: probe tab 1494693288: minimal: pre none, html none; at 397: pre paper-desk, html #e3e3e3; start 392, raf 637, mark 415, parts 637, docs 1198
-carrel-panel: look add-on 2.32 worker: probe tab 1494693288: minimal: light: not checked (paper)
-carrel-panel: look add-on 2.32 worker: nav tab 1494693288: docs.google.com/document/d/*/edit -> docs.google.com/document/d/*/view?rm=minimal (start_page; server_redirect) pre: pre-doc; start->commit 363 ms, commit->complete 2777 ms
+carrel-panel: look add-on 2.33 worker: browser start: onStartup fired
+carrel-panel: look add-on 2.33 worker: docs redirect: on
+carrel-panel: look add-on 2.33 worker: worker: first start in this browser session (a browser start, or the add-on updated)
+carrel-panel: look add-on 2.33 worker: pre-paint paper/on: registered: pre-doc, pre-frame, pre-top
+carrel-panel: look add-on 2.33 worker: nav tab 1006832994: same page, history -> accounts.google.com/*/signin/identifier?continue&followup&ltmpl&osid&passive&service
+carrel-panel: look add-on 2.33 worker: nav tab 1006832994: docs.google.com/document/u/*/ -> accounts.google.com/*/signin/identifier?continue&followup&ltmpl&osid&passive&service (start_page; server_redirect) pre: pre-top; start->commit 412 ms, commit->complete 926 ms
+carrel-panel: look add-on 2.33: 1 app page open 10 s after the browser's start; all run its script
+carrel-panel: look add-on 2.33 worker: nav tab 1006832996: same page, history -> docs.google.com/document/d/*/view?rm=minimal&tab
+carrel-panel: look add-on 2.33 worker: probe tab 1006832996: minimal: pre none, html none; at 494: pre paper-desk, html #e3e3e3; start 488, raf 688, mark 536, parts 688, docs 1350
+carrel-panel: look add-on 2.33 worker: probe tab 1006832996: minimal: light: not checked (paper)
+carrel-panel: look add-on 2.33 worker: nav tab 1006832996: docs.google.com/document/d/*/edit -> docs.google.com/document/d/*/view?rm=minimal (start_page; server_redirect) pre: pre-doc; start->commit 459 ms, commit->complete 3011 ms
