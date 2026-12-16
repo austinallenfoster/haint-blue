@@ -252,6 +252,93 @@ document.addEventListener("click", (e) => {{
 addEventListener("keydown", (e) => {{ if (e.key === "Escape") closeBubble("hide"); }});
 </script></body></html>"""
 
+# BT (QA on 1.81.37, #28/#29/#30, the Mac): the ⋮'s menu opened at the top of the page. Docs' bubble is
+# placed by Closure's positionAtAnchor: left/top = the trigger's page position minus the page offset of
+# bubble.offsetParent, measured ONCE as the bubble is shown, then the opacity fade. offsetParent is the row
+# while the row has our filter (a filter is a containing block) and the item container once it has not, so a
+# row that loses its filter AFTER the bubble was placed moves the bubble by (row origin - container origin).
+# The structure of #29/#30: a full-width fixed header at z-index 986 over the bubble's x range; small
+# nested boxes (list-container, item-section: two rows each, about a tenth of the window), static, no
+# z-index; a positioned item container; rows 40 or more down; more groups appended after a scroll.
+def closure_page(big=False):
+  def row(i):
+    return (f'<div class="docs-homescreen-list-item goog-control"><div class="list-item-cells"><span class="t">Draft {i}</span></div>'
+            f'<div class="docs-homescreen-item-overflow" role="button" aria-expanded="false" tabindex="0"></div>'
+            f'<div class="docs-homescreen-dummyanchor"></div></div>')
+  def group(k):
+    return (f'<div class="docs-homescreen-list-container"><div class="docs-homescreen-item-section" role="listbox">'
+            f'{row(2 * k)}{row(2 * k + 1)}</div></div>')
+  hidden = ('<div class="goog-menu-button"><div class="jfk-bubble docsshared-menu-bubble" style="display:none"><div class="jfk-bubble-content-id">'
+            '<div class="goog-menu goog-menu-vertical" role="menu"><div class="goog-menuitem">x</div></div></div></div></div>')
+  # (big: the list is one container with all its rows: too big to be a part, the row is the part)
+  whole_list = ('<div class="docs-homescreen-list-container"><div class="docs-homescreen-item-section" role="listbox">'
+                + "".join(row(i) for i in range(80)) + '</div></div>') if big else "".join(group(k) for k in range(40))
+  return f"""<!doctype html><html><head><title>Google Docs</title><style>
+body {{ margin: 0; font: 14px Arial, sans-serif; color: #3c4043; background: #fff; }}
+.gb_Za {{ position: fixed; top: 0; left: 0; right: 0; height: 64px; background: #fff; z-index: 986; box-shadow: 0 1px 2px rgba(60,64,67,.3); }}
+.docs-homescreen-itemholder-content {{ padding-top: 64px; }}
+.docs-homescreen-item-container {{ position: relative; }}
+.docs-homescreen-list-container {{ width: 900px; margin: 0 0 0 60px; }}
+.docs-homescreen-item-section {{ display: block; }}
+.docs-homescreen-list-item {{ display: flex; align-items: center; width: 900px; height: 50px; background: #fff; }}
+.docs-homescreen-list-item:hover {{ background: color-mix(in srgb, #ffffff 88%, #1a73e8 12%); }}
+.list-item-cells {{ flex: 1; padding-left: 16px; }}
+.docs-homescreen-item-overflow {{ width: 36px; height: 36px; border-radius: 50%; background: #e8eaed; margin-right: 8px; }}
+.docs-homescreen-dummyanchor {{ position: absolute; width: 0; height: 0; }}
+.jfk-bubble {{ position: absolute; z-index: 1201; width: 242px; height: 172px; background: #fff; box-shadow: 0 2px 8px rgba(60,64,67,.45);
+  opacity: 0; transition: opacity .3s linear; }}
+.jfk-bubble .goog-menu {{ position: relative; z-index: 1003; background: #fff; }}
+.jfk-bubble .goog-menuitem {{ height: 40px; line-height: 40px; padding-left: 16px; }}
+.jfk-bubble-arrow {{ position: absolute; bottom: -8px; left: 114px; width: 12px; height: 12px; background: #fff; }}
+</style></head><body>
+<div class="gb_Za gb_Xb"></div>
+<div class="docs-homescreen-itemholder-content"><div class="docs-homescreen-item-container" id="items">{whole_list}</div></div>
+{hidden}{hidden}
+<script>
+let bubble = null, groups = 40;
+function loadMore() {{          // (Docs adds rows as the list is scrolled)
+  const box = document.getElementById("items"), t = document.createElement("template");
+  t.innerHTML = {json.dumps("".join(group(k) for k in range(1000, 1010)))};
+  box.appendChild(t.content);
+}}
+function closeBubble(how) {{
+  if (!bubble) return;
+  if (how === "hide") bubble.style.display = "none"; else bubble.remove();
+  bubble.parentElement && bubble.parentElement.querySelector(".docs-homescreen-item-overflow").setAttribute("aria-expanded", "false");
+  bubble = null;
+}}
+// Closure's getOffsetParentPageOffset: the page position of the offsetParent (none for body).
+function pageOffset(el) {{
+  if (!el || el === document.body || el === document.documentElement) return [0, 0];
+  const r = el.getBoundingClientRect();
+  return [r.left + scrollX + el.clientLeft, r.top + scrollY + el.clientTop];
+}}
+const name = (e) => !e ? "none" : e.tagName.toLowerCase() + (e.className ? "." + String(e.className).split(" ").join(".") : "");
+document.addEventListener("click", (e) => {{
+  const o = e.target.closest(".docs-homescreen-item-overflow");
+  if (bubble && !bubble.contains(e.target)) closeBubble("remove");
+  if (!o) return;
+  const row = o.closest(".docs-homescreen-list-item");
+  bubble = document.createElement("div");
+  bubble.className = "jfk-bubble docsshared-menu-bubble";
+  bubble.innerHTML = '<div class="jfk-bubble-content-id"><div class="goog-menu goog-menu-vertical docs-homescreen-iconmenu" role="menu">'
+    + '<div class="goog-menuitem">a</div><div class="goog-menuitem">b</div><div class="goog-menuitem">c</div>'
+    + '<div class="goog-menuitem goog-option"><span class="goog-option-selected"></span>d</div></div></div>'
+    + '<div class="jfk-bubble-arrow-id jfk-bubble-arrow jfk-bubble-arrowdown"></div>';
+  row.appendChild(bubble);
+  o.setAttribute("aria-expanded", "true");
+  // positionAtAnchor: once, against the offsetParent as it is now.
+  const t = o.getBoundingClientRect(), up = t.bottom + 190 > innerHeight;
+  const L = t.left + scrollX + t.width / 2 - 121, T = up ? t.top + scrollY - 172 - 8 : t.bottom + scrollY + 8;
+  const op = bubble.offsetParent, off = pageOffset(op);
+  bubble.style.left = (L - off[0]) + "px"; bubble.style.top = (T - off[1]) + "px";
+  bubble.setAttribute("data-way", up ? "up" : "down");
+  window.__show = {{ L, T, op: name(op), at: performance.now() }};
+  requestAnimationFrame(() => {{ bubble && (bubble.style.opacity = "1"); }});   // the fade
+}}, true);
+addEventListener("keydown", (e) => {{ if (e.key === "Escape") closeBubble("hide"); }});
+</script></body></html>"""
+
 
 # QA on 1.81.34, A5: a stand-in whose list sits after 700 elements (a drawer with Docs-length class
 # names, before it in body order) and 20 levels deep, with a pre-rendered hidden Closure menu: the
@@ -596,6 +683,100 @@ def check_boxes(r):
     check(bool(flips) and bool(looks) and all(len(l) <= 250 for l in looks),
           f"BM: each flip has its look line, hovered row and bubble ({len(flips)} flips, {len(looks)} look lines)")
 
+# BT: the Closure-placed bubble must stay next to its trigger, with the same offsetParent, while it is shown, and
+# the marks must be those of the page before the menu plus the one lift on the row.
+CLOSURE_MARKS = """(i) => {
+  const els = [...document.querySelectorAll('.gb_Za, .docs-homescreen-itemholder-content, .docs-homescreen-itemholder-content *')].filter((e) => !e.closest('.jfk-bubble'));
+  const A = ['fine', 'fill', 'fpse', 'fmenu', 'flift', 'fhide'], m = {};
+  els.forEach((e, k) => { const t = A.filter((a) => e.hasAttribute('data-haint-' + a)).map((a) => a + '=' + e.getAttribute('data-haint-' + a)); if (t.length) m[k] = t.join('|'); });
+  const b = [...document.querySelectorAll('.jfk-bubble')].find((x) => x.closest('.docs-homescreen-list-item') && getComputedStyle(x).display !== 'none');
+  return { m, row: els.indexOf(document.querySelectorAll('.docs-homescreen-list-item')[i]), n: els.length,
+           anc: b ? els.map((e, k) => (e.contains(b) ? k : -1)).filter((k) => k >= 0) : [] };
+}"""
+CLOSURE_SAMPLE = """() => {
+  const b = [...document.querySelectorAll('.jfk-bubble')].find((x) => x.closest('.docs-homescreen-list-item') && getComputedStyle(x).display !== 'none');
+  if (!b) return null;
+  const r = b.getBoundingClientRect(), row = b.closest('.docs-homescreen-list-item');
+  return { x: r.left + scrollX, y: r.top + scrollY, w: r.width, op: name(b.offsetParent), filter: getComputedStyle(row).filter, show: window.__show,
+           way: b.getAttribute('data-way'), opacity: getComputedStyle(b).opacity, rect: [r.left, r.top, r.right, r.bottom] };
+}"""
+
+
+def marks_diff(before, during):
+    """Elements whose marks differ between the page before the menu and now: (their indexes, what each gained, what each lost)."""
+    b, d = before["m"], during["m"]
+    keys = sorted(int(k) for k in set(b) | set(d) if b.get(k) != d.get(k))
+    tok = lambda m, k: set((m.get(str(k)) or "").split("|")) - {""}
+    return keys, {k: tok(d, k) - tok(b, k) for k in keys}, {k: tok(b, k) - tok(d, k) for k in keys}
+
+
+def closure_menu(page, i, at, want, look, big=False):
+    tag = f"BT {look}, row {i} {want}"+(" (big list)" if big else "")
+    page.mouse.move(W - 5, 140); page.wait_for_timeout(300)
+    x, y = page.evaluate(OVERFLOW, [i, at])
+    page.wait_for_timeout(500)
+    page.mouse.move(300, y, steps=3); page.wait_for_timeout(1200)
+    before = page.evaluate(CLOSURE_MARKS, i)
+    page.mouse.click(x, y)
+    samples = []
+    for ms in (100, 900):                       # +100 ms, +1 s
+        page.wait_for_timeout(ms); samples.append(page.evaluate(CLOSURE_SAMPLE))
+    during = page.evaluate(CLOSURE_MARKS, i)
+    s0 = samples[0]
+    if not s0:
+        check(False, f"{tag}: Docs' bubble opened ({s0})"); return
+    check(s0["way"] == want, f"{tag}: Docs' bubble opens {want} ({s0['way']})")
+    # Hover changes: onto the menu's first item, onto another row far from the bubble, back onto the row.
+    for (hx, hy) in ((s0["rect"][0] + 60, s0["rect"][1] + 30), (300, 420), (300, y)):
+        page.mouse.move(hx, hy, steps=3); page.wait_for_timeout(500)
+        samples.append(page.evaluate(CLOSURE_SAMPLE))
+    live = [s for s in samples if s]
+    check(len(live) == len(samples), f"{tag}: the bubble stays open through the hover changes ({len(live)} of {len(samples)} samples)")
+    if not live: return
+    L, T = s0["show"]["L"], s0["show"]["T"]
+    off = [round(max(abs(s["x"] - L), abs(s["y"] - T)), 1) for s in live]
+    check(all(o <= 2 for o in off), f"{tag}: the bubble is where Closure's math puts it, next to its trigger, at +100 ms, +1 s and after hover changes (off by {off} px)")
+    drift = [round(max(abs(s["x"] - live[0]["x"]), abs(s["y"] - live[0]["y"])), 1) for s in live]
+    check(all(d <= 1 for d in drift), f"{tag}: no drift between samples ({drift})")
+    ops = {s["op"] for s in live} | {s0["show"]["op"]}
+    check(len(ops) == 1, f"{tag}: the bubble's offsetParent never changes ({sorted(ops)})")
+    check(all("haint-f-" in s["filter"] for s in live), f"{tag}: the row keeps its filter while the menu is open ({[s['filter'][:18] for s in live]})")
+    keys, added, lost = marks_diff(before, during)
+    check(len(keys) == 1 and keys[0] in during["anc"] and added[keys[0]] == {"fmenu=1201"} and not lost[keys[0]],
+          f"{tag}: the marks while the menu is open are those before it plus the one lift, on the box that holds the bubble and our filter (changed {keys[:6]}, +{[sorted(v) for v in added.values()][:3]} -{[sorted(v) for v in lost.values()][:3]})")
+    # Esc, then again with an outside click: the lift goes, the marks are as before.
+    for how in ("Esc", "outside"):
+        if how == "Esc": page.keyboard.press("Escape")
+        else: page.mouse.click(W - 20, 300)
+        page.wait_for_timeout(600)
+        after = page.evaluate(CLOSURE_MARKS, i)
+        keys, added, lost = marks_diff(before, after)
+        check(not keys and page.evaluate("document.querySelectorAll('[data-haint-fmenu]').length") == 0,
+              f"{tag}, {how}: the lift is gone and the marks are as before (changed {keys[:6]})")
+        if how == "Esc":
+            page.mouse.move(300, y, steps=3); page.wait_for_timeout(600)
+            page.mouse.click(x, y); page.wait_for_timeout(700)
+
+
+def run_closure(ctx, look, variant="6"):
+    state.update(hover="b", look=look)
+    page = ctx.new_page()
+    page.set_viewport_size({"width": W, "height": H})
+    page.goto(HOME.replace("/u/0/", f"/u/{variant}/"))
+    page.wait_for_function("(document.querySelector('.haint-hover-tag') || {}).textContent === 'Hover test: b'", timeout=20000)
+    settle(page, look)
+    page.wait_for_timeout(2500)
+    page.evaluate("scrollTo(0, 3 * innerHeight)"); page.wait_for_timeout(800)    # the list scrolled 3 screens,
+    page.evaluate("loadMore()"); page.wait_for_timeout(1500)                       # then its next rows added
+    n = len(hover_lines)
+    for i in ((44, 90) if variant == "6" else (44,)):                              # 40+ rows down; one added after the scroll
+        closure_menu(page, i, 150, "down", look, variant == "7")
+        closure_menu(page, i, 700, "up", look, variant == "7")
+    for l in hover_lines[n:]:
+        if l and l.startswith("hover docs b:") and ("split" in l or "error" in l): print("  " + l[:240], flush=True)
+    page.close()
+
+
 
 class Docs(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
@@ -608,9 +789,9 @@ class Docs(http.server.BaseHTTPRequestHandler):
                 self.wfile.write(page[:cut]); self.wfile.flush(); time.sleep(2.5); self.wfile.write(page[cut:])
             except OSError: pass
             return
-        b = (boxes_page() if path.startswith("/document/u/5") else menu_page() if path.startswith("/document/u/3") else deep_page() if path.startswith("/document/u/2")
+        b = (boxes_page() if path.startswith("/document/u/5") else menu_page() if path.startswith("/document/u/3") else closure_page(path.startswith("/document/u/7")) if path.startswith(("/document/u/6", "/document/u/7")) else deep_page() if path.startswith("/document/u/2")
              else home_page(path.startswith("/document/u/1"))).encode() \
-            if path.startswith(("/document/u/0", "/document/u/1", "/document/u/2", "/document/u/3", "/document/u/5")) else b""
+            if path.startswith(("/document/u/0", "/document/u/1", "/document/u/2", "/document/u/3", "/document/u/5", "/document/u/6", "/document/u/7")) else b""
         self.send_response(200 if b else 404); self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
 
@@ -839,6 +1020,12 @@ def main():
             args=[f"--disable-extensions-except={ext}", f"--load-extension={ext}", "--no-sandbox", "--no-first-run",
                   f"--host-resolver-rules=MAP docs.google.com 127.0.0.1:{docs.server_address[1]}", "--ignore-certificate-errors",
                   "--no-proxy-server", "--window-position=0,0", f"--window-size={W},{H + 100}"])
+        if os.environ.get("HAINT_ONLY") == "closure":      # (a quick run of BT alone)
+            for look in ("paper", "dark"):
+                for v in ("6", "7"): run_closure(ctx, look, v)
+            ctx.close()
+            print("FAILED: " + "; ".join(fails) if fails else "all passed")
+            sys.exit(1 if fails else 0)
         n = len(hover_lines)
         sa, la = run_mode(ctx, "a", shots, {})
         fb = {}
@@ -849,6 +1036,8 @@ def main():
         gate = run_gate(ctx)
         bulk = run_bulk(ctx)
         boxes = run_boxes(ctx)
+        for look in ("paper", "dark"):
+            for v in ("6", "7"): run_closure(ctx, look, v)
         ctx.close()
     print("  a:", json.dumps(sa)); print("  b:", json.dumps(sb))
     check(sa["html"].startswith("url") and sa["parts"] == 0, f"a: one filter on html (control) ({sa['html']}, {sa['parts']} parts)")
