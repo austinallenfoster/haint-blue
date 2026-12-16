@@ -8,7 +8,7 @@ the per-item detail lives in its commits, and the previous version's block moves
 ## Versions
 
 - `main`: **1.66** (official, on R2 `latest/`). Customers update from 1.7.
-- `test/next`: **1.81.38** (add-on 2.33; CI: <fill>): QA's version C, BT (reports #28-#30): a shown ⋮ bubble keeps its
+- `test/next`: **1.81.38** (add-on 2.33; CI 5ca0806: Haint Blue 49877148925 green but macapp (no runner); Look 49877149005 NOT green: update test "the next start" failed twice (saw ['91.1'], then saw []) = Q, see Open 3: QA's version C, BT (reports #28-#30): a shown ⋮ bubble keeps its
   boxes' decision (whole/split) and its offsetParent; "under" skipped for a liftable box holding a bubble; one lift on
   the filtered part; "hover docs b: bubble" lines, "row uncovered at click", BS count, BR fail-safe. Stand-in `/u/6/ /u/7/`.
   Only the Mac shows: the ⋮ menu placed right, the row keeping its filter, the new lines, BR untested.
@@ -39,7 +39,7 @@ the per-item detail lives in its commits, and the previous version's block moves
 2. **V (white from another origin into a document): QA's call, nothing built.** Real clicks show
    no white; Google's post-sign-in redirects (no user activation) remain. Evidence: `docs/history.md`
    (1.81.31 block) and `assets/paper-ext/CLAUDE.md`.
-3. **Q (update test, watch):** failed twice on 1.81.34, each time a page with no add-on script at a
+3. **Q (update test, watch; failed twice on 1.81.38's Look run, first and rerun, same check "the next start": fix its cause before the next version):** failed twice on 1.81.34, each time a page with no add-on script at a
    start (once the old one); passed locally and on rerun. If real, customer-facing (the first page after
    an update without the look: white in Dark). Fails again: find the cause before the next version.
 4. **J (own version):** hidden sway workspaces get no frame callbacks, so an app shows its old look
