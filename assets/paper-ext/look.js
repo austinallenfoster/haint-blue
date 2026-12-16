@@ -947,9 +947,22 @@
   // The first exception in a pass started by the page (a change, the pointer, a frame, the idle
   // pass) as a hover line: where, what, and look.js's line (QA, BI on 1.81.33). Never the page's words.
   let fineErr = false;
+  function fineMarksOff() {
+    for (const [k, attr] of [["fine", "data-haint-fine"], ["fill", "data-haint-fill"], ["pse", "data-haint-fpse"], ["menu", "data-haint-fmenu"]]) {
+      for (const e of fineMarks[k].keys()) e.removeAttribute(attr);
+      fineMarks[k].clear();
+    }
+    for (const e of fineMarks.lift) e.removeAttribute("data-haint-flift");
+    fineMarks.lift.clear(); fineSplit.clear();
+    if (!fineErr) send({ q: "hover", line: "hover docs b: first pass failed, part marks taken off, the page keeps the whole-page look" });
+  }
   function fineGuard(where, f) {
     try { f(); } catch (x) {
       fineUnhide();
+      // BR (QA on 1.81.37, code only): while the first whole pass has not finished, "a"'s filter on html
+      // holds the page; part marks left by a pass that threw would filter it twice. Take them off (the
+      // page keeps the one look) and say so once.
+      if (fineFirst < 0) fineMarksOff();
       if (fineErr) return;
       fineErr = true;
       const at = String((x && x.stack) || "").split("\n").find((l) => /look\.js:\d+/.test(l)) || "";
