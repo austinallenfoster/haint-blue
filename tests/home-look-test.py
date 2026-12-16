@@ -858,7 +858,15 @@ def run_closure(ctx, look, variant="6"):
     mine = [l for l in hover_lines[n:n2 if variant == "6" else len(hover_lines)] if l and l.startswith("hover docs b:")]   # (before the new row: placed a task after it shows)
     for l in mine_all:
         if any(k in l for k in ("split", "error", "bubble", "uncovered", "cost")): print("  " + l[:240], flush=True)
+    # The diagnostics (QA on 1.81.37): three lines for each bubble shown, 30 a page at most, structure only.
+    bub = [l for l in mine if l.startswith("hover docs b: bubble ") and not l.startswith("hover docs b: bubble kept")]
     kept = [l for l in mine_all if l.startswith("hover docs b: bubble kept")]
+    shown = [l for l in bub if l.startswith("hover docs b: bubble show ")]
+    check(len(shown) >= (9 if variant == "6" else 4) and all(sum(l.startswith(f"hover docs b: bubble {w} ") for l in bub) >= len(shown) - 1 for w in ("+300ms", "+1s")) and len(bub) <= 30,
+          f"BT {look} ({variant}): bubble lines at show, +300 ms and +1 s ({len(shown)} shows, {len(bub)} lines of 30 at most)")
+    check(all(len(l) <= 250 and "Draft" not in l and "\"" not in l for l in mine), f"BT {look} ({variant}): the lines hold names, not text (250 characters at most)")
+    check(all(" drift 0,0 " in l for l in bub if " | op " in l), f"BT {look} ({variant}): the lines show no drift ({[l.split(' | ')[4] for l in bub if ' | op ' in l][:6]})")
+    check(not [l for l in mine if "uncovered" in l], f"BT {look} ({variant}): no row left uncovered after a click")
     if variant == "6":
         check(len(kept) == 1 and "list-container whole" in kept[0], f"BT {look}: one line says the decision for the list's box was kept while rows loaded ({kept})")
     page.close()

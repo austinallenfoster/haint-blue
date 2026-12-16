@@ -827,9 +827,11 @@
   // placed against something outside it came in.
   function fineRecords(recs) {
     const ts = [];
+    let bub = false;
     for (const rec of recs) {
       const t = rec.target.nodeType === 1 ? rec.target : rec.target.parentElement;
       if (!t || !t.isConnected) continue;
+      if (!bub && (t.closest(FINE_BUBBLE) || [...rec.addedNodes].some((n) => n.nodeType === 1 && n.matches(FINE_BUBBLE)))) bub = true;
       const part = t.closest("[data-haint-fine]");
       if (part) {
         // (BL: a part holding a bubble is looked at again when anything in it changes, and one whose bubble
@@ -851,6 +853,69 @@
       if (parent && t !== document.body) ts.push(t);
     }
     if (ts.length) { fineBump("change"); fineRoots(ts); }
+    if (bub) fineBubbleWatch();
+  }
+  // BT's diagnostics (QA on 1.81.37, so the Mac shows where the bubble went without guessing): when a
+  // bubble is shown, "hover docs b: bubble" lines at show, +300 ms and +1 s: the bubble's offsetParent (tag
+  // and class names), its rect, the trigger's, its drift against the first sample (page coordinates), and
+  // our marks on its first three ancestors (the row, item-section and list-container on Docs' list).
+  // 30 lines a page; no text, titles or ids. Read only: the marks and the page are not touched.
+  const fineBubs = new WeakMap();
+  let fineBubLines = 0, fineTrigger = null;
+  function fineMarkNames(e) {
+    return e ? ["fine", "fill", "fmenu"].filter((m) => e.hasAttribute("data-haint-" + m)).join("+") || "-" : "none";
+  }
+  function fineBubbleSample(b, when, st) {
+    if (fineBubs.get(b) !== st || fineBubLines >= 30) return;
+    fineBubLines++;
+    if (!b.isConnected || !b.getClientRects().length) {          // (hidden or removed before this sample)
+      send({ q: "hover", line: "hover docs b: bubble " + when + " " + fineBubLines + "/30 | " + (b.isConnected ? "hidden" : "removed") });
+      return;
+    }
+    const rect = (e) => {
+      if (!e || !e.isConnected) return "none";
+      const r = e.getBoundingClientRect();
+      return "@" + [r.left, r.top, r.width, r.height].map(Math.round).join(",");
+    };
+    const r = b.getBoundingClientRect(), pg = [r.left + scrollX, r.top + scrollY];
+    if (!st.first) st.first = pg;
+    const op = b.offsetParent, anc = [];
+    for (let e = b.parentElement, i = 0; e && e !== document.body && i < 3; e = e.parentElement, i++) anc.push(fineName(e).slice(0, 34) + " " + fineMarkNames(e));
+    send({ q: "hover", line: ("hover docs b: bubble " + when + " " + fineBubLines + "/30 | op " + (op ? fineName(op).slice(0, 34) : "none") + " | b " + rect(b)
+      + " | trig " + rect(fineTrigger) + " | drift " + Math.round(pg[0] - st.first[0]) + "," + Math.round(pg[1] - st.first[1])
+      + " | " + anc.join(" | ")).slice(0, 250) });
+  }
+  function fineBubbleWatch() {
+    for (const b of document.querySelectorAll(FINE_BUBBLE)) {
+      const shown = b.getClientRects().length > 0, st = fineBubs.get(b);
+      if (shown && !st) {
+        const now = {};
+        fineBubs.set(b, now);
+        fineBubbleSample(b, "show", now);
+        setTimeout(() => fineBubbleSample(b, "+300ms", now), 300);
+        setTimeout(() => fineBubbleSample(b, "+1s", now), 1000);
+      } else if (!shown && st) fineBubs.delete(b);
+    }
+  }
+  // Fix 4 (QA on 1.81.37, basis e: the row turning white at each click of the ⋮, unverified): a click in a
+  // row is followed at +100 ms and +500 ms; when the row is not covered by our filter at any of the three
+  // moments, one line with its marks at each. 12 lines a page.
+  let fineClickLines = 0;
+  function fineClicked(ev) {
+    const row = ev.target && ev.target.nodeType === 1 ? snapRowOf(ev.target) : null;
+    if (!row || fineClickLines >= 12) return;
+    const at = [];
+    const look = () => at.push({ marks: fineMarkNames(row), covered: !!row.closest("[data-haint-fine]") });
+    look();
+    for (const ms of [100, 500]) setTimeout(() => {
+      if (!row.isConnected) return;
+      look();
+      if (at.length < 3) return;
+      if (at.every((a) => a.covered) || fineClickLines >= 12) return;
+      fineClickLines++;
+      send({ q: "hover", line: ("hover docs b: row uncovered at click | " + fineName(row).slice(0, 40) + " | click " + at[0].marks + (at[0].covered ? "" : " (bare)")
+        + " | +100ms " + at[1].marks + (at[1].covered ? "" : " (bare)") + " | +500ms " + at[2].marks + (at[2].covered ? "" : " (bare)")).slice(0, 250) });
+    }, ms);
   }
   // The pointer or focus moved (a: where it is, b: where it was): split boxes whose hover or
   // focus-within changed whose own colour changed are looked at again, before the frame.
@@ -897,6 +962,11 @@
       if (!fineFrame) fineFrame = requestAnimationFrame(fineFrameDone);
     });
     const busy = () => { fineInput = performance.now(); };
+    for (const t of ["pointerdown", "keydown"]) addEventListener(t, (ev) => {
+      const x = ev.target && ev.target.nodeType === 1 ? ev.target : null;
+      fineTrigger = x && (x.closest("[role=button], button") || x);
+    }, { capture: true, passive: true });
+    addEventListener("click", fineClicked, { capture: true, passive: true });
     for (const t of ["pointermove", "pointerdown", "wheel", "keydown", "scroll"]) addEventListener(t, busy, { capture: true, passive: true });
     const hov = (a, b) => fineGuard("fineHover", () => fineHover(a, b));
     addEventListener("pointerover", (ev) => hov(ev.target, ev.relatedTarget), true);
